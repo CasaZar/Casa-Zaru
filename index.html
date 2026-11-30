@@ -27161,6 +27161,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <button data-t="pedidos" class="on" onclick="setMadTab('pedidos')">Pedidos</button>
     <button data-t="llegadas" onclick="setMadTab('llegadas')">Llegó madera</button>
     <button data-t="revisar" onclick="setMadTab('revisar')" style="display:none">Revisar</button>
+    <button data-t="compras" onclick="setMadTab('compras')" style="display:none">Compras</button>
   </div>
   <div id="mad-cuerpo"></div>
 </div></div>
@@ -37004,6 +37005,7 @@ var madPend={};            // numStr -> tablones agregados en el panel, todavía
 var madSemVer={};          // semanas completas que se desplegaron a mano
 var madFoto=null;          // la foto del cuaderno que se está por guardar
 var madMesAdmin='';        // 'aaaa-mm' de la pestaña Revisar
+var madCompras=[],madDestinos=[],madRespaldo=[],madComprasOk=null; // pestaña Compras (0039)
 var madEditando=null,madConfirmando=null,madFirmadas={},madToastTimer=null,madVaciando=false;
 
 function _madUuid(){
@@ -37216,6 +37218,15 @@ async function _madCargarAdmin(){
   var ruts=madProvs.map(function(p){return _normRut(p.rut);}).filter(Boolean);
   madDocs=r[0].filter(function(d){return ruts.indexOf(_normRut(d.proveedor_rut))>=0;});
   madMes=r[1];
+  // Compras de madera por pedido (0039). Si la vista falla, la pestaña Compras lo dice; no tumba el resto.
+  try{
+    var c=await Promise.all([
+      sbGet('v_madera_compras','select=*&order=fecha.desc,id.desc&limit=1000'),
+      sbGet('madera_compra_destinos','select=id,compra_id,destino,pedido_num,monto,pulgadas,certeza,nota&anulada_at=is.null&order=id&limit=5000'),
+      sbGet('v_madera_pedidos_respaldo','select=*&order=dia_envio.desc.nullslast,pedido_num.desc&limit=2000')
+    ]);
+    madCompras=c[0];madDestinos=c[1];madRespaldo=c[2];madComprasOk=true;
+  }catch(e){console.error('madera compras',e);madComprasOk=false;}
   madDocLineas=madDocs.length?await sbGet('documentos_recibidos_lineas',
     'select=id,documento_id,linea_n,item_nombre,glosa,cantidad&documento_id=in.('+madDocs.map(function(d){return d.id;}).join(',')+')&order=linea_n'):[];
 }
@@ -37229,7 +37240,8 @@ function renderMadera(){
   var cu=document.getElementById('mad-cuerpo');if(!cu)return;
   document.querySelectorAll('#mad-tabs button').forEach(function(b){
     b.classList.toggle('on',b.getAttribute('data-t')===madTab);
-    if(b.getAttribute('data-t')==='revisar')b.style.display=(usuarioRol==='admin')?'':'none';
+    var t=b.getAttribute('data-t');
+    if(t==='revisar'||t==='compras')b.style.display=(usuarioRol==='admin')?'':'none';
   });
   if(madDisponible===null){cu.innerHTML='<div class="mz-vacio">Cargando…</div>';return;}
   if(madDisponible===false){
@@ -37239,6 +37251,7 @@ function renderMadera(){
   }
   if(madTab==='llegadas')cu.innerHTML=_madHtmlLlegadas();
   else if(madTab==='revisar'&&usuarioRol==='admin'){cu.innerHTML=_madHtmlRevisar();_madCargarMiniaturas();}
+  else if(madTab==='compras'&&usuarioRol==='admin')cu.innerHTML=_madHtmlCompras();
   else cu.innerHTML=madAbierto?_madHtmlPedido(madAbierto):_madHtmlLista();
 }
 
@@ -37655,6 +37668,67 @@ function _madHtmlRevisar(){
        '<button class="mz-btn" style="align-self:end" onclick="madGuardarLargos('+id+')">Guardar</button></div></td></tr>';
   });
   h+='</table><div class="mz-note">Cambiar la pulgada vale para lo que se anote desde ahora; lo ya anotado guarda la medida con que se calculó. 12 pies = 3,6576 m.</div></div>';
+  return h;
+}
+// ── Compras (admin): qué se pagó por madera, a qué pedido fue y qué pedidos quedan sin respaldo.
+// Los montos salen de v_madera_compras / v_madera_pedidos_respaldo (SQL); acá solo se suman para mostrar.
+var MAD_DESTINO_TXT={pedido:'Pedido',postventa:'Postventa',deuda_anterior:'Deuda anterior',stock:'Stock'};
+var MAD_RESPALDO_TXT={completo:'Compra y tablones',solo_compra:'Solo compra',solo_tablones:'Solo tablones',sin_respaldo:'Sin respaldo'};
+function _madHtmlCompras(){
+  if(madComprasOk===false)return '<div class="mz-alerta"><b>No se pudieron leer las compras</b>Falta la migración 0039 o falló la conexión. Recarga la página.</div>';
+  var meses=_madMeses();if(!madMesAdmin||meses.indexOf(madMesAdmin)<0)madMesAdmin=meses[meses.length-1];
+  var h='<div class="mz-chips" style="margin-top:12px;grid-template-columns:repeat('+Math.min(4,meses.length)+',1fr)">';
+  meses.forEach(function(m){
+    h+='<button class="mz-chip'+(m===madMesAdmin?' on':'')+'" onclick="setMadMes(\''+m+'\')">'+_madNombre(MESES_ES[Number(m.slice(5))-1])+'</button>';
+  });
+  h+='</div>';
+  var mesTxt=_madNombre(MESES_ES[Number(madMesAdmin.slice(5))-1]);
+  var comp=madCompras.filter(function(c){return String(c.fecha).slice(0,7)===madMesAdmin;});
+  var neto=0,asig=0,sin=0,ded=0;
+  comp.forEach(function(c){neto+=Number(c.neto)||0;asig+=Number(c.asignado)||0;sin+=Number(c.sin_asignar)||0;ded+=Number(c.deducido)||0;});
+  h+='<div class="mz-sec"><span>Compras de '+esc(mesTxt)+'</span><b>'+comp.length+'</b></div><div class="mz-doc"><table>'+
+     '<tr><td>Neto pagado</td><td class="r">'+fmtCLP(neto)+'</td></tr>'+
+     '<tr><td>Asignado<small>a pedidos, postventa o deuda'+(ded?' · '+fmtCLP(ded)+' por reparto deducido':'')+'</small></td><td class="r">'+fmtCLP(asig)+'</td></tr>'+
+     '<tr><td>'+(sin?'<span class="mz-miss">Sin asignar</span>':'Sin asignar')+'</td><td class="r">'+(sin?'<span class="mz-miss">'+fmtCLP(sin)+'</span>':'—')+'</td></tr>'+
+     '</table><div class="mz-note">Montos netos, sin IVA.</div></div>';
+  if(!comp.length)h+='<div class="mz-list"><div class="mz-vacio">No hay compras de madera cargadas este mes.</div></div>';
+  comp.forEach(function(c){
+    var ds=madDestinos.filter(function(d){return String(d.compra_id)===String(c.id);});
+    var doc=c.folio?'factura '+c.folio:(c.fuente==='banco'?'pago por banco, sin factura':(c.fuente||''));
+    var st=Number(c.sin_asignar)>0?(Number(c.asignado)>0?'<span class="mz-miss">Falta repartir '+fmtCLP(c.sin_asignar)+'</span>':'<span class="mz-miss">Sin asignar</span>'):'<span class="mz-okc">Asignada</span>';
+    h+='<div class="mz-sec"><span>'+esc(c.proveedor||'—')+' · '+esc(doc)+'</span><b>'+fmtCLP(c.neto)+'</b></div><div class="mz-doc"><table>';
+    ds.forEach(function(d){
+      var o=d.pedido_num?_madPedido(d.pedido_num):null;
+      var quien=(MAD_DESTINO_TXT[d.destino]||d.destino)+(d.pedido_num?' '+d.pedido_num:'')+(o?' · '+_madCliente(o):'');
+      var det=[];
+      if(d.pulgadas!=null)det.push(_madPulgTxt(d.pulgadas));
+      if(d.certeza==='deducido')det.push('reparto deducido');else if(d.certeza==='chat')det.push('según chat');
+      h+='<tr><td>'+esc(quien)+(det.length?'<small>'+esc(det.join(' · '))+'</small>':'')+'</td><td class="r">'+fmtCLP(d.monto)+'</td></tr>';
+    });
+    h+='<tr><td colspan="2">'+st+'<small>'+esc(fmtFecha(c.fecha))+(c.referencia?' · '+esc(c.referencia):'')+'</small>'+
+       (c.nota?'<small>'+esc(c.nota)+'</small>':'')+'</td></tr></table></div>';
+  });
+  // Respaldo por pedido despachado en el mes
+  var rs=madRespaldo.filter(function(r){return r.dia_envio&&String(r.dia_envio).slice(0,7)===madMesAdmin;});
+  var cuenta={};rs.forEach(function(r){cuenta[r.respaldo]=(cuenta[r.respaldo]||0)+1;});
+  h+='<div class="mz-sec"><span>Respaldo de pedidos · envío en '+esc(mesTxt)+'</span><b>'+rs.length+'</b></div>';
+  if(!rs.length){h+='<div class="mz-list"><div class="mz-vacio">No hay pedidos con envío este mes.</div></div>';return h;}
+  h+='<div class="mz-doc"><table>';
+  ['completo','solo_compra','solo_tablones','sin_respaldo'].forEach(function(k){
+    if(cuenta[k])h+='<tr><td>'+esc(MAD_RESPALDO_TXT[k])+'</td><td class="r">'+cuenta[k]+'</td></tr>';
+  });
+  h+='</table></div><div class="mz-doc"><table>';
+  var orden={sin_respaldo:0,solo_tablones:1,solo_compra:2,completo:3};
+  rs.slice().sort(function(a,b){return (orden[a.respaldo]-orden[b.respaldo])||String(a.dia_envio).localeCompare(String(b.dia_envio));}).forEach(function(r){
+    var o=_madPedido(r.pedido_num);
+    var cls=r.respaldo==='completo'?'mz-okc':(r.respaldo==='sin_respaldo'?'mz-miss':'');
+    var det=['envío '+fmtFecha(r.dia_envio)];
+    if(Number(r.anotado_pulg)>0)det.push('anotado '+_madPulgTxt(r.anotado_pulg));
+    if(r.hay_deducido)det.push('reparto deducido');
+    h+='<tr><td><b>'+esc(r.pedido_num)+'</b> '+esc(o?_madCliente(o):'')+'<small><span class="'+cls+'">'+esc(MAD_RESPALDO_TXT[r.respaldo]||r.respaldo)+'</span> · '+esc(det.join(' · '))+'</small></td>'+
+       '<td class="r">'+(Number(r.compra_neto)>0?fmtCLP(r.compra_neto):'—')+'</td></tr>';
+  });
+  h+='</table><div class="mz-note">Compra = monto neto asignado al pedido. Tablones = lo que Cristián anotó en la pestaña Pedidos. Los pedidos sin respaldo no tienen ninguna de las dos.</div></div>';
   return h;
 }
 async function madGuardarLargos(id){
