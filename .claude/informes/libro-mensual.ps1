@@ -466,6 +466,17 @@ $ajustes = @(LeerCsv (Join-Path $PLAN 'ajustes.csv') | Where-Object { EnMes (Fec
 # Pago (mp-nombres.csv). Si tampoco hay nombres, los pagos sin nombre de la tarjeta, como estimación gruesa.
 $meta = LeerJson (Join-Path $CZ "meta-$tag.json")
 $google = Suma @($gastos | Where-Object { $_.categoria -eq 'Publicidad Google' }) 'neto'
+# Google se registra con la factura de compra que emitimos a fin de mes (30-11-2026: noviembre salía en $0 porque
+# aún no estaba emitida). Sin esa factura, se estima con los cobros de Google Ads a la Visa 8340 del mes y se avisa.
+if ($google -eq 0) {
+  $cobrosGoogle = @($banco | Where-Object { "$($_.proveedor)" -match '^GOOGLE ADS' })
+  $google = Suma $cobrosGoogle 'neto'
+  if ($google -gt 0) {
+    $gastos += [pscustomobject]@{ fuente = 'Estimado'; fecha = $finMes; proveedor = 'Google Ads (estimado)'; rut = ''; doc = ''; folio = ''
+      categoria = 'Publicidad Google'; sub = ''; neto = $google; iva = 0; total = $google; detalle = "Cobros de Google Ads a la tarjeta del mes ($($cobrosGoogle.Count)): falta emitir la factura de compra de Google" }
+    Aviso "Google: falta la factura de compra del mes. Se usaron los cobros de Google Ads a la tarjeta ($(Plata $google)) como estimación."
+  }
+}
 $metaEstimado = $false
 if (-not $meta -and $mpMeta -gt 0) { $meta = [pscustomobject]@{ gasto = $mpMeta; fuente = 'pagos a Facebook con las tarjetas (Mercado Pago y Visa 8340)' } }
 elseif (-not $meta -and $mpSinNombre -gt 0) { $meta = [pscustomobject]@{ gasto = $mpSinNombre; fuente = 'estimado: pagos sin nombre de la tarjeta de Mercado Pago' }; $metaEstimado = $true }
