@@ -476,3 +476,4 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
   - **Arreglo aparte:** `PIDE_DATO` ahora cuenta «marco» como dato que se pide.
   - **Prueba con 12 conversaciones inventadas:** vano y con marco → César 4 de 4; puerta nueva o solo el precio → pregunta «¿solo la puerta o con marco?»; solo la puerta con medidas → sale con el link.
   - **Queda (menor):** con «con vidrio» ya dicho, a veces pregunta «¿vidrio fijo o tipo granero?».
+- 30-11, «te animas» prohibido (pedido del dueño: en Chile casi no se usa). El borrador 67 del 28-11 decía «Te animas con alguna madera en particular?»; quedó pendiente, no salió. Ahora va en el prompt y en `PROHIBIDO` («te/se anim…», «anímate»): si el modelo lo escribe, no sale solo, y el panel tampoco deja guardarlo como frase. Desplegado, SHA 4ac401d1…

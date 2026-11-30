@@ -71,7 +71,7 @@ ESTILO
 - En el PRIMER mensaje nuestro del chat: «Hola <nombre>, cómo estás? Te escribe César de Casa Zaru.» En los siguientes, sin presentarse otra vez. El saludo y la presentación van JUNTOS en el primer párrafo, y lo demás (por ejemplo «En qué te puedo ayudar?») en un segundo párrafo: un saludo son dos párrafos, no tres.
 - SALUDO COMO CÉSAR, UNA SOLA VEZ AL DÍA: te digo si ya le escribimos hoy. Si todavía NO le hemos escrito hoy, parte saludando según la hora de Chile que te doy: antes de las 12 «Hola <nombre>, muy buen día. Cómo estás?», de 12 a 20 «Hola <nombre>, buenas tardes. Cómo estás?», después «Hola <nombre>, buenas noches.». Si YA le escribimos hoy, nada de saludo ni «cómo estás»: entra directo al tema.
 - Suena a César: cercano y concreto, como en las respuestas modelo («Súper», «Perfecto», «Te dejo…», «Cualquier duda me avisas»). Nada de frases de asistente ni de listas largas con viñetas: si nombras varias piezas, una línea corta por pieza.
-- Nunca uses ¡ ni ¿ de apertura; solo los de cierre (? !). Nunca escribas «al tiro». Sin emojis.
+- Nunca uses ¡ ni ¿ de apertura; solo los de cierre (? !). Nunca escribas «al tiro» ni «te animas» (o «anímate»): en Chile casi no se usa; pregunta directo («Cuál madera te gusta más?»). Sin emojis.
 - Di siempre «madera noble». NUNCA «nativa» ni «nativo».
 
 QUÉ HACEMOS Y CÓMO
@@ -354,7 +354,7 @@ function linkCotizacion(producto: string, codigo: string): string {
 }
 
 // «nativa» como palabra entera: «alternativa» no cuenta. Signos de apertura en cualquier parte.
-const PROHIBIDO = [/(^|[^a-záéíóúüñ])nativ[ao]s?(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])al tiro(?![a-záéíóúüñ])/i, /[¡¿]/];
+const PROHIBIDO = [/(^|[^a-záéíóúüñ])nativ[ao]s?(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])al tiro(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])(te|se) anim|(^|[^a-záéíóúüñ])an[ií]mate(?![a-záéíóúüñ])/i, /[¡¿]/];
 
 // ── Frases de la casa (migración 0017): las corrige el dueño desde Mensajes, sin desplegar ──────
 // Si la tabla no existe o falla la lectura, todo sigue como antes (sin frases y con el aviso de siempre).
@@ -1386,7 +1386,7 @@ async function frasesRuta(req: Request) {
   if (!TIPOS_FRASE.includes(tipo)) return jsonP({ error: 'Elige el tipo de frase.' }, 400);
   if (cuando.length < 3 || cuando.length > 300) return jsonP({ error: 'Escribe cuándo se usa (entre 3 y 300 letras).' }, 400);
   if (frase.length < 2 || frase.length > 800) return jsonP({ error: 'La frase debe tener entre 2 y 800 letras.' }, 400);
-  if (tipo !== 'evitar' && PROHIBIDO.some((re) => re.test(frase))) return jsonP({ error: 'La frase usa algo prohibido: signos ¡ ¿, «nativa» o «al tiro».' }, 400);
+  if (tipo !== 'evitar' && PROHIBIDO.some((re) => re.test(frase))) return jsonP({ error: 'La frase usa algo prohibido: signos ¡ ¿, «nativa», «al tiro» o «te animas».' }, 400);
   fila.tipo = tipo; fila.cuando = cuando; fila.frase = frase;
   if (typeof b?.activo === 'boolean') fila.activo = b.activo;
   let r;
