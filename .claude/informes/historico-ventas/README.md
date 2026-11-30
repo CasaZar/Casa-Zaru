@@ -19,6 +19,21 @@ Reglas que aplica: semanas por su lunes; serie oficial = planilla de ventas desd
 sin envío ni comisiones), antes el taller con el precio real cuando existe y, si solo hay costo de Cristián, costo × la razón
 precio/costo mediana del mes (1,2 a 1,35 según la época). Piezas duplicadas entre hojas se marcan y no se cuentan.
 Devoluciones y muestrarios no suman. Los detalles de cada época están en la hoja «Fuentes y notas» del xlsx.
+## Planilla de revisión 2025-2026 (antes de subir el histórico a la Gestión)
+
+`pedidos-2025-2026.ps1` arma `Ventas y pedidos 2025-2026 (para revisar).xlsx` (privado: `Casa Zaru Planillas\historico` + Drive):
+una fila por venta con cliente, contacto, pagos y el detalle del taller cruzado, más «Piezas taller», «Taller sin venta»,
+«Semana a semana» y «Qué falta». Requiere haber corrido `consolidar.ps1` (usa `ventas-historico.csv` y `taller-historico.csv`).
+
+1. `.\export-xlsx.ps1 -Path "...\PEDIDOS CASA ZARU (2).xlsx" -OutDir <tmp>\ped2025` (taller jul 2025 → abr 2026, hoja «ENERO TODOS» llega al #447)
+2. `.\export-xlsx.ps1 -Path "...\VENTAS GENERAL 2025 - 2026 (4).xlsx" -OutDir <tmp>\vgen` (fecha/correo/celular de ago-sep 2025)
+3. `.\pedidos-2025-2026.ps1 -Taller2025 <tmp>\ped2025 -VentasGeneral <tmp>\vgen` (`-SinDrive` para no copiar)
+
+Desde may 2026 el detalle sale de `gestion_produccion` del último respaldo. La semana de dic 2025-abr 2026 sale de la fecha
+de la boleta/factura: `wasabil-documentos-*.csv` (`tipo;folio;fecha`, leído de Wasabil en solo lectura); las tandas de
+regularización (8+ documentos el mismo día) no se usan. Cruce venta ↔ taller en pasadas: N° y nombre → nombre en N° vecino
+(±5; mar-jun 2025 y ago-sep 2025 vienen corridos) → su N° aunque el nombre no calce (marcado).
+
 ## Cruce con el SII
 
 `sii-ventas-mensual.csv` (en `Casa Zaru Planillas\historico`, privado) trae el Resumen del Registro de Ventas del SII por mes y
