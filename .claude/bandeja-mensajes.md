@@ -468,3 +468,11 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
   das … te preparo»). «Dame unos minutos», «en un momento» y la promesa sin pregunta siguen yendo a
   César. Re-simulados 73 puntos (6 chats afectados + primer punto de cada chat): pasan solos 4 primeros
   contactos que antes se frenaban, 0 graves.
+- 30-11, puertas con marco (decisión del dueño: pasa a César; desplegado, SHA 624fee4b…):
+  - **Regla:** solo la puerta → alto y ancho de la puerta actual, y el bot cotiza. Con marco, o si no sabe → medida del vano y pasa a César: el taller descuenta el marco y calcula la puerta.
+  - **Prompt:** nueva sección «MEDIDAS DE PUERTA».
+  - **Código:** `puertaConMarco` deriva a César si el cliente escribe hoy «vano», o «marco» sin decir que lo mantiene. Motivo: «puerta con marco: calcular desde el vano».
+  - **Arreglo aparte:** `conMarca` agrega la marca [LINK_COTIZACION] cuando el modelo armó bien «cotizar» pero la olvidó. En puertas pasaba seguido y el caso iba a César sin cotizar.
+  - **Arreglo aparte:** `PIDE_DATO` ahora cuenta «marco» como dato que se pide.
+  - **Prueba con 12 conversaciones inventadas:** vano y con marco → César 4 de 4; puerta nueva o solo el precio → pregunta «¿solo la puerta o con marco?»; solo la puerta con medidas → sale con el link.
+  - **Queda (menor):** con «con vidrio» ya dicho, a veces pregunta «¿vidrio fijo o tipo granero?».

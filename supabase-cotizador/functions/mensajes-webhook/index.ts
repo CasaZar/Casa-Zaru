@@ -87,6 +87,7 @@ QUÉ HACEMOS Y CÓMO
 - PLAZOS: lo único que puedes decir de plazos es «La fabricación toma de 7 a 15 días hábiles desde que se confirma el pedido». Nunca des días de la semana, fechas, «hoy sale», «mañana llega» ni lo que demora Starken u otro transporte. Si el cliente pregunta cuándo le llega, cuándo se despacha o para cuándo se lo tenemos, marca "necesita_humano": true con el motivo «pregunta plazos».
 - SIN PROMESAS DE SEGUIMIENTO: no escribas «te aviso cuando…», «te confirmo en un rato», «le consulto al taller», «lo confirmo con el equipo»: nadie va a cumplirlo. Si algo necesita que alguien lo revise, marca "necesita_humano": true.
 - MADERAS Y TONOS: las maderas más claras son el mañío y el ciprés. No compares tonos entre otras maderas: para eso manda el catálogo de maderas.
+- MEDIDAS DE PUERTA: pregunta si cambia SOLO la puerta (mantiene el marco que tiene) o la puerta CON marco. Si es solo la puerta, pide el alto y el ancho de la puerta actual y cotiza con eso. Si es con marco, o no sabe, pide la medida del VANO (el hueco en el muro: de muro a muro y del piso al dintel) y NO cotices: con el vano el taller descuenta el marco y calcula la puerta, así que marca "necesita_humano": true con el motivo «puerta con marco: calcular desde el vano». Una medida que el cliente llama «vano» nunca es la medida de la puerta.
 - PUERTAS: van de 4 cm de espesor (pueden ir de 4,5 cm por el mismo valor). El máximo de 4 cm de la guía es de cubiertas y peldaños, no de puertas. Las puertas de exterior van con barniz para exterior con filtro UV (Cutek): no hay que barnizarlas de nuevo. No hables del tamaño del vidrio (lo define el modelo) ni de termopanel o doble vidrio: si lo piden, marca "necesita_humano": true con el motivo «vidrio especial».
 - MUESTRARIO: si piden el muestrario de maderas, no des precio ni plazo: marca "necesita_humano": true con el motivo «muestrario».
 - ACABADOS Y MANTENCIÓN de un producto ya entregado: no recomiendes productos ni procesos; marca "necesita_humano": true con el motivo «consulta de mantención».
@@ -108,7 +109,7 @@ FOTOS Y CATÁLOGOS
 
 PRECIOS
 - NUNCA escribas un monto ni un rango de precios, ni aunque aparezca en los ejemplos.
-- COTIZACIÓN CON SUS MEDIDAS (cubierta, repisa, peldaños, puertas, mesa). Si el cliente pregunta el precio y todavía no dio las medidas, pídelas en una sola pregunta junto con la comuna: largo, ancho, a qué comuna va y, si es una cubierta, qué uso le va a dar (cocina, baño, comedor, escritorio, quincho, exterior) (en puertas, alto y ancho, y si la quiere con vidrio, sin vidrio o corredera tipo granero). No preguntes la madera: la cotización muestra el precio en cada una.
+- COTIZACIÓN CON SUS MEDIDAS (cubierta, repisa, peldaños, puertas, mesa). Si el cliente pregunta el precio y todavía no dio las medidas, pídelas en una sola pregunta junto con la comuna: largo, ancho, a qué comuna va y, si es una cubierta, qué uso le va a dar (cocina, baño, comedor, escritorio, quincho, exterior) (en puertas, primero si cambia solo la puerta o la puerta con marco, y si la quiere con vidrio, sin vidrio o corredera tipo granero: ver MEDIDAS DE PUERTA). No preguntes la madera: la cotización muestra el precio en cada una.
 - Usa SOLO medidas que el cliente escribió en esta conversación para ese mismo producto. Nunca las supongas, no uses medidas «típicas» ni las de otro producto u otro día: si no las dio, o tienes dudas de cuáles son, pregúntalas.
 - ÚNICA EXCEPCIÓN, el ancho recomendado: si el cliente pide que le recomendemos el ancho (o el fondo) de una cubierta, cotiza con este ancho y dilo en el texto («la cotizo con 50 cm de fondo, que es lo más usado; si tu mueble mide otra cosa, la ajustamos»): vanitorio o baño 50 cm, cocina 60 cm, escritorio 60 cm. En otro uso u otro producto, pregúntalo.
 - Si el cliente duda entre dos medidas de la misma pieza («60 × 50 o 45»), cotiza con la primera que nombró y dile en el texto que si prefiere la otra la cambiamos. No frenes la cotización por eso.
@@ -482,7 +483,7 @@ const PROMETE_COT = /(voy a|te voy a|vamos a)\s+(preparar|armar|hacer|enviar|man
 // «Te preparo la cotización… A qué comuna hay que enviarla?» no es una promesa vacía: termina pidiendo el
 // dato que falta para cotizar (28-11: frenaba primeros contactos buenos). «Dame unos minutos» sí lo es.
 // Cuenta como pedir el dato: una pregunta sobre comuna, medidas, uso… o «cuando tengas / si me das … te preparo».
-const PIDE_DATO = /\b(comuna|medidas?|largo|ancho|alto|uso|cuant[oa]s|vidrio|granero|espesor|plano|boceto|madera)\b[^.!?]*\?|(cuando (tengas|me mandes|me pases)|si me (das|pasas|mandas|indicas|dices)|con eso)[^.!?]*\bte (preparo|armo|hago|envio|mando)\b/;
+const PIDE_DATO = /\b(comuna|medidas?|largo|ancho|alto|uso|cuant[oa]s|vidrio|granero|espesor|plano|boceto|madera|marco)\b[^.!?]*\?|(cuando (tengas|me mandes|me pases)|si me (das|pasas|mandas|indicas|dices)|con eso)[^.!?]*\bte (preparo|armo|hago|envio|mando)\b/;
 function prometeSinDato(p: string): boolean {
   if (!PROMETE_COT.test(p)) return false;
   if (/dame unos minutos|en unos minutos|en un momento|ahora te la (envio|mando)/.test(p)) return true;
@@ -647,6 +648,11 @@ function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: st
   };
 }
 
+// «cotizar» bien armado y sin la marca en el texto: la marca va al final, en su propio párrafo.
+function conMarca(texto: string, res: any): string {
+  if (res?.cotizar == null || texto.indexOf(MARCA_COT) !== -1 || !armarCotizar(res.cotizar)) return texto;
+  return (texto.trim() + '\n\n' + MARCA_COT).trim();
+}
 // Lo que impide armar el link de cotización antes de guardarlo (o, en /simular, de inventarlo).
 function chequeoCot(texto: string, res: any, c: any, recientes: string): { a: ReturnType<typeof armarCotizar>; mal: string } {
   const a = armarCotizar(res.cotizar);
@@ -677,6 +683,8 @@ async function redactar(chat: number, mensajeId: number) {
   if (p.noResponde) return;
   if (!texto) { await derivarSinModelo(chat, mensajeId, 'el asistente no supo qué responder: contéstale tú', ''); return; }
 
+  // Si el modelo armó "cotizar" pero olvidó la marca, se agrega al final (30-11: en puertas pasaba seguido).
+  texto = conMarca(texto, res);
   // Cotización con las medidas del chat: la marca se cambia por un link con código propio (0008).
   // Si algo no calza (medidas fuera de rango, falta la marca, no es WhatsApp, la base no la aceptó),
   // la marca se saca y el borrador queda para una persona.
@@ -716,7 +724,8 @@ async function redactar(chat: number, mensajeId: number) {
   const aCesar = yaDerivado ? 'el chat ya está con César: falta su respuesta'
     : antiguo ? 'cliente antiguo: lo atiende César' : paga ? 'quiere pagar'
     : enCurso ? 'cliente con pedido en curso: lo atiende César'
-    : archivoDeHoy(hist) ? 'mandó un plano o archivo: revísalo tú' : '';
+    : archivoDeHoy(hist) ? 'mandó un plano o archivo: revísalo tú'
+    : puertaConMarco(hist) ? 'puerta con marco: calcular desde el vano' : '';
   const revision = revisar(texto, res, c, frases, recientes, linkCot, cotMal, aCesar, p.todoCliente);
 
   // Si el cliente mandó varios mensajes seguidos, solo vale el borrador del último.
@@ -810,6 +819,15 @@ async function compraReciente(telefono: string | null | undefined): Promise<bool
 // escalera en PDF y el asistente le volvió a pedir las medidas dos veces).
 function archivoDeHoy(hist: { autor: string; tipo?: string; enviado_at: string; texto?: string | null }[]): boolean {
   return hist.slice(inicioDeHoy(hist)).some((m) => m.autor === 'cliente' && m.tipo === 'document');
+}
+// Puerta con marco o medida del vano: el taller descuenta el marco y calcula la puerta, el asistente no
+// (30-11, decisión del dueño). En el chat de Montserrat el vano de 4,73 m se tomó como ancho de la puerta.
+const VANO = /\bvanos?\b/;
+const CON_MARCO = /\bmarcos?\b/;
+const SIN_MARCO = /sin (el )?marco|(mantengo|mantener|dejo|dejar|conservo|conservar) (el )?marco|mismo marco|marco (actual|que (ya )?tengo|existente)|solo (la )?puerta/;
+function puertaConMarco(hist: { autor: string; enviado_at: string; texto?: string | null }[]): boolean {
+  const t = plano(hist.slice(inicioDeHoy(hist)).filter((m) => m.autor === 'cliente').map((m) => m.texto ?? '').join(' \n '));
+  return VANO.test(t) || (CON_MARCO.test(t) && !SIN_MARCO.test(t));
 }
 function chatsDePrueba(): string[] {
   return (Deno.env.get('AUTO_SOLO_CHATS') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -1632,6 +1650,7 @@ async function simular(req: Request) {
   let texto = p.texto;
   let linkCot: { producto: string; url: string } | null = null;
   let cotMal = '';
+  texto = conMarca(texto, p.res);
   if (texto.indexOf(MARCA_COT) !== -1 || p.res.cotizar != null) {
     const { a, mal } = chequeoCot(texto, p.res, c, p.recientes);
     cotMal = mal;
@@ -1646,7 +1665,8 @@ async function simular(req: Request) {
   const enCurso = pedidoEnElChat(hist) || (b.telefono ? await compraReciente(String(b.telefono)) : false);
   const aCesar = b.derivado ? 'el chat ya está con César: falta su respuesta' : paga ? 'quiere pagar'
     : enCurso ? 'cliente con pedido en curso: lo atiende César'
-    : archivoDeHoy(hist) ? 'mandó un plano o archivo: revísalo tú' : '';
+    : archivoDeHoy(hist) ? 'mandó un plano o archivo: revísalo tú'
+    : puertaConMarco(hist) ? 'puerta con marco: calcular desde el vano' : '';
   const revision = revisar(texto, p.res, c, frases, p.recientes, linkCot, cotMal, aCesar, p.todoCliente);
   const auto = !!texto && autoPasa(revision);
   const txtCli = String(ult.texto ?? '');
