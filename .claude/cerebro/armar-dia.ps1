@@ -1,4 +1,4 @@
-﻿# Cerebro Zaru - arma la parte calculada de «Tu día» (solo lectura de fuentes; no escribe en ninguna base).
+# Cerebro Zaru - arma la parte calculada de «Tu día» (solo lectura de fuentes; no escribe en ninguna base).
 # Uso (desde Bash, porque la herramienta PowerShell bloquea G:\):
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .claude/cerebro/armar-dia.ps1 -Salida <json> [-Fecha 2026-11-12]
 # Lee: G:\Mi unidad\Casa Zaru\Cerebro\{pendientes,areas,calendario}.csv
@@ -195,7 +195,7 @@ $salud += [pscustomobject]@{ que='Respaldo Gestión'; horas=$(if($rg){[math]::Ro
 $salud += [pscustomobject]@{ que='Respaldo Cotizador'; horas=$(if($rc){[math]::Round(((Get-Date)-$rc.LastWriteTime).TotalHours,1)}else{$null}) }
 $salud += [pscustomobject]@{ que='Respaldo PC'; horas=(Edad 'G:\Mi unidad\Casa Zaru\Respaldo PC\ultimo-respaldo.txt') }
 $logs = Join-Path $env:LOCALAPPDATA 'CasaZaru'
-foreach ($l in @('informe-semanal.log','tablero-semanal.log','cierre-mensual.log','respaldo-pc.log')) { $salud += [pscustomobject]@{ que=$l; horas=(Edad (Join-Path $logs $l)) } }
+foreach ($l in @('tablero-diario.log','cierre-mensual.log','respaldo-pc.log')) { $salud += [pscustomobject]@{ que=$l; horas=(Edad (Join-Path $logs $l)) } }
 $aud = Get-ChildItem -LiteralPath 'G:\Mi unidad\Casa Zaru\Auditoria' -Filter 'auditoria-confiabilidad-*.md' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
 $salud += [pscustomobject]@{ que='Auditoría de confiabilidad'; horas=$(if($aud){[math]::Round(((Get-Date)-$aud.LastWriteTime).TotalHours,1)}else{$null}) }
 [void]$ok.Add('respaldos y logs')
