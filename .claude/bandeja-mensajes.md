@@ -477,3 +477,14 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
   - **Prueba con 12 conversaciones inventadas:** vano y con marco → César 4 de 4; puerta nueva o solo el precio → pregunta «¿solo la puerta o con marco?»; solo la puerta con medidas → sale con el link.
   - **Queda (menor):** con «con vidrio» ya dicho, a veces pregunta «¿vidrio fijo o tipo granero?».
 - 30-11, «te animas» prohibido (pedido del dueño: en Chile casi no se usa). El borrador 67 del 28-11 decía «Te animas con alguna madera en particular?»; quedó pendiente, no salió. Ahora va en el prompt y en `PROHIBIDO` («te/se anim…», «anímate»): si el modelo lo escribe, no sale solo, y el panel tampoco deja guardarlo como frase. Desplegado, SHA 4ac401d1…
+
+### 30-11-2026 · Revisión del finde, terminaciones, espesor y «con gusto»
+- **Los 14 chats del finde entraron al 0141, que no está en el bot** (el bot es el 1122): nadie les contestó el domingo.
+  La bandeja no recibe nada desde el 28-11 17:29. Los chats traen «Anuncio de Instagram/Facebook».
+- Simulados con `/simular`: el bot habría mandado solo a Cris «en 3 cm no fabricamos» y «va vitrificada» (falso).
+- **Prompt:** TERMINACIÓN (vitrificado mate, semibrillo o aceite cera Osmo, los tres hidrorrepelentes; exterior solo
+  Cutek), ESPESOR (de 2 a 4 cm al mismo precio; nombrarlo solo si preguntan; más de 4 → regrueso), «no agregues lo
+  que el cliente no dijo» (encimera ≠ llave), «con gusto» prohibido.
+- **Código:** «con gusto» se saca del texto y además está en `PROHIBIDO`; en el primer mensaje del chat, si falta
+  «Te escribe César de Casa Zaru.», se agrega al primer párrafo.
+- Verificado en vivo con `/simular`.
