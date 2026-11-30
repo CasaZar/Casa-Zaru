@@ -489,3 +489,4 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
   «Te escribe César de Casa Zaru.», se agrega al primer párrafo.
 - Verificado en vivo con `/simular`.
 - Ajuste (30-11, el dueño): de **2,1 a 4 cm** es el mismo valor; **2 cm** tiene su propio valor → el bot no cotiza con link y pasa a César con «cotizar en 2 cm». Probado en vivo.
+- Aviso doble (30-11): con cotización, el texto del modelo pierde «voy a preparar / dame unos minutos» (ya lo manda AVISOS_COTIZA) y, si el link queda sin presentar, `conMarca` pone «Te dejo tu cotización…». Probado en vivo.

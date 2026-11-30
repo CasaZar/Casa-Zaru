@@ -619,6 +619,16 @@ async function pensar(c: any, hist: any[], ahora: number, frases: Frase[]) {
     .replace(/(^|[.!?]\s+|\n)con (mucho )?gusto,?\s+(\S)/gi, (_m, a, _b, l) => a + l.toUpperCase())
     .replace(/,\s*con (mucho )?gusto,?\s+/gi, ', ')
     .replace(/\s+con (mucho )?gusto(,?)\s+/gi, '$2 ');
+  // Con cotización, el aviso «te la preparo / dame unos minutos» ya lo manda el sistema antes (AVISOS_COTIZA):
+  // si el modelo lo escribe igual, el cliente lo recibe dos veces (30-11). Se saca ese párrafo o esa frase.
+  if (res.cotizar != null) {
+    const AVISO_MODELO = /^(listo|perfecto|s[uú]per|bien|ok|buen[ií]simo)?[,.!]?\s*((ya )?(te |la )?(voy a |estoy )?(preparar|preparo|preparando|armar|armo|armando)[^.!?\n]*cotizaci[oó]n[^.!?\n]*|dame unos minutos[^.!?\n]*|en unos minutos te la (env[ií]o|mando)[^.!?\n]*)[.!]?\s*/i;
+    texto = texto.split('\n\n').map((p) => {
+      let q = p.trim();
+      for (let i = 0; i < 3 && AVISO_MODELO.test(q); i++) q = q.replace(AVISO_MODELO, '').trim();
+      return q;
+    }).filter(Boolean).join('\n\n');
+  }
   // Si ya le escribimos hoy y el modelo igual saludó, se le saca el saludo (una vez al día, no más).
   if (escribimosHoy) texto = texto.replace(SALUDO_DIA, '').trim();
   // «Te escribe César» va una sola vez en la vida del chat, no una por día (27-11: 6 veces en 163). Si ya
@@ -667,8 +677,17 @@ function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: st
 
 // «cotizar» bien armado y sin la marca en el texto: la marca va al final, en su propio párrafo.
 function conMarca(texto: string, res: any): string {
-  if (res?.cotizar == null || texto.indexOf(MARCA_COT) !== -1 || !armarCotizar(res.cotizar)) return texto;
-  return (texto.trim() + '\n\n' + MARCA_COT).trim();
+  if (res?.cotizar == null || !armarCotizar(res.cotizar)) return texto;
+  if (texto.indexOf(MARCA_COT) === -1) texto = (texto.trim() + '\n\n' + MARCA_COT).trim();
+  // Si el link quedó sin presentar (el modelo puso el aviso en vez de la entrega y se le sacó), se le pone
+  // la frase de entrega de César (30-11).
+  const ps = texto.split('\n\n');
+  const i = ps.findIndex((p) => p.indexOf(MARCA_COT) !== -1);
+  if (i !== -1 && !/cotizaci/i.test(ps[i].replace(MARCA_COT, '') + ' ' + (ps[i - 1] ?? '').slice(-160))) {
+    const enMadera = ['cubierta', 'repisa', 'peldano'].indexOf(String(res.cotizar?.prod ?? '')) !== -1;
+    ps.splice(i, 0, enMadera ? 'Te dejo tu cotización, con el precio en cada madera:' : 'Te dejo tu cotización:');
+  }
+  return ps.join('\n\n').trim();
 }
 // Lo que impide armar el link de cotización antes de guardarlo (o, en /simular, de inventarlo).
 function chequeoCot(texto: string, res: any, c: any, recientes: string): { a: ReturnType<typeof armarCotizar>; mal: string } {
