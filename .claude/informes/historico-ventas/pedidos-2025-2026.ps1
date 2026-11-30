@@ -5,7 +5,8 @@
 # Salida: xlsx con nombres, correos y celulares -> Casa Zaru Planillas\historico y Drive. NUNCA al repo.
 param(
   [Parameter(Mandatory = $true)][string]$Taller2025,   # carpeta con los CSV de PEDIDOS CASA ZARU (2).xlsx
-  [string]$VentasGeneral = '',                         # carpeta con los CSV de VENTAS GENERAL 2025 - 2026 (4).xlsx (ago-sep 2025)
+  [string]$VentasGeneral = '',
+  [string]$Pixel = '',                                 # carpeta con los CSV de PIXEL VENTAS.xlsx (fecha, correo, celular por venta)                         # carpeta con los CSV de VENTAS GENERAL 2025 - 2026 (4).xlsx (ago-sep 2025)
   [string]$Hist = 'C:\Users\dell\Casa Zaru Planillas\historico',
   [string]$Drive = 'G:\Mi unidad\Casa Zaru\Finanzas\Historico ventas',
   [string]$Respaldo = '',
@@ -180,6 +181,42 @@ if ($VentasGeneral) {
   }
 }
 
+# Planilla del pixel (PIXEL VENTAS.xlsx, formato carga offline de Meta): una fila por venta con fecha y hora, correo,
+# celular y comuna, jun 2022 -> hoy. Hojas repetidas (ENERO / VENTAS ENERO 2026): se deduplica por order_id + fecha.
+# Cruce por nombre (dos primeras palabras) con la venta del mismo mes o el vecino; si hay varias, la de monto más cercano.
+$dePixel = 0; $fechaPixel = 0
+if ($Pixel) {
+  if (-not (Get-Command Clave2 -ErrorAction SilentlyContinue)) { function Clave2([string]$s) { $w = @((Limpio $s).ToUpperInvariant() -split ' ' | Where-Object { $_ }); if ($w.Count -ge 2) { return (Norm $w[0]) + '|' + (Norm $w[1]) } return (Norm $s) } }
+  $ev = @{}
+  foreach ($fx in (Get-ChildItem -LiteralPath $Pixel -Filter '*.csv')) {
+    $rows = @(Import-Csv -LiteralPath $fx.FullName -Delimiter ';' -Encoding UTF8); if ($rows.Count -lt 2) { continue }
+    $m = @{}; foreach ($p in $rows[0].PSObject.Properties) { $n = Norm $p.Value; switch -Regex ($n) { '^(EMAIL|EMIL)$' { $m.mail = $p.Name } '^PHONE' { $m.tel = $p.Name } '^FN$' { $m.fn = $p.Name } '^LN$' { $m.ln = $p.Name } '^CT$' { $m.ct = $p.Name } '^EVENTTIME$' { $m.t = $p.Name } '^VALUE$' { $m.val = $p.Name } '^ORDERID$' { $m.oid = $p.Name } } }
+    if (-not $m.t -or -not $m.fn) { continue }
+    # la hoja de agosto 2025 no tiene título en la columna del correo
+    if (-not $m.mail) { $m.mail = 'A' }
+    foreach ($r in ($rows | Select-Object -Skip 1)) {
+      $t = "$($r.($m.t))"; if ($t -notmatch '^(\d{4}-\d{2}-\d{2})') { continue }; $f = $matches[1]
+      $nom = Limpio ("$($r.($m.fn)) $($r.($m.ln))"); if (-not $nom) { continue }
+      $k = "$($r.($m.oid))|$f|$(Norm $nom)"; if ($ev.ContainsKey($k)) { continue }
+      $tel = Num $r.($m.tel); $mail = Limpio "$($r.($m.mail))"
+      $ev[$k] = [pscustomobject]@{ fecha = $f; mes = $f.Substring(0, 7); clave = (Clave2 $nom); valor = (Num $r.($m.val)); correo = $(if ($mail -match '@') { $mail } else { '' }); celular = $(if ($tel) { ([int64]$tel).ToString() } else { '' }); usado = $false }
+    }
+  }
+  $porClave = @{}; foreach ($e in $ev.Values) { if (-not $porClave.ContainsKey($e.clave)) { $porClave[$e.clave] = New-Object System.Collections.ArrayList }; [void]$porClave[$e.clave].Add($e) }
+  function MesDif([string]$a, [string]$b) { ([int]$a.Substring(0, 4) * 12 + [int]$a.Substring(5, 2)) - ([int]$b.Substring(0, 4) * 12 + [int]$b.Substring(5, 2)) }
+  foreach ($v in $ventas) {
+    $c = Clave2 $v.cliente; if (-not $porClave.ContainsKey($c)) { continue }
+    $vv = Num $v.valor
+    $cands = @($porClave[$c] | Where-Object { -not $_.usado -and [math]::Abs((MesDif $_.mes $v.mes)) -le 1 })
+    if (-not $cands.Count) { continue }
+    $e = $cands | Sort-Object @{ e = { [math]::Abs((MesDif $_.mes $v.mes)) } }, @{ e = { if ($null -ne $vv -and $null -ne $_.valor) { [math]::Abs($_.valor - $vv) } else { 0 } } } | Select-Object -First 1
+    $e.usado = $true; $dePixel++
+    if (-not $v.fecha) { $v.fecha = $e.fecha; $fechaPixel++ }
+    if (-not $v.correo -and $e.correo) { $v.correo = $e.correo }
+    if (-not $v.celular -and $e.celular) { $v.celular = $e.celular }
+  }
+}
+
 # ---------- 3. Semana (lunes) de cada venta ----------
 function SemanaDe($v) {
   $fd = FechaDe $v.fecha; if ($fd) { return (Lunes $fd).ToString('yyyy-MM-dd') }
@@ -257,6 +294,7 @@ for ($i = 0; $i -lt $vs.Count; $i++) {
   if (-not $v.correo) { $falta += 'correo' }
   if (-not "$($v.abonos)" -or "$($v.abonos)" -eq '0') { $falta += 'pagos' }
   if ("$($v.nota)" -like 'valor en VENTAS GENERAL*') { $falta += $v.nota }
+  if ("$($v.fecha)" -match '^\d{4}-\d{2}' -and "$($v.fecha)".Substring(0, 7) -ne $v.mes) { $falta += 'fecha de otro mes (revisar)' }
   [void]$filas.Add([pscustomobject]@{ anio = $v.mes.Substring(0, 4); mes = $v.mes; semana = $sem; num = $num; numVia = $viaI; fecha = $v.fecha; cliente = $v.cliente
     celular = $v.celular; correo = $v.correo; producto = $prod; detalle = $detalle; m2 = $m2; valor = (Num $v.valor); envio = (Num $v.envio); total = (Num $v.total)
     abonos = (Num $v.abonos); pendiente = (Num $v.pendiente); medio = $v.medio; doc = $v.doc; vendedor = $v.vendedor; como = $v.como; tipo = $v.tipo; estado = $v.estado
@@ -314,6 +352,7 @@ foreach ($t in @(
   'Si «Falta» dice «taller dice …», el mismo N° aparece con otro nombre en el taller y no se encontró el nombre en los números vecinos.',
   "Las piezas repetidas entre la hoja semanal y las generales se cuentan una vez ($dupl repetidas descartadas). Las ventas sin N° se cruzaron con el taller por nombre cuando había un único candidato ($cruceNombre casos).",
   "Ago-sep 2025: fecha, correo, celular y documento salen de las hojas AGOSTO y SEPTIEMBRE 2025 de VENTAS GENERAL (columnas ocultas), cruzadas por nombre ($deVG ventas). Si el valor no coincide con VENTAS CASA ZARU 2025, «Falta» muestra el de VENTAS GENERAL ($difVG casos).",
+  "PIXEL VENTAS.xlsx (carga offline a Meta): $dePixel ventas cruzadas por nombre en el mismo mes o el vecino; dio la fecha exacta a $fechaPixel que no la tenían y completó correo y celular donde faltaban.",
   "Dic 2025 - abr 2026 no traen fecha de venta: la semana sale del día de la boleta o factura en Wasabil ($porBoleta casos, «semana según documento»). Si el documento salió en una tanda de regularización (8+ el mismo día) o en otro mes, no se usa ($tanda en tanda).",
   "Semana: la del día de venta o la que anotó la planilla/el taller. Cuando no había, se tomó la del N° de pedido más cercano del mismo mes ($estimadas casos, «Falta» dice «semana estimada»).",
   'Montos: valor del producto con IVA según la planilla; «Total» incluye envío cuando la planilla lo traía. Vacío = la planilla no lo tenía, no es cero.',
