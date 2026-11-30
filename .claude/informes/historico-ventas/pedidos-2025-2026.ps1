@@ -6,6 +6,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Taller2025,   # carpeta con los CSV de PEDIDOS CASA ZARU (2).xlsx
   [string]$VentasGeneral = '',
+  [string]$Cartolas = '',                              # carpeta con los CSV de las cartolas BCI 7175 (Movimientos detallado)
   [string]$Pixel = '',                                 # carpeta con los CSV de PIXEL VENTAS.xlsx (fecha, correo, celular por venta)                         # carpeta con los CSV de VENTAS GENERAL 2025 - 2026 (4).xlsx (ago-sep 2025)
   [string]$Hist = 'C:\Users\dell\Casa Zaru Planillas\historico',
   [string]$Drive = 'G:\Mi unidad\Casa Zaru\Finanzas\Historico ventas',
@@ -217,6 +218,67 @@ if ($Pixel) {
   }
 }
 
+# Coincidencia de nombre «persona»: el primer nombre del cliente y alguna otra palabra suya (apellido) están en el otro
+# nombre. Sirve para «MARIELA MUÑOZ» vs «Mariela Judith Munoz». Un cliente de una sola palabra no se cruza.
+function PalabrasN([string]$s) { @((Limpio $s).ToUpperInvariant() -split '[\s\.]+' | ForEach-Object { Norm $_ } | Where-Object { $_.Length -ge 3 }) }
+function MismaPersona([string]$cliente, [string]$otro) {
+  $a = PalabrasN $cliente; $b = PalabrasN $otro
+  if ($a.Count -lt 2 -or $b.Count -lt 2) { return $false }
+  return (($b -contains $a[0]) -and @($a | Select-Object -Skip 1 | Where-Object { $b -contains $_ }).Count -ge 1)
+}
+
+# Contactos de clientes de Shopify (shopify-clientes-faltantes.csv: nombre;correo;celular), buscados por nombre en solo
+# lectura. Solo completa celdas vacías y se marca para revisar: un nombre común puede ser otra persona.
+$deShopify = 0
+$fShop = Join-Path $Hist 'shopify-clientes-faltantes.csv'
+if (Test-Path -LiteralPath $fShop) {
+  $shop = @(Import-Csv -LiteralPath $fShop -Delimiter ';' -Encoding UTF8)
+  foreach ($v in $ventas) {
+    if ($v.correo -and $v.celular) { continue }
+    $c = @($shop | Where-Object { MismaPersona $v.cliente $_.nombre }); if ($c.Count -ne 1) { continue }
+    $tocó = $false
+    if (-not $v.correo -and $c[0].correo) { $v.correo = $c[0].correo; $tocó = $true }
+    if (-not $v.celular -and $c[0].celular) { $v.celular = $c[0].celular; $tocó = $true }
+    if ($tocó) { $v | Add-Member -Force marcaShopify 1; $deShopify++ }
+  }
+}
+
+# Pagos desde las cartolas BCI 7175 (Movimientos detallado exportado con export-xlsx.ps1, una carpeta por archivo).
+# Solo para ventas sin abonos: transferencias recibidas de alguien con el mismo nombre, desde un mes antes hasta dos meses
+# después del mes de la venta, hasta cubrir el total. Cada transferencia se usa una vez. Transbank/MP van en lote: no se asignan.
+$deBCI = 0; $montoBCI = 0
+if ($Cartolas) {
+  $mov = New-Object System.Collections.ArrayList
+  foreach ($fx in (Get-ChildItem -LiteralPath $Cartolas -Recurse -Filter '*.csv')) {
+    foreach ($r in (Import-Csv -LiteralPath $fx.FullName -Delimiter ';' -Encoding UTF8)) {
+      $ing = Num $r.I; $fd = FechaDe "$($r.A)"
+      if (-not $ing -or -not $fd -or "$($r.F)" -ne 'TRANSFERENCIA' -or -not "$($r.L)") { continue }
+      if ((Norm $r.L) -like 'MUVALE*') { continue }   # traspasos propios
+      $k = "$($r.E)|$($r.A)|$ing"
+      [void]$mov.Add([pscustomobject]@{ k = $k; fecha = $fd; monto = $ing; nombre = (Limpio $r.L); correo = (Limpio "$($r.Q)"); usado = $false })
+    }
+  }
+  $vistoMov = @{}; $mov = @($mov | Where-Object { if ($vistoMov.ContainsKey($_.k)) { $false } else { $vistoMov[$_.k] = 1; $true } } | Sort-Object fecha)
+  foreach ($v in ($ventas | Sort-Object mes)) {
+    if ("$($v.abonos)" -and "$($v.abonos)" -ne '0') { continue }
+    $obj = Num $v.total; if (-not $obj) { $obj = Num $v.valor }; if (-not $obj) { continue }
+    $ini = (Get-Date -Year ([int]$v.mes.Substring(0, 4)) -Month ([int]$v.mes.Substring(5, 2)) -Day 1).AddMonths(-1); $fin = $ini.AddMonths(4)
+    $suma = 0.0; $usados = @()
+    foreach ($m in $mov) {
+      if ($m.usado -or $m.fecha -lt $ini -or $m.fecha -ge $fin) { continue }
+      if (-not (MismaPersona $v.cliente $m.nombre)) { continue }
+      if ($suma + $m.monto -gt $obj * 1.15 + 5000) { continue }
+      $suma += $m.monto; $usados += $m
+      if ($suma -ge $obj * 0.97) { break }
+    }
+    if (-not $usados.Count) { continue }
+    foreach ($m in $usados) { $m.usado = $true }
+    $v.abonos = [int64]$suma; $v.pendiente = [int64]($obj - $suma); $deBCI++; $montoBCI += $suma
+    if (-not $v.correo -and $usados[0].correo -match '@' -and $usados[0].correo -notmatch 'casazaru') { $v.correo = $usados[0].correo }
+    $v | Add-Member -Force marcaBCI (($usados | ForEach-Object { $_.fecha.ToString('dd-MM-yyyy') + ' $' + ([int64]$_.monto).ToString('N0', [Globalization.CultureInfo]'es-CL') }) -join ' + ')
+  }
+}
+
 # ---------- 3. Semana (lunes) de cada venta ----------
 function SemanaDe($v) {
   $fd = FechaDe $v.fecha; if ($fd) { return (Lunes $fd).ToString('yyyy-MM-dd') }
@@ -294,6 +356,8 @@ for ($i = 0; $i -lt $vs.Count; $i++) {
   if (-not $v.correo) { $falta += 'correo' }
   if (-not "$($v.abonos)" -or "$($v.abonos)" -eq '0') { $falta += 'pagos' }
   if ("$($v.nota)" -like 'valor en VENTAS GENERAL*') { $falta += $v.nota }
+  if ($v.PSObject.Properties['marcaBCI']) { $falta += ('pagos según cartola BCI: ' + $v.marcaBCI + ' (revisar)') }
+  if ($v.PSObject.Properties['marcaShopify']) { $falta += 'contacto según Shopify (revisar)' }
   if ("$($v.fecha)" -match '^\d{4}-\d{2}' -and "$($v.fecha)".Substring(0, 7) -ne $v.mes) { $falta += 'fecha de otro mes (revisar)' }
   [void]$filas.Add([pscustomobject]@{ anio = $v.mes.Substring(0, 4); mes = $v.mes; semana = $sem; num = $num; numVia = $viaI; fecha = $v.fecha; cliente = $v.cliente
     celular = $v.celular; correo = $v.correo; producto = $prod; detalle = $detalle; m2 = $m2; valor = (Num $v.valor); envio = (Num $v.envio); total = (Num $v.total)
@@ -353,6 +417,8 @@ foreach ($t in @(
   "Las piezas repetidas entre la hoja semanal y las generales se cuentan una vez ($dupl repetidas descartadas). Las ventas sin N° se cruzaron con el taller por nombre cuando había un único candidato ($cruceNombre casos).",
   "Ago-sep 2025: fecha, correo, celular y documento salen de las hojas AGOSTO y SEPTIEMBRE 2025 de VENTAS GENERAL (columnas ocultas), cruzadas por nombre ($deVG ventas). Si el valor no coincide con VENTAS CASA ZARU 2025, «Falta» muestra el de VENTAS GENERAL ($difVG casos).",
   "PIXEL VENTAS.xlsx (carga offline a Meta): $dePixel ventas cruzadas por nombre en el mismo mes o el vecino; dio la fecha exacta a $fechaPixel que no la tenían y completó correo y celular donde faltaban.",
+  "Pagos: las ventas sin abonos se buscaron en las cartolas BCI 7175 (transferencias recibidas a nombre del cliente, de un mes antes a dos después). Se encontraron en $deBCI ventas por $([int64]$montoBCI | % { $_.ToString('N0', [Globalization.CultureInfo]'es-CL') }) pesos; «Falta» dice qué transferencias. Pagos con tarjeta (Transbank) o Mercado Pago llegan en lote y no se pueden asignar así.",
+  "Contactos de Shopify: $deShopify ventas completaron correo o celular con el cliente de Shopify del mismo nombre (marcado para revisar).",
   "Dic 2025 - abr 2026 no traen fecha de venta: la semana sale del día de la boleta o factura en Wasabil ($porBoleta casos, «semana según documento»). Si el documento salió en una tanda de regularización (8+ el mismo día) o en otro mes, no se usa ($tanda en tanda).",
   "Semana: la del día de venta o la que anotó la planilla/el taller. Cuando no había, se tomó la del N° de pedido más cercano del mismo mes ($estimadas casos, «Falta» dice «semana estimada»).",
   'Montos: valor del producto con IVA según la planilla; «Total» incluye envío cuando la planilla lo traía. Vacío = la planilla no lo tenía, no es cero.',

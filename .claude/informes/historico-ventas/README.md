@@ -28,7 +28,11 @@ una fila por venta con cliente, contacto, pagos y el detalle del taller cruzado,
 1. `.\export-xlsx.ps1 -Path "...\PEDIDOS CASA ZARU (2).xlsx" -OutDir <tmp>\ped2025` (taller jul 2025 → abr 2026, hoja «ENERO TODOS» llega al #447)
 2. `.\export-xlsx.ps1 -Path "...\VENTAS GENERAL 2025 - 2026 (4).xlsx" -OutDir <tmp>\vgen` (fecha/correo/celular de ago-sep 2025)
 3. `.\export-xlsx.ps1 -Path "...\PIXEL VENTAS (1).xlsx" -OutDir <tmp>\pixel` (carga offline a Meta: fecha, correo y celular por venta, 2022 → hoy)
-4. `.\pedidos-2025-2026.ps1 -Taller2025 <tmp>\ped2025 -VentasGeneral <tmp>\vgen -Pixel <tmp>\pixel` (`-SinDrive` para no copiar)
+4. Cartolas BCI 7175 («Movimientos detallado»): cada una con `export-xlsx.ps1` a `<tmp>\bci\c1`, `c2`… (pagos de las ventas sin abonos)
+5. `.\pedidos-2025-2026.ps1 -Taller2025 <tmp>\ped2025 -VentasGeneral <tmp>\vgen -Pixel <tmp>\pixel -Cartolas <tmp>\bci` (`-SinDrive` para no copiar)
+
+Contactos de Shopify: `shopify-clientes-faltantes.csv` (`nombre;correo;celular`, en `Casa Zaru Planillas\historico`), sacado
+con el conector de Shopify en solo lectura buscando por nombre; el script lo lee solo si existe.
 
 Desde may 2026 el detalle sale de `gestion_produccion` del último respaldo. La semana de dic 2025-abr 2026 sale de la fecha
 de la boleta/factura: `wasabil-documentos-*.csv` (`tipo;folio;fecha`, leído de Wasabil en solo lectura); las tandas de
