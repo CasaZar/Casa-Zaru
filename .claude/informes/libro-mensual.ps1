@@ -468,13 +468,16 @@ $meta = LeerJson (Join-Path $CZ "meta-$tag.json")
 $google = Suma @($gastos | Where-Object { $_.categoria -eq 'Publicidad Google' }) 'neto'
 # Google se registra con la factura de compra que emitimos a fin de mes (30-11-2026: noviembre salía en $0 porque
 # aún no estaba emitida). Sin esa factura, se estima con los cobros de Google Ads a la Visa 8340 del mes y se avisa.
+# Primero el costo neto que muestra Google Ads (Facturación > Resumen), anotado en google-AAAA-MM.json {gasto, fuente}.
 if ($google -eq 0) {
+  $gJson = LeerJson (Join-Path $CZ "google-$tag.json")
   $cobrosGoogle = @($banco | Where-Object { "$($_.proveedor)" -match '^GOOGLE ADS' })
-  $google = Suma $cobrosGoogle 'neto'
+  if ($gJson -and [double]$gJson.gasto -gt 0) { $google = [double]$gJson.gasto; $gDet = "Costo neto de Google Ads del mes ($($gJson.fuente)): falta emitir la factura de compra de Google" }
+  else { $google = Suma $cobrosGoogle 'neto'; $gDet = "Cobros de Google Ads a la tarjeta del mes ($($cobrosGoogle.Count)): falta emitir la factura de compra de Google" }
   if ($google -gt 0) {
-    $gastos += [pscustomobject]@{ fuente = 'Estimado'; fecha = $finMes; proveedor = 'Google Ads (estimado)'; rut = ''; doc = ''; folio = ''
-      categoria = 'Publicidad Google'; sub = ''; neto = $google; iva = 0; total = $google; detalle = "Cobros de Google Ads a la tarjeta del mes ($($cobrosGoogle.Count)): falta emitir la factura de compra de Google" }
-    Aviso "Google: falta la factura de compra del mes. Se usaron los cobros de Google Ads a la tarjeta ($(Plata $google)) como estimación."
+    $gastos += [pscustomobject]@{ fuente = 'Estimado'; fecha = $finMes; proveedor = 'Google Ads (sin factura)'; rut = ''; doc = ''; folio = ''
+      categoria = 'Publicidad Google'; sub = ''; neto = $google; iva = 0; total = $google; detalle = $gDet }
+    Aviso "Google: falta la factura de compra del mes. Se usó $(if ($gJson) { 'el costo neto de Google Ads' } else { 'lo cobrado a la tarjeta' }) ($(Plata $google))."
   }
 }
 $metaEstimado = $false
