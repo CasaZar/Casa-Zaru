@@ -279,6 +279,37 @@ if ($Cartolas) {
   }
 }
 
+# Pagos de Mercado Pago (mercadopago-cobros.csv: fecha;monto;nombre;descripcion;correo), leídos en solo lectura de la
+# actividad de MP (cada cobro con su cliente y la descripción del link, que suele traer el nombre del comprador).
+# Misma regla que la cartola: ventas sin abonos, ventana de un mes antes a tres después, hasta cubrir el total.
+$deMP = 0; $montoMP = 0
+$fMP = Join-Path $Hist 'mercadopago-cobros.csv'
+if (Test-Path -LiteralPath $fMP) {
+  $ruido = '(?i)\b(abono|pago|saldo|cubiertas?|casta[ñn]o|compra|casa|zaru|venta|link|mesa|comedor|con|en|de)\b|\d+\s*%|\d+'
+  $cob = @(Import-Csv -LiteralPath $fMP -Delimiter ';' -Encoding UTF8 | ForEach-Object {
+    $fd = FechaDe $_.fecha; $mo = Num $_.monto
+    if ($fd -and $mo -gt 0) { [pscustomobject]@{ fecha = $fd; monto = $mo; nombre = (Limpio $_.nombre); desc = ((Limpio $_.descripcion) -replace $ruido, ' '); correo = (Limpio $_.correo); usado = $false } }
+  } | Sort-Object fecha)
+  foreach ($v in ($ventas | Sort-Object mes)) {
+    if ("$($v.abonos)" -and "$($v.abonos)" -ne '0') { continue }
+    $obj = Num $v.total; if (-not $obj) { $obj = Num $v.valor }; if (-not $obj) { continue }
+    $ini = (Get-Date -Year ([int]$v.mes.Substring(0, 4)) -Month ([int]$v.mes.Substring(5, 2)) -Day 1).AddMonths(-1); $fin = $ini.AddMonths(4)
+    $suma = 0.0; $usados = @()
+    foreach ($m in $cob) {
+      if ($m.usado -or $m.fecha -lt $ini -or $m.fecha -ge $fin) { continue }
+      if (-not ((MismaPersona $v.cliente $m.nombre) -or (MismaPersona $v.cliente $m.desc))) { continue }
+      if ($suma + $m.monto -gt $obj * 1.15 + 5000) { continue }
+      $suma += $m.monto; $usados += $m
+      if ($suma -ge $obj * 0.97) { break }
+    }
+    if (-not $usados.Count) { continue }
+    foreach ($m in $usados) { $m.usado = $true }
+    $v.abonos = [int64]$suma; $v.pendiente = [int64]($obj - $suma); $deMP++; $montoMP += $suma
+    if (-not $v.correo -and $usados[0].correo -match '@') { $v.correo = $usados[0].correo }
+    $v | Add-Member -Force marcaMP (($usados | ForEach-Object { $_.fecha.ToString('dd-MM-yyyy') + ' $' + ([int64]$_.monto).ToString('N0', [Globalization.CultureInfo]'es-CL') }) -join ' + ')
+  }
+}
+
 # ---------- 3. Semana (lunes) de cada venta ----------
 function SemanaDe($v) {
   $fd = FechaDe $v.fecha; if ($fd) { return (Lunes $fd).ToString('yyyy-MM-dd') }
@@ -357,6 +388,7 @@ for ($i = 0; $i -lt $vs.Count; $i++) {
   if (-not "$($v.abonos)" -or "$($v.abonos)" -eq '0') { $falta += 'pagos' }
   if ("$($v.nota)" -like 'valor en VENTAS GENERAL*') { $falta += $v.nota }
   if ($v.PSObject.Properties['marcaBCI']) { $falta += ('pagos según cartola BCI: ' + $v.marcaBCI + ' (revisar)') }
+  if ($v.PSObject.Properties['marcaMP']) { $falta += ('pagos según Mercado Pago: ' + $v.marcaMP + ' (revisar)') }
   if ($v.PSObject.Properties['marcaShopify']) { $falta += 'contacto según Shopify (revisar)' }
   if ("$($v.fecha)" -match '^\d{4}-\d{2}' -and "$($v.fecha)".Substring(0, 7) -ne $v.mes) { $falta += 'fecha de otro mes (revisar)' }
   [void]$filas.Add([pscustomobject]@{ anio = $v.mes.Substring(0, 4); mes = $v.mes; semana = $sem; num = $num; numVia = $viaI; fecha = $v.fecha; cliente = $v.cliente
@@ -418,6 +450,7 @@ foreach ($t in @(
   "Ago-sep 2025: fecha, correo, celular y documento salen de las hojas AGOSTO y SEPTIEMBRE 2025 de VENTAS GENERAL (columnas ocultas), cruzadas por nombre ($deVG ventas). Si el valor no coincide con VENTAS CASA ZARU 2025, «Falta» muestra el de VENTAS GENERAL ($difVG casos).",
   "PIXEL VENTAS.xlsx (carga offline a Meta): $dePixel ventas cruzadas por nombre en el mismo mes o el vecino; dio la fecha exacta a $fechaPixel que no la tenían y completó correo y celular donde faltaban.",
   "Pagos: las ventas sin abonos se buscaron en las cartolas BCI 7175 (transferencias recibidas a nombre del cliente, de un mes antes a dos después). Se encontraron en $deBCI ventas por $([int64]$montoBCI | % { $_.ToString('N0', [Globalization.CultureInfo]'es-CL') }) pesos; «Falta» dice qué transferencias. Pagos con tarjeta (Transbank) o Mercado Pago llegan en lote y no se pueden asignar así.",
+  "Mercado Pago: $deMP ventas sin abonos tomaron pagos de mercadopago-cobros.csv por `$$(([int64]$montoMP).ToString('N0', [Globalization.CultureInfo]'es-CL')) (marcado para revisar).",
   "Contactos de Shopify: $deShopify ventas completaron correo o celular con el cliente de Shopify del mismo nombre (marcado para revisar).",
   "Dic 2025 - abr 2026 no traen fecha de venta: la semana sale del día de la boleta o factura en Wasabil ($porBoleta casos, «semana según documento»). Si el documento salió en una tanda de regularización (8+ el mismo día) o en otro mes, no se usa ($tanda en tanda).",
   "Semana: la del día de venta o la que anotó la planilla/el taller. Cuando no había, se tomó la del N° de pedido más cercano del mismo mes ($estimadas casos, «Falta» dice «semana estimada»).",

@@ -34,6 +34,12 @@ una fila por venta con cliente, contacto, pagos y el detalle del taller cruzado,
 Contactos de Shopify: `shopify-clientes-faltantes.csv` (`nombre;correo;celular`, en `Casa Zaru Planillas\historico`), sacado
 con el conector de Shopify en solo lectura buscando por nombre; el script lo lee solo si existe.
 
+Pagos de Mercado Pago: `mercadopago-cobros.csv` (`fecha;monto;nombre;descripcion;correo`, mismo lugar, privado). La actividad
+de MP solo deja ver el último año: de ahí sale el cliente de cada cobro (`/activities/detail/<id>`, campo «Cliente»). Lo anterior,
+del reporte «Cobros» (Reportes → Cobros, hasta un año por reporte), que no trae nombre: se asigna por correo y monto. El script
+lo aplica solo a ventas sin abonos, igual que la cartola, y lo marca «pagos según Mercado Pago (revisar)». Klaviyo no aporta:
+los clientes de WhatsApp no tienen perfil allí (revisado el 30-11-2026).
+
 Desde may 2026 el detalle sale de `gestion_produccion` del último respaldo. La semana de dic 2025-abr 2026 sale de la fecha
 de la boleta/factura: `wasabil-documentos-*.csv` (`tipo;folio;fecha`, leído de Wasabil en solo lectura); las tandas de
 regularización (8+ documentos el mismo día) no se usan. Cruce venta ↔ taller en pasadas: N° y nombre → nombre en N° vecino
