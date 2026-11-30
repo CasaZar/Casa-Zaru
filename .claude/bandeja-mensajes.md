@@ -488,3 +488,4 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
 - **Código:** «con gusto» se saca del texto y además está en `PROHIBIDO`; en el primer mensaje del chat, si falta
   «Te escribe César de Casa Zaru.», se agrega al primer párrafo.
 - Verificado en vivo con `/simular`.
+- Ajuste (30-11, el dueño): de **2,1 a 4 cm** es el mismo valor; **2 cm** tiene su propio valor → el bot no cotiza con link y pasa a César con «cotizar en 2 cm». Probado en vivo.
