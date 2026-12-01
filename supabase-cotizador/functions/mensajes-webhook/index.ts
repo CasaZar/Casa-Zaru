@@ -356,6 +356,23 @@ function linkCotizacion(producto: string, codigo: string): string {
   return 'https://www.casazaru.cl/cotizador?prod=' + producto + '&c=' + codigo + '&src=asistente';
 }
 
+// Lo que se cotizó, dicho como en la plantilla de seguimiento («la cotización de {{2}}»):
+// «tu cubierta de 160 × 80 cm», «tus 2 repisas de 120 × 25 cm», «tus cubiertas» si son medidas distintas.
+const NOMBRE_PROD: Record<string, string[]> = {
+  cubierta: ['cubierta', 'cubiertas'], repisa: ['repisa', 'repisas'], peldano: ['peldaño', 'peldaños'],
+  puertas: ['puerta', 'puertas'], mesa: ['mesa', 'mesas'],
+};
+function describirCotizado(c: any): string | null {
+  const a = armarCotizar(c);
+  const n = NOMBRE_PROD[String(a?.producto ?? '')];
+  const rows = ((a?.datos as any)?.rows ?? []) as { lg: number; an: number; ca: number }[];
+  if (!a || !n || !rows.length) return null;
+  const cm = (x: number) => String(x).replace('.', ',');
+  const t = rows.length > 1 ? 'tus ' + n[1]
+    : (rows[0].ca > 1 ? 'tus ' + rows[0].ca + ' ' + n[1] : 'tu ' + n[0]) + ' de ' + cm(rows[0].lg) + ' × ' + cm(rows[0].an) + ' cm';
+  return t.length <= 80 ? t : 'tus ' + n[1];
+}
+
 // «nativa» como palabra entera: «alternativa» no cuenta. Signos de apertura en cualquier parte.
 const PROHIBIDO = [/(^|[^a-záéíóúüñ])nativ[ao]s?(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])al tiro(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])(te|se) anim|(^|[^a-záéíóúüñ])an[ií]mate(?![a-záéíóúüñ])/i, /(^|[^a-záéíóúüñ])con (mucho )?gusto(?![a-záéíóúüñ])/i, /[¡¿]/];
 
@@ -648,7 +665,7 @@ async function pensar(c: any, hist: any[], ahora: number, frases: Frase[]) {
 // Por qué no puede salir solo. `cotMal` y `linkCot` vienen de armar el link; `aCesar`, de las reglas
 // de derivación que miran la base (redactar) o el guion (/simular).
 function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: string,
-  linkCot: { producto: string; url: string } | null, cotMal: string, aCesar: string, todoCliente = '') {
+  linkCot: { producto: string; url: string; codigo?: string } | null, cotMal: string, aCesar: string, todoCliente = '') {
   // Las reglas se revisan en código, no se le cree al modelo.
   // Links: solo los de la casa (catálogos, cotizador y el link con código recién armado). Otro no sale solo.
   const links = texto.split(/\s+/).filter((p) => p.indexOf('http') !== -1).map((p) => p.replace(/^[(«"]+/, '').replace(/[).,;:!?»"]+$/, ''));
@@ -665,6 +682,9 @@ function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: st
     falta_precio: /\[PRECIO:/.test(texto),
     links_ok: linksOk,
     cotiza: linkCot ? linkCot.producto : null,
+    // para el seguimiento con plantillas (0021): qué se cotizó y con qué código se abre
+    cot_codigo: linkCot?.codigo ?? null,
+    seg_producto: linkCot ? describirCotizado(res.cotizar) : null,
     frase_evitada: evitada || null,
     promete_cotizacion: prometeSinCot || null,
     fuera_de_hoy: deOtroDia || null,
@@ -706,6 +726,11 @@ async function redactar(chat: number, mensajeId: number) {
   const [c] = await db(`mensajes_chats?select=canal,nombre,telefono,tomado_por,toques_sin_respuesta,origen,created_at&id=eq.${chat}`);
   const hist = await db(`mensajes?select=autor,tipo,texto,enviado_at&chat_id=eq.${chat}&order=enviado_at.desc&limit=30`);
   hist.reverse();
+  // El cliente dijo que no le interesa: no se le mandan más plantillas de seguimiento (0021).
+  if (segEncendido()) {
+    const ultCli0 = [...hist].reverse().find((m: any) => m.autor === 'cliente');
+    try { await revisarNoInteresa(chat, String(ultCli0?.texto ?? '')); } catch (e) { console.error('no interesa', chat, String(e)); }
+  }
   const frases = await frasesVivas();
   const p = await pensar(c, hist, Date.now(), frases);
   const { modelo, recientes, res } = p;
@@ -1029,7 +1054,9 @@ async function despachar(): Promise<Response> {
     try { if (await sacar(b)) enviados++; }
     catch (e) { console.error('auto', b.chat_id, String(e)); }
   }
-  return json({ ok: true, listos: listos.length, enviados });
+  let seg = { vistos: 0, enviados: 0 };
+  try { seg = await seguimientos(); } catch (e) { console.error('seguimientos', String(e)); }
+  return json({ ok: true, listos: listos.length, enviados, seguimiento: seg });
 }
 
 // AUTO_ABIERTO=si (26-11-2026, pedido del dueño con los anuncios apagados, para que el equipo pruebe
@@ -1101,7 +1128,207 @@ async function autoResponder(chatId: number, mensajeId: number, borradorId: numb
       payload: cuerpo, enviado_at: new Date().toISOString(),
     }),
   });
+  // Salió una cotización: se agenda el seguimiento con plantillas (día 3 y día 13).
+  if (!aviso && rev?.cotiza) {
+    try { await agendarSeguimiento(chatId, rev); } catch (e) { console.error('seg agenda', chatId, String(e)); }
+  }
   return true;
+}
+
+// ── Seguimiento con plantillas (0021, 01-12-2026) ─────────────────────────
+// Cuando el bot manda una cotización, el chat queda con su próximo toque: plantilla seguimiento_1 al
+// día 3 y seguimiento_2 al día 13, contados desde la cotización. Se corta solo:
+//   · el cliente responde → la base borra el próximo toque (el bot conversa normal);
+//   · una persona escribe o toma el chat → ídem;
+//   · el cliente dijo que no le interesa → seg_estado = no_contactar;
+//   · alguien lo pausa desde el panel (/seguimiento).
+// La base pone el freno final (mensajes_envio_permitido): máx. 2 plantillas desde el último mensaje del
+// cliente, nunca dos días seguidos. Encendido con SEG_PLANTILLAS=si (apagado mientras Meta no apruebe).
+const SEG_DIAS = [3, 13];
+const SEG_PLANTILLA = ['seguimiento_1', 'seguimiento_2'];
+function segEncendido(): boolean {
+  return (Deno.env.get('SEG_PLANTILLAS') ?? '').trim().toLowerCase() === 'si';
+}
+// Mismo minuto del día en que salió la cotización, dentro del horario (8:30-20:00).
+function horaDeToque(desdeMs: number, dias: number): number {
+  const t = desdeMs + dias * 86400000;
+  return enHorario(t) ? t : proximaApertura(t);
+}
+async function agendarSeguimiento(chatId: number, rev: any): Promise<void> {
+  if (!segEncendido()) return;
+  const ahora = Date.now();
+  await db(`mensajes_chats?id=eq.${chatId}&tomado_por=is.null&seg_estado=eq.activo&deleted_at=is.null`, {
+    method: 'PATCH', body: JSON.stringify({
+      seg_cotizado_at: new Date(ahora).toISOString(), seg_toque: 0,
+      seg_producto: rev.seg_producto ?? null,
+      seg_proximo_at: new Date(horaDeToque(ahora, SEG_DIAS[0])).toISOString(),
+    }),
+  });
+}
+
+// «No me interesa», «ya compré», «no gracias»: no se le vuelve a escribir con plantillas.
+const NO_INTERESA = /\b(no (me|nos) interesa|ya no (me|nos) interesa|no gracias|ya (compre|compramos|lo compre|la compre)|compre en otro|lo (vimos|veo) con otro|no (sigan|sigas|me sigan) (escribiendo|mandando)|no me (escriban|escribas|manden)|deja de escribir|dejen de escribir|desisto|lo dejamos hasta aqui|por ahora no)\b/;
+async function revisarNoInteresa(chat: number, textoCliente: string): Promise<void> {
+  if (!NO_INTERESA.test(plano(textoCliente))) return;
+  await db(`mensajes_chats?id=eq.${chat}&seg_estado=neq.no_contactar`, {
+    method: 'PATCH', body: JSON.stringify({ seg_estado: 'no_contactar', seg_proximo_at: null }),
+  });
+}
+
+function nombreDePila(nombre: string | null | undefined): string {
+  const p = String(nombre ?? '').trim().split(/\s+/)[0] ?? '';
+  const limpio = p.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+  if (limpio.length < 2 || limpio.length > 20) return '';
+  return limpio[0].toUpperCase() + limpio.slice(1).toLowerCase();
+}
+// El texto tal como lo ve el cliente (para el historial y para el freno de palabras de la base).
+// Tiene que calzar con lo aprobado en Meta: si se cambia una plantilla allá, se cambia aquí.
+function textoPlantilla(nombre: string, p: string[]): string {
+  if (nombre === 'seguimiento_1') return `Hola ${p[0]}, cómo estás? Pudiste ver la cotización de ${p[1]}?\n\nSi quieres ajustar alguna medida, me cuentas por aquí.`;
+  if (nombre === 'seguimiento_2') return `Hola ${p[0]}, cómo va tu proyecto?\n\nLa cotización de ${p[1]} sigue disponible. Si te sirve, te mando el catálogo de maderas para que las compares.`;
+  return `Hola ${p[0]}, te escribe César de Casa Zaru. Perdona la demora.\n\nMe cuentas el largo y el ancho, qué uso le vas a dar y a qué comuna hay que enviarla?`;
+}
+
+// Manda una plantilla. Reserva → Meta → registro, igual que un texto. Devuelve '' si salió o el motivo.
+async function enviarPlantilla(chatId: number, plantilla: string, params: string[], boton: string | null,
+  clave: string, por: string): Promise<string> {
+  const token = (Deno.env.get('WA_TOKEN') ?? '').trim();
+  const phone = (Deno.env.get('WA_PHONE_NUMBER_ID') ?? '').trim();
+  if (!token || !/^\d{6,20}$/.test(phone)) return 'el envío no está configurado';
+  if (!sePuedeEnviarA(chatId)) return 'el envío no está habilitado para este chat';
+  const [chat] = await db(`mensajes_chats?select=canal,contacto_id,deleted_at&id=eq.${chatId}`);
+  if (!chat || chat.deleted_at || chat.canal !== 'whatsapp') return 'el chat no existe o no es WhatsApp';
+  const texto = textoPlantilla(plantilla, params);
+  const res = await dbCrudo('mensajes_envios', {
+    method: 'POST', prefer: 'return=representation',
+    body: JSON.stringify({ clave, chat_id: chatId, borrador_id: null, texto, por, plantilla }),
+  });
+  const reserva = res.cuerpo?.[0];
+  if (!res.ok || !reserva?.id) {
+    const m = String(res.cuerpo?.message ?? res.status);
+    return m.indexOf('ENVIO RECHAZADO: ') === 0 ? m.slice(17) : (res.cuerpo?.code === '23505' ? 'ese toque ya se había intentado' : 'la base no aceptó: ' + m.slice(0, 160));
+  }
+  const componentes: any[] = [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }];
+  if (boton) componentes.push({ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: boton }] });
+  let cuerpo: any = null;
+  let status = 0;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v25.0/${phone}/messages`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp', recipient_type: 'individual', to: chat.contacto_id, type: 'template',
+        template: { name: plantilla, language: { code: (Deno.env.get('SEG_IDIOMA') ?? 'es').trim() || 'es' }, components: componentes },
+      }),
+    });
+    status = r.status;
+    cuerpo = await r.json().catch(() => null);
+  } catch (e) {
+    cuerpo = { error: { message: 'no se pudo conectar con Meta (' + String(e).slice(0, 120) + ')' } };
+  }
+  const wamid = cuerpo?.messages?.[0]?.id;
+  if (!wamid) {
+    const err = String(cuerpo?.error?.message ?? ('HTTP ' + status)).slice(0, 600);
+    await dbCrudo(`mensajes_envios?id=eq.${reserva.id}`, { method: 'PATCH', body: JSON.stringify({ estado: 'fallo', error: err }) });
+    return 'Meta no aceptó la plantilla: ' + err;
+  }
+  await dbCrudo(`mensajes_envios?id=eq.${reserva.id}`, { method: 'PATCH', body: JSON.stringify({ estado: 'enviado', meta_id: wamid }) });
+  const humano = por !== AUTO_POR;
+  await db('mensajes?on_conflict=meta_id', {
+    method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+    body: JSON.stringify({
+      chat_id: chatId, meta_id: wamid, direccion: 'saliente', autor: humano ? 'bandeja' : 'automatico', tipo: 'template', texto,
+      payload: cuerpo, enviado_at: new Date().toISOString(), ...(humano ? { enviado_por: por } : {}),
+    }),
+  });
+  return '';
+}
+
+// Los toques que tocan (los saca /despachar). Cada chat se reclama borrando su seg_proximo_at con la
+// misma fecha que se leyó: si dos relojes se cruzan, solo uno lo toma. No se reintenta solo.
+async function seguimientos(): Promise<{ vistos: number; enviados: number }> {
+  if (!segEncendido() || !enHorario(Date.now())) return { vistos: 0, enviados: 0 };
+  const ahora = encodeURIComponent(new Date().toISOString());
+  const chats = (await db(`mensajes_chats?select=id,nombre,seg_toque,seg_proximo_at,seg_cotizado_at,seg_producto`
+    + `&seg_proximo_at=lte.${ahora}&seg_estado=eq.activo&tomado_por=is.null&deleted_at=is.null&canal=eq.whatsapp`
+    + `&order=seg_proximo_at.asc&limit=5`)) ?? [];
+  let enviados = 0;
+  for (const c of chats) {
+    const tomo = await dbCrudo(`mensajes_chats?id=eq.${c.id}&seg_proximo_at=eq.${encodeURIComponent(c.seg_proximo_at)}`, {
+      method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ seg_proximo_at: null }),
+    });
+    if (!tomo.ok || !Array.isArray(tomo.cuerpo) || !tomo.cuerpo.length) continue;
+    const n = Number(c.seg_toque) || 0;                      // toques ya enviados: 0 o 1
+    if (n >= SEG_PLANTILLA.length) continue;
+    const nombre = nombreDePila(c.nombre);
+    const [link] = (await db(`mensajes_links?select=codigo&chat_id=eq.${c.id}&deleted_at=is.null&enviado_at=not.is.null&order=id.desc&limit=1`)) ?? [];
+    if (!nombre || !c.seg_producto || !link?.codigo) {
+      console.log('seg: sin datos para la plantilla', c.id, !!nombre, !!c.seg_producto, !!link?.codigo);
+      continue;
+    }
+    const cot = Date.parse(c.seg_cotizado_at) || Date.now();
+    const clave = 'seg-' + String(c.id).padStart(10, '0') + '-' + Math.floor(cot / 1000) + '-' + (n + 1);
+    const mal = await enviarPlantilla(c.id, SEG_PLANTILLA[n], [nombre, c.seg_producto], link.codigo, clave, AUTO_POR);
+    if (mal) { console.error('seg: no salió', c.id, SEG_PLANTILLA[n], mal); continue; }
+    enviados++;
+    const sig = n + 1 < SEG_DIAS.length ? new Date(horaDeToque(cot, SEG_DIAS[n + 1])).toISOString() : null;
+    await db(`mensajes_chats?id=eq.${c.id}`, {
+      method: 'PATCH', body: JSON.stringify({ seg_toque: n + 1, seg_proximo_at: sig }),
+    }).catch((e) => console.error('seg: no quedó el siguiente', c.id, String(e)));
+  }
+  return { vistos: chats.length, enviados };
+}
+
+// POST /seguimiento { chat_id, accion: 'pausar' | 'reanudar' | 'retomar' } desde la pestaña Mensajes.
+//   pausar/reanudar: el seguimiento automático de ese chat. Reanudar recalcula el próximo toque.
+//   retomar: manda la plantilla «retomar» a un chat que quedó más de 24 h sin respuesta nuestra.
+async function seguimientoRuta(req: Request) {
+  const yo = await quienEs(req);
+  if (!yo) return jsonP({ error: 'Tu sesión venció o tu cuenta no tiene acceso. Vuelve a entrar.' }, 401);
+  let b: any;
+  try { b = JSON.parse(await req.text()); } catch { return jsonP({ error: 'JSON inválido' }, 400); }
+  const chatId = Number(b?.chat_id);
+  const accion = String(b?.accion ?? '');
+  if (!Number.isInteger(chatId) || chatId <= 0) return jsonP({ error: 'Falta el chat.' }, 400);
+  const [c] = await db(`mensajes_chats?select=id,nombre,tomado_por,deleted_at,seg_estado,seg_toque,seg_cotizado_at,ultimo_entrante_at&id=eq.${chatId}`);
+  if (!c || c.deleted_at) return jsonP({ error: 'Ese chat no existe.' }, 404);
+
+  if (accion === 'pausar') {
+    if (c.seg_estado === 'no_contactar') return jsonP({ ok: true, repetido: true });
+    await db(`mensajes_chats?id=eq.${chatId}`, { method: 'PATCH', body: JSON.stringify({ seg_estado: 'pausado', seg_proximo_at: null }) });
+    console.log('seg pausa', chatId, 'por', yo.email);
+    return jsonP({ ok: true });
+  }
+  if (accion === 'reanudar') {
+    if (c.seg_estado === 'no_contactar' && yo.email !== DUENO) return jsonP({ error: 'El cliente dijo que no le interesa. Solo Tomás lo puede reactivar.' }, 403);
+    const n = Number(c.seg_toque) || 0;
+    const cot = Date.parse(c.seg_cotizado_at ?? '');
+    const respondio = Date.parse(c.ultimo_entrante_at ?? '') > cot;
+    let prox: string | null = null;
+    if (!c.tomado_por && !isNaN(cot) && !respondio && n < SEG_DIAS.length) {
+      // nunca antes de mañana: así no salen dos plantillas en días seguidos por apretar el botón
+      const manana = Date.now() + 86400000;
+      prox = new Date(horaDeToque(Math.max(cot + SEG_DIAS[n] * 86400000, manana), 0)).toISOString();
+    }
+    await db(`mensajes_chats?id=eq.${chatId}`, { method: 'PATCH', body: JSON.stringify({ seg_estado: 'activo', seg_proximo_at: prox }) });
+    console.log('seg reanuda', chatId, 'por', yo.email, prox);
+    return jsonP({ ok: true, proximo: prox });
+  }
+  if (accion === 'retomar') {
+    if (c.tomado_por && String(c.tomado_por).toLowerCase() !== yo.email && yo.email !== DUENO) {
+      return jsonP({ error: 'Este chat lo lleva otra persona.' }, 403);
+    }
+    const nombre = nombreDePila(c.nombre);
+    if (!nombre) return jsonP({ error: 'El chat no tiene un nombre de pila para la plantilla. Escríbele desde el celular.' }, 422);
+    const clave = 'retomar-' + String(chatId).padStart(10, '0') + '-' + Math.floor(Date.parse(c.ultimo_entrante_at ?? '') / 1000 || 0);
+    if (Date.parse(c.ultimo_entrante_at ?? '') > Date.now() - 24 * 3600000) {
+      return jsonP({ error: 'La ventana de 24 horas sigue abierta: respóndele con un mensaje normal.' }, 422);
+    }
+    const mal = await enviarPlantilla(chatId, 'retomar', [nombre], null, clave, yo.email);
+    if (mal) return jsonP({ error: mal, definitivo: true }, 422);
+    return jsonP({ ok: true });
+  }
+  return jsonP({ error: 'Acción desconocida.' }, 400);
 }
 
 // ── /conocimiento: la revisión del 5558 sube corpus y guía ────────────────
@@ -1721,9 +1948,11 @@ Deno.serve(async (req) => {
 
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
   if (url.pathname.endsWith('/enviar') || url.pathname.endsWith('/tomar') || url.pathname.endsWith('/push')
-      || url.pathname.endsWith('/soltar') || url.pathname.endsWith('/frases') || url.pathname.endsWith('/simular')) {
+      || url.pathname.endsWith('/soltar') || url.pathname.endsWith('/frases') || url.pathname.endsWith('/simular')
+      || url.pathname.endsWith('/seguimiento')) {
     if (req.method !== 'POST') return jsonP({ error: 'solo POST' }, 405);
     try {
+      if (url.pathname.endsWith('/seguimiento')) return await seguimientoRuta(req);
       if (url.pathname.endsWith('/push')) return await push(req);
       if (url.pathname.endsWith('/soltar')) return await soltar(req);
       if (url.pathname.endsWith('/frases')) return await frasesRuta(req);
