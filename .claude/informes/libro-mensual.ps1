@@ -994,6 +994,8 @@ $pagar += ,@('IVA del mes', [math]::Max(0, $ivaMes), $(if ($ivaMes -lt 0) { "cr√
 $pagar += $renPend
 $pagar += $stkPend
 $pagar += $cuotasPend
+# La Visa 8340 es deuda: lo cargado en el mes se paga con el estado de cuenta del mes siguiente (01-12-2026: faltaba ac√°).
+if ($visa.Count) { $pagar += ,@('Tarjeta Visa 8340 (Banco de Chile), cargos del mes', (Suma $visa 'neto'), "cargado en $mesNom (Google, Meta, F29, cuotas); se paga con el estado de cuenta siguiente. El estado cierra cerca del 28: el monto exacto es el del estado") }
 foreach ($m in LeerCsv (Join-Path $PLAN 'por-pagar-manual.csv')) { $pagar += ,@($m.Concepto, (N $m.Monto), $m.Nota) }
 Tabla $f @('Concepto', 'Monto', 'Nota') $pagar @(1)
 Hoja 'Por cobrar y pagar' $f @(30, 12, 30, 14, 14, 14, 30)
