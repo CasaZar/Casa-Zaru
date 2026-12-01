@@ -31,6 +31,13 @@ una fila por venta con cliente, contacto, pagos y el detalle del taller cruzado,
 4. Cartolas BCI 7175 («Movimientos detallado»): cada una con `export-xlsx.ps1` a `<tmp>\bci\c1`, `c2`… (pagos de las ventas sin abonos)
 5. `.\pedidos-2025-2026.ps1 -Taller2025 <tmp>\ped2025 -VentasGeneral <tmp>\vgen -Pixel <tmp>\pixel -Cartolas <tmp>\bci` (`-SinDrive` para no copiar)
 
+2024: `.\pedidos-2025-2026.ps1 -Anio 2024 -Pixel <tmp>\pixel [-Cartolas <tmp>\bci2024]` arma
+`Ventas y pedidos 2024 (para revisar).xlsx`. Sep-dic sale de VENTAS CASA ZARU 2024; ene-ago no tiene planilla de ventas y cada
+pedido del taller (por N°, o comprador + semana antes de la numeración) pasa a ser una venta, con el valor del taller o el
+estimado (marcado). El total anual calza con `serie_bruta` 2024 de `resumen-anual.csv`. Las ventas 2024 no anotan folio: sin semana
+por Wasabil. Cliente de una sola palabra («SONIA»): se completa con PIXEL (mismo nombre, mes ±1, monto ±15 %, único candidato) o
+con un link de Mercado Pago que lo nombre si cubre 90-115 %; todo marcado para revisar.
+
 Contactos de Shopify: `shopify-clientes-faltantes.csv` (`nombre;correo;celular`, en `Casa Zaru Planillas\historico`), sacado
 con el conector de Shopify en solo lectura buscando por nombre; el script lo lee solo si existe.
 

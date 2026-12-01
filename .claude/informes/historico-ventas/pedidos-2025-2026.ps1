@@ -3,8 +3,11 @@
 # Entrada: ventas-historico.csv (de consolidar.ps1), taller-historico.csv (ene-jul 2025), las hojas exportadas de
 # «PEDIDOS CASA ZARU (2).xlsx» (jul 2025 -> abr 2026, con export-xlsx.ps1) y el último respaldo de Gestión en Drive.
 # Salida: xlsx con nombres, correos y celulares -> Casa Zaru Planillas\historico y Drive. NUNCA al repo.
+# Con -Anio 2024 arma el mismo libro para 2024: ventas sep-dic de VENTAS CASA ZARU 2024 y, para ene-ago (sin planilla
+# de ventas), un pedido por cada grupo del taller (N°, o comprador + semana antes de que existiera la numeración).
 param(
-  [Parameter(Mandatory = $true)][string]$Taller2025,   # carpeta con los CSV de PEDIDOS CASA ZARU (2).xlsx
+  [ValidateSet('2025-2026', '2024')][string]$Anio = '2025-2026',
+  [string]$Taller2025 = '',                            # carpeta con los CSV de PEDIDOS CASA ZARU (2).xlsx (obligatoria en 2025-2026)
   [string]$VentasGeneral = '',
   [string]$Cartolas = '',                              # carpeta con los CSV de las cartolas BCI 7175 (Movimientos detallado)
   [string]$Pixel = '',                                 # carpeta con los CSV de PIXEL VENTAS.xlsx (fecha, correo, celular por venta)                         # carpeta con los CSV de VENTAS GENERAL 2025 - 2026 (4).xlsx (ago-sep 2025)
@@ -16,7 +19,9 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib-hist.ps1')
 $script:hojas = New-Object System.Collections.ArrayList
-$DESDE = '2025-01'; $HASTA = '2026-12'
+$modo24 = ($Anio -eq '2024')
+if ($modo24) { $DESDE = '2024-01'; $HASTA = '2024-12' } else { $DESDE = '2025-01'; $HASTA = '2026-12' }
+if (-not $modo24 -and -not $Taller2025) { throw 'Falta -Taller2025 (carpeta con los CSV de PEDIDOS CASA ZARU (2).xlsx).' }
 $MESN = @{ ENE=1; FEB=2; MAR=3; ABR=4; MAY=5; JUN=6; JUL=7; AGO=8; GOS=8; SEP=9; OCT=10; NOV=11; DIC=12 }
 
 function TxtNum($v) { $n = Num $v; if ($null -eq $n) { return '' } if ($n -eq [math]::Floor($n)) { return ([int64]$n).ToString() } return $n.ToString('0.##', $INV) }
@@ -28,14 +33,16 @@ function NumPedido($v) { $n = Num $v; if ($null -eq $n -or $n -le 0) { return ''
 $piezas = New-Object System.Collections.ArrayList
 # 1a. ene -> jul 2025 ya consolidado
 foreach ($t in (Import-Csv "$Hist\taller-historico.csv" -Delimiter ';' -Encoding UTF8)) {
-  if ($t.mes -lt $DESDE -or $t.duplicado -eq '1') { continue }
+  if ($t.mes -lt $DESDE -or $t.mes -gt $HASTA -or $t.duplicado -eq '1') { continue }
   $m1 = NumC $t.medida1; $m2a = NumC $t.medida2; $ca = NumC $t.cantidad
   $med = if ($m1) { (TxtNum $m1) + $(if ($m2a) { ' x ' + (TxtNum $m2a) } else { '' }) } else { $t.medida_txt }
   $m2 = NumC $t.m2; if ($null -eq $m2 -and $m1 -and $m2a) { $m2 = $m1 * $m2a / 10000 * $(if ($ca) { $ca } else { 1 }) }
   [void]$piezas.Add([pscustomobject]@{ num = (NumPedido $t.num); semana = $t.semana; comprador = (Limpio $t.comprador); producto = (Limpio $t.tipo)
     cantidad = (TxtNum $ca); madera = (Limpio $t.madera); medidas = (Limpio $med); canto = (Limpio $t.canto); acabado = (Limpio $t.acabado)
-    espesor = (Limpio $t.espesor); m2 = $m2; venta = (NumC $t.venta_pedido); envio = ''; obs = (Limpio $t.obs); hoja = $t.hoja; archivo = 'PEDIDOS CASA ZARU TALLER 2024.xlsx' })
+    espesor = (Limpio $t.espesor); m2 = $m2; venta = (NumC $t.venta_pedido); envio = ''; obs = (Limpio $t.obs); hoja = $t.hoja; archivo = 'PEDIDOS CASA ZARU TALLER 2024.xlsx'
+    uid = "$($t.hoja)|$($t.fila)"; mes = $t.mes; precio = (NumC $t.precio_est); precioTipo = "$($t.precio_est_tipo)"; pagado = (NumC $t.pagado); medio = (Limpio $t.medio) })
 }
+if (-not $modo24) {
 # 1b. jul 2025 -> abr 2026: hojas semanales, generales y «ENERO TODOS»
 function LunesDeHoja([string]$nombre) {
   $n = ($nombre -replace '^\d+_', '').ToUpperInvariant()
@@ -113,11 +120,14 @@ foreach ($pr in @($j.tablas.gestion_produccion)) {
       m2 = $m2; venta = $null; envio = (Limpio "$($d.envio)"); obs = (Limpio "$($l.observaciones)"); hoja = 'gestion_produccion'; archivo = $resp.Name })
   }
 }
+}   # fin de 1b-1c (solo 2025-2026)
 # duplicados: la misma pieza aparece en la hoja semanal y en las generales. Vale la primera (semanal).
 $visto = @{}; $piezasU = New-Object System.Collections.ArrayList; $dupl = 0
 foreach ($p in $piezas) {
   $k = ($p.num, (Norm $p.comprador), (Norm $p.producto), (Norm $p.madera), (Norm $p.medidas), $p.cantidad) -join '|'
   if (-not $p.num) { $k = 'x' + $k }
+  # 2024 sale solo de taller-historico, que ya marcó sus duplicados: dos piezas iguales del mismo pedido son dos piezas
+  if ($modo24) { $k = $p.uid }
   if ($visto.ContainsKey($k)) { $visto[$k].hojas += ', ' + $p.hoja; $dupl++; continue }
   $p | Add-Member hojas $p.hoja; $visto[$k] = $p; [void]$piezasU.Add($p)
 }
@@ -126,12 +136,43 @@ $porNum = @{}; foreach ($p in $piezasU) { if ($p.num) { if (-not $porNum.Contain
 # ---------- 2. Ventas ----------
 $ventas = New-Object System.Collections.ArrayList
 foreach ($v in (Import-Csv "$Hist\ventas-historico.csv" -Delimiter ';' -Encoding UTF8)) {
-  if ($v.principal -ne '1' -or $v.mes -lt $DESDE -or $v.mes -gt '2026-08' -or $v.fuente -eq 'gestion') { continue }
+  if ($v.principal -ne '1' -or $v.mes -lt $DESDE -or $v.mes -gt $(if ($modo24) { $HASTA } else { '2026-08' }) -or $v.fuente -eq 'gestion') { continue }
   [void]$ventas.Add($v)
 }
+# 2024: ene-ago no tiene planilla de ventas. Cada pedido del taller (por N°; antes de la numeración, por comprador + semana)
+# pasa a ser una venta. Valor: la venta anotada en el taller o, si no hay, el precio estimado de las piezas (fórmula o costo
+# de Cristián × razón del mes, ver consolidar.ps1), marcado «valor estimado».
+$deTaller = 0; $estimadoTaller = 0
+if ($modo24) {
+  $primerMesVentas = ($ventas | ForEach-Object { $_.mes } | Sort-Object | Select-Object -First 1)
+  $grupos = [ordered]@{}
+  foreach ($p in $piezasU) {
+    if (-not $p.mes -or $p.mes -ge $primerMesVentas) { continue }
+    $k = if ($p.num) { 'n' + $p.num } else { 's' + $p.semana + '|' + (Norm $p.comprador) }
+    if (-not $grupos.Contains($k)) { $grupos[$k] = New-Object System.Collections.ArrayList }; [void]$grupos[$k].Add($p)
+  }
+  foreach ($k in $grupos.Keys) {
+    $g = @($grupos[$k]); $p0 = $g[0]
+    $vReal = @($g | Where-Object { $null -ne $_.venta } | Select-Object -First 1)
+    $estim = $false
+    if ($vReal.Count) { $val = $vReal[0].venta } else {
+      $val = ($g | Where-Object { $null -ne $_.precio } | Measure-Object precio -Sum).Sum
+      $estim = [bool]@($g | Where-Object { $_.precioTipo -notin 'valor_venta', 'venta_item' }).Count
+    }
+    $pag = @($g | Where-Object { $_.pagado } | Select-Object -First 1)
+    $o = [pscustomobject]@{ mes = $p0.mes; num = $p0.num; fecha = ''; semana = $p0.semana; cliente = $p0.comprador; vendedor = ''; canal = ''
+      medio = (@($g.medio | Where-Object { $_ } | Select-Object -Unique) -join ' / '); producto = ''; como = ''; valor = $(if ($val) { [int64]$val } else { '' }); total = ''; envio = ''
+      abonos = $(if ($pag.Count) { [int64]$pag[0].pagado } else { '' }); pendiente = ''; doc = ''; estado = ''; tipo = 'VENTA'; correo = ''; celular = ''
+      nota = $(if ($estim) { 'valor estimado desde el taller' } else { '' }); fuente = 'taller'; archivo = $p0.archivo; hoja = (@($g.hoja | Select-Object -Unique) -join ', '); fila = '' }
+    if (-not $p0.num) { $o | Add-Member pzs $g }
+    if ($estim) { $estimadoTaller++ }
+    [void]$ventas.Add($o); $deTaller++
+  }
+}
 # Gestión: principal desde sep 2026; may-ago 2026 solo completa lo que la planilla no trae
-$gPed = @{}; foreach ($p in @($j.tablas.gestion_pedidos)) { $gPed["$($p.num)"] = $p.data }
-$gFin = @{}
+$gPed = @{}; $gFin = @{}
+if (-not $modo24) {
+foreach ($p in @($j.tablas.gestion_pedidos)) { $gPed["$($p.num)"] = $p.data }
 foreach ($f in @($j.tablas.gestion_finanzas)) {
   $d = $f.data; $fs = if ($d.fecha_creacion) { "$($d.fecha_creacion)" } else { "$($d.fecha)" }
   $fd = FechaDe $fs; if (-not $fd) { continue }
@@ -156,6 +197,7 @@ foreach ($v in $ventas) {
   }
   if ($tocó) { $completados++ }
 }
+}   # fin de Gestión (solo 2025-2026)
 # ago-sep 2025: la hoja de VENTAS GENERAL (formato Meta, columnas ocultas) trae fecha y hora, correo, celular y documento
 # que VENTAS CASA ZARU 2025 no tiene. Se cruza por nombre dentro del mismo mes (y por valor si el nombre se repite).
 $deVG = 0; $difVG = 0
@@ -200,10 +242,11 @@ if ($Pixel) {
       $nom = Limpio ("$($r.($m.fn)) $($r.($m.ln))"); if (-not $nom) { continue }
       $k = "$($r.($m.oid))|$f|$(Norm $nom)"; if ($ev.ContainsKey($k)) { continue }
       $tel = Num $r.($m.tel); $mail = Limpio "$($r.($m.mail))"
-      $ev[$k] = [pscustomobject]@{ fecha = $f; mes = $f.Substring(0, 7); clave = (Clave2 $nom); valor = (Num $r.($m.val)); correo = $(if ($mail -match '@') { $mail } else { '' }); celular = $(if ($tel) { ([int64]$tel).ToString() } else { '' }); usado = $false }
+      $ev[$k] = [pscustomobject]@{ fecha = $f; mes = $f.Substring(0, 7); clave = (Clave2 $nom); nombre = $nom; valor = (Num $r.($m.val)); correo = $(if ($mail -match '@') { $mail } else { '' }); celular = $(if ($tel) { ([int64]$tel).ToString() } else { '' }); usado = $false }
     }
   }
   $porClave = @{}; foreach ($e in $ev.Values) { if (-not $porClave.ContainsKey($e.clave)) { $porClave[$e.clave] = New-Object System.Collections.ArrayList }; [void]$porClave[$e.clave].Add($e) }
+  function PalabrasSueltas([string]$s) { @((Limpio $s).ToUpperInvariant() -split ' ' | ForEach-Object { Norm $_ } | Where-Object { $_.Length -ge 2 }) }
   function MesDif([string]$a, [string]$b) { ([int]$a.Substring(0, 4) * 12 + [int]$a.Substring(5, 2)) - ([int]$b.Substring(0, 4) * 12 + [int]$b.Substring(5, 2)) }
   foreach ($v in $ventas) {
     $c = Clave2 $v.cliente; if (-not $porClave.ContainsKey($c)) { continue }
@@ -215,6 +258,19 @@ if ($Pixel) {
     if (-not $v.fecha) { $v.fecha = $e.fecha; $fechaPixel++ }
     if (-not $v.correo -and $e.correo) { $v.correo = $e.correo }
     if (-not $v.celular -and $e.celular) { $v.celular = $e.celular }
+  }
+  # cliente anotado solo con el nombre (taller 2024: «SONIA»): mismo primer nombre, mes igual o vecino y monto ±15 %,
+  # solo si hay un único candidato. Se marca con el nombre completo del pixel para revisar.
+  foreach ($v in $ventas) {
+    $w = @(PalabrasSueltas $v.cliente); if ($w.Count -ne 1) { continue }
+    $vv = Num $v.valor; if (-not $vv) { continue }
+    $cands = @($ev.Values | Where-Object { -not $_.usado -and $_.clave.Split('|')[0] -eq $w[0] -and [math]::Abs((MesDif $_.mes $v.mes)) -le 1 -and $_.valor -and [math]::Abs($_.valor - $vv) -le $vv * 0.15 })
+    if ($cands.Count -ne 1) { continue }
+    $e = $cands[0]; $e.usado = $true; $dePixel++
+    if (-not $v.fecha) { $v.fecha = $e.fecha; $fechaPixel++ }
+    if (-not $v.correo -and $e.correo) { $v.correo = $e.correo }
+    if (-not $v.celular -and $e.celular) { $v.celular = $e.celular }
+    $v | Add-Member -Force marcaNombre $e.nombre
   }
 }
 
@@ -285,7 +341,7 @@ if ($Cartolas) {
 $deMP = 0; $montoMP = 0
 $fMP = Join-Path $Hist 'mercadopago-cobros.csv'
 if (Test-Path -LiteralPath $fMP) {
-  $ruido = '(?i)\b(abono|pago|saldo|cubiertas?|casta[ñn]o|compra|casa|zaru|venta|link|mesa|comedor|con|en|de)\b|\d+\s*%|\d+'
+  $ruido = '(?i)\b(abono|pago|saldo|cubiertas?|casta[ñn]o|compra|casa|zaru|venta|link|mesa|comedor|con|en|de|primer|segundo|final|redonda|cms|cuot\w*|puertas?|reporte|cobros|cuenta|mariajose|correo|monto|por|y)\b|\d+\s*%|\d+'
   $cob = @(Import-Csv -LiteralPath $fMP -Delimiter ';' -Encoding UTF8 | ForEach-Object {
     $fd = FechaDe $_.fecha; $mo = Num $_.monto
     if ($fd -and $mo -gt 0) { [pscustomobject]@{ fecha = $fd; monto = $mo; nombre = (Limpio $_.nombre); desc = ((Limpio $_.descripcion) -replace $ruido, ' '); correo = (Limpio $_.correo); usado = $false } }
@@ -295,14 +351,17 @@ if (Test-Path -LiteralPath $fMP) {
     $obj = Num $v.total; if (-not $obj) { $obj = Num $v.valor }; if (-not $obj) { continue }
     $ini = (Get-Date -Year ([int]$v.mes.Substring(0, 4)) -Month ([int]$v.mes.Substring(5, 2)) -Day 1).AddMonths(-1); $fin = $ini.AddMonths(4)
     $suma = 0.0; $usados = @()
+    # cliente anotado solo con el nombre («LORENA»): vale si la descripción del link lo nombra y los pagos cubren 90-115 %
+    $wc = @(PalabrasN $v.cliente); $solo = if ($wc.Count -eq 1) { $wc[0] } else { '' }
     foreach ($m in $cob) {
       if ($m.usado -or $m.fecha -lt $ini -or $m.fecha -ge $fin) { continue }
-      if (-not ((MismaPersona $v.cliente $m.nombre) -or (MismaPersona $v.cliente $m.desc))) { continue }
+      if (-not ((MismaPersona $v.cliente $m.nombre) -or (MismaPersona $v.cliente $m.desc) -or ($solo -and (@(PalabrasN $m.desc) -contains $solo)))) { continue }
       if ($suma + $m.monto -gt $obj * 1.15 + 5000) { continue }
       $suma += $m.monto; $usados += $m
       if ($suma -ge $obj * 0.97) { break }
     }
     if (-not $usados.Count) { continue }
+    if ($solo -and $suma -lt $obj * 0.9) { continue }
     foreach ($m in $usados) { $m.usado = $true }
     $v.abonos = [int64]$suma; $v.pendiente = [int64]($obj - $suma); $deMP++; $montoMP += $suma
     if (-not $v.correo -and $usados[0].correo -match '@') { $v.correo = $usados[0].correo }
@@ -313,6 +372,7 @@ if (Test-Path -LiteralPath $fMP) {
 # ---------- 3. Semana (lunes) de cada venta ----------
 function SemanaDe($v) {
   $fd = FechaDe $v.fecha; if ($fd) { return (Lunes $fd).ToString('yyyy-MM-dd') }
+  if ("$($v.semana)" -match '^\d{4}-\d{2}-\d{2}$') { return "$($v.semana)" }   # pedidos armados desde el taller (2024)
   $s = "$($v.semana)".ToUpperInvariant()
   if ($s -match '(\d{1,2})\s*(DE\s+)?([A-ZÁÉÍÓÚ]{3,})') {
     $k = (Norm $matches[3]).Substring(0, 3)
@@ -344,7 +404,7 @@ $vs = @($ventas | Sort-Object @{ e = { $_.mes } }, @{ e = { [int64]("0" + ($_.nu
 #  vienen corridos); 3) lo que queda: su propio N° aunque el nombre no calce (se marca para revisar).
 $asig = @{}; $via = @{}
 for ($i = 0; $i -lt $vs.Count; $i++) {
-  if ($vs[$i].num) { continue }
+  if ($vs[$i].num -or $vs[$i].PSObject.Properties['pzs']) { continue }
   $c = ClaveNombre $vs[$i].cliente
   if ($c -and $porNombre.ContainsKey($c) -and $porNombre[$c].Count -eq 1) { $n = $porNombre[$c][0]; $porNombre.Remove($c); $asig[$i] = $n; $via[$i] = 'nombre'; $vistoNum[$n] = 1; $cruceNombre++ }
 }
@@ -370,18 +430,21 @@ for ($i = 0; $i -lt $vs.Count; $i++) {
   $viaI = "$($via[$i])"
   $numT = if ($asig.ContainsKey($i)) { $asig[$i] } else { '' }
   # @(...) por fuera: en PS 5.1 un pscustomobject suelto no tiene .Count y el pedido de una pieza quedaba «sin detalle»
-  $ps = @(if ($numT) { $porNum[$numT] })
+  $ps = @(if ($numT) { $porNum[$numT] } elseif ($v.PSObject.Properties['pzs']) { $v.pzs })
   if (-not $numT) { $numT = $num }
   $detalle = ($ps | ForEach-Object { (@($_.cantidad, $_.producto, $_.madera, $_.medidas, $_.canto, $_.acabado) | Where-Object { $_ -and $_ -ne '1' }) -join ' ' }) -join ' · '
   $m2 = ($ps | Where-Object { $null -ne $_.m2 } | Measure-Object m2 -Sum).Sum
   $prod = if ($v.producto) { $v.producto } else { (($ps | ForEach-Object { $_.producto } | Where-Object { $_ } | Select-Object -Unique) -join ', ') }
   $sem = SemanaDe $v
   $falta = @()
-  if (-not $v.num) { $falta += $(if ($viaI) { 'N° (cruzado por nombre)' } else { 'N° pedido' }) }
+  if (-not $v.num) { $falta += $(if ($viaI) { 'N° (cruzado por nombre)' } elseif ($v.PSObject.Properties['pzs']) { 'sin N° (pedido armado desde el taller)' } else { 'N° pedido' }) }
+  if ("$($v.nota)" -eq 'valor estimado desde el taller') { $falta += 'valor estimado desde el taller' }
+  if ($v.PSObject.Properties['marcaNombre']) { $falta += ('en PIXEL: ' + $v.marcaNombre + ' (revisar)') }
+  elseif ($v.fuente -eq 'taller' -and (Palabras $v.cliente).Count -lt 2) { $falta += 'apellido' }
   if (-not $v.fecha) { $falta += 'fecha' }
   if (-not $prod -and -not $detalle) { $falta += 'producto' }
   if (-not $ps.Count) { $falta += 'detalle taller' }
-  elseif ($numT -ne $num) { $falta += "en el taller es el N° $numT" }
+  elseif ($numT -and $numT -ne $num) { $falta += "en el taller es el N° $numT" }
   elseif (-not $viaI -and $v.cliente -and -not (Coinciden $v.cliente $ps)) { $falta += ('taller dice «' + $ps[0].comprador + '»') }
   if (-not $v.celular) { $falta += 'celular' }
   if (-not $v.correo) { $falta += 'correo' }
@@ -429,7 +492,7 @@ $tallerSinVenta = @{}; foreach ($n in $porNum.Keys) { if (-not $vistoNum.Contain
 # ---------- 5. Libro ----------
 $hoy = (Get-Date).ToString('dd-MM-yyyy')
 $f0 = New-Object System.Collections.ArrayList
-Titulo $f0 'Ventas y pedidos 2025-2026 — planilla de revisión' "Armada el $hoy desde las planillas de ventas, las del taller y la Gestión. Es para corregir antes de subir el histórico a la Gestión."
+Titulo $f0 "Ventas y pedidos $Anio — planilla de revisión" "Armada el $hoy desde las planillas de ventas, las del taller y la Gestión. Es para corregir antes de subir el histórico a la Gestión."
 Sub $f0 'Cómo usarla'
 foreach ($t in @(
   '1. «Pedidos»: una fila por venta. Corrige directo en la celda (nombre, celular, producto, montos). La columna «Falta» dice qué le falta a cada fila.',
@@ -440,7 +503,12 @@ foreach ($t in @(
   '6. «Semana a semana» y «Qué falta» se calculan con lo que hay hoy; no hace falta tocarlas.')) { Nota $f0 $t }
 [void]$f0.Add(@())
 Sub $f0 'De dónde sale cada época'
-foreach ($t in @(
+$solo24 = @(
+  "2024 tiene menos fuentes que 2025-2026. Ventas sep-dic: VENTAS CASA ZARU 2024 .xlsx (sin fecha, contacto ni documento; abonos solo en noviembre).",
+  "Ene-ago 2024 no tiene planilla de ventas: cada pedido del taller (PEDIDOS CASA ZARU TALLER 2024.xlsx) se convirtió en una venta ($deTaller pedidos). Antes de junio el taller no anotaba N° ni apellido: se agrupó por comprador y semana. Corrige el nombre completo si lo sabes.",
+  "Valor de esos pedidos: la venta anotada en el taller; si no había, el precio estimado de las piezas (fórmula del taller o costo de Cristián × la razón precio/costo del mes). $estimadoTaller pedidos quedaron con «valor estimado desde el taller».",
+  'Las ventas de 2024 no anotan el folio de la boleta, así que la fecha de Wasabil no se puede usar para la semana.')
+$general = @(
   'Ventas ene-jun 2025: VENTAS CASA ZARU 2024 .xlsx · jul-sep 2025: VENTAS CASA ZARU 2025 (1).xlsx · oct 2025-ago 2026: VENTAS GENERAL 2025 - 2026 (4).xlsx · sep 2026 en adelante: la Gestión.',
   "May-ago 2026 está en la planilla y en la Gestión: manda la planilla y la Gestión completa lo que falta (fecha, producto, contacto). Filas completadas así: $completados.",
   'Taller ene-jul 2025: PEDIDOS CASA ZARU TALLER 2024.xlsx · jul 2025-abr 2026: PEDIDOS CASA ZARU (2).xlsx (hojas semanales + «GENERAL DICIEMBRE» + «ENERO TODOS», que llega al pedido 447) · desde el #1447 (may 2026): Producción de la Gestión.',
@@ -455,7 +523,9 @@ foreach ($t in @(
   "Dic 2025 - abr 2026 no traen fecha de venta: la semana sale del día de la boleta o factura en Wasabil ($porBoleta casos, «semana según documento»). Si el documento salió en una tanda de regularización (8+ el mismo día) o en otro mes, no se usa ($tanda en tanda).",
   "Semana: la del día de venta o la que anotó la planilla/el taller. Cuando no había, se tomó la del N° de pedido más cercano del mismo mes ($estimadas casos, «Falta» dice «semana estimada»).",
   'Montos: valor del producto con IVA según la planilla; «Total» incluye envío cuando la planilla lo traía. Vacío = la planilla no lo tenía, no es cero.',
-  "Respaldo de Gestión usado: $($resp.Name).")) { Nota $f0 $t }
+  "Respaldo de Gestión usado: $($resp.Name).")
+$comunes = @($general | Where-Object { $_ -match '^(PIXEL|Pagos|Mercado Pago|Contactos de Shopify|Semana:|Montos)' })
+foreach ($t in $(if ($modo24) { $solo24 + $comunes } else { $general })) { Nota $f0 $t }
 Hoja 'Léeme' $f0 @(150) 0
 
 $cols = 'Año', 'Mes', 'Semana (lunes)', 'N° pedido', 'Fecha', 'Cliente', 'Celular', 'Correo', 'Producto', 'Detalle taller', 'm²', 'Valor producto', 'Envío', 'Total', 'Pagado', 'Pendiente', 'Medio de pago', 'Documento', 'Vendedor', 'Cómo llegó', 'Tipo', 'Estado', 'Falta', 'Corrección', 'Fuente'
@@ -506,7 +576,7 @@ foreach ($g in ($filas | Group-Object mes | Sort-Object Name)) {
 }
 Hoja 'Qué falta' $f5 @(9, 7, 8, 9, 12, 15, 11, 10, 10, 13, 15, 15) 1
 
-$nombre = 'Ventas y pedidos 2025-2026 (para revisar).xlsx'
+$nombre = "Ventas y pedidos $Anio (para revisar).xlsx"
 GuardarXlsx (Join-Path $Hist $nombre)
 if (-not $SinDrive) { Copy-Item -LiteralPath (Join-Path $Hist $nombre) -Destination (Join-Path $Drive $nombre) -Force }
 Write-Output ("Ventas: {0} · piezas taller: {1} (repetidas {2}) · pedidos taller: {3} · taller sin venta: {4} · cruzadas por nombre: {5} · completadas con Gestión: {6}" -f $filas.Count, $piezasU.Count, $dupl, $porNum.Count, $tallerSinVenta.Count, $cruceNombre, $completados)
