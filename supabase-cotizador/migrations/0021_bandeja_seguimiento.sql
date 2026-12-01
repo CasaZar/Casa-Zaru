@@ -44,6 +44,10 @@ $candado$;
 --
 -- No cambia ningún chat existente (las columnas nuevas parten vacías o en
 -- 'activo' sin próximo toque). Idempotente. Rollback al final.
+--
+-- APLICADA el 01-12-2026 en el SQL Editor del Cotizador (pedido del dueño: «aplica la migración»).
+-- Verificación: columnas 5 · plantilla 1 · rama_plantilla true · corta_cliente true · trigger 1 ·
+-- con_proximo 0 · registrada 1. Cron bandeja-despachar actualizado. 12 de 12 chats en 'activo'.
 -- ══════════════════════════════════════════════════════════════════════════
 
 -- 1) Estado del seguimiento en cada chat
