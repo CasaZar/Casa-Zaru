@@ -994,8 +994,30 @@ $pagar += ,@('IVA del mes', [math]::Max(0, $ivaMes), $(if ($ivaMes -lt 0) { "cr�
 $pagar += $renPend
 $pagar += $stkPend
 $pagar += $cuotasPend
-# La Visa 8340 es deuda: lo cargado en el mes se paga con el estado de cuenta del mes siguiente (01-12-2026: faltaba acá).
-if ($visa.Count) { $pagar += ,@('Tarjeta Visa 8340 (Banco de Chile), cargos del mes', (Suma $visa 'neto'), "cargado en $mesNom (Google, Meta, F29, cuotas); se paga con el estado de cuenta siguiente. El estado cierra cerca del 28: el monto exacto es el del estado") }
+# La Visa 8340 es deuda (01-12-2026: faltaba acá). No basta sumar los cargos del mes: a la tarjeta se le abona durante
+# el mes (en nov-2026, $500.000 el 22-11 además del pago del estado de octubre). Se toma el saldo que informa el banco:
+# «Cupo Utilizado» del export de no facturados bajado después del fin de mes (deuda en pesos, facturada + no facturada)
+# más la deuda en dólares del último estado internacional (Facebook cobra en pesos: se suma el monto de origen).
+if ($visa.Count) {
+  $filasVisa = { param($f) @(Read-XlsRows $f.FullName | ForEach-Object { ,@(@($_) | ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne '' }) }) }
+  $nf = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter 'MovimientosNoFacturados*.xls' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $finMes.AddDays(1) } | Sort-Object LastWriteTime | Select-Object -First 1
+  $cupoUsado = $null; $alVisa = ''
+  if ($nf) { $fs = & $filasVisa $nf
+    for ($i = 0; $i -lt $fs.Count - 1; $i++) {
+      if ($fs[$i] -join ' ' -match 'No Facturados\s+al\s+(\d{2}/\d{2}/\d{4})') { $alVisa = $matches[1] }
+      if ($fs[$i] -contains 'Cupo Utilizado' -and $fs[$i + 1].Count -ge 2) { $cupoUsado = N $fs[$i + 1][1] } } }
+  $usdPesos = 0
+  $fUsd = @(Get-ChildItem "$env:USERPROFILE\Downloads" -Filter 'Mov*Facturado*.xls' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $finMes.AddDays(1) -and $_.Name -notmatch 'NoFacturados' } | Sort-Object LastWriteTime -Descending)
+  foreach ($fu in $fUsd) { $fs = & $filasVisa $fu
+    if (-not @($fs | Where-Object { $_[0] -eq 'Moneda:' -and $_[1] -match 'D[oó]lar' }).Count) { continue }
+    foreach ($r in $fs) { if ($r.Count -ge 6 -and $r[0] -match '^Total\s+Compras' -and $r[1] -match '^\d{2}/\d{2}/\d{4}$') { $usdPesos += N $r[4] } }
+    break }
+  if ($null -ne $cupoUsado) {
+    $pagar += ,@('Tarjeta Visa 8340 (Banco de Chile), saldo adeudado', ($cupoUsado + $usdPesos), "según el banco al $alVisa`: pesos $(Plata $cupoUsado) (cupo utilizado: estado facturado + no facturado, ya descontados los abonos a la tarjeta)$(if ($usdPesos) { " + dólares $(Plata $usdPesos) (cobros de Facebook del estado internacional)" }). Cargado en $mesNom`: $(Plata (Suma $visa 'neto'))")
+  } else {
+    $pagar += ,@('Tarjeta Visa 8340 (Banco de Chile), cargos del mes', (Suma $visa 'neto'), "APROXIMADO: no descuenta los abonos a la tarjeta. Para el saldo real, bajar MovimientosNoFacturados y el estado en dólares después del fin de mes")
+  }
+}
 foreach ($m in LeerCsv (Join-Path $PLAN 'por-pagar-manual.csv')) { $pagar += ,@($m.Concepto, (N $m.Monto), $m.Nota) }
 Tabla $f @('Concepto', 'Monto', 'Nota') $pagar @(1)
 Hoja 'Por cobrar y pagar' $f @(30, 12, 30, 14, 14, 14, 30)
