@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $cl = [Globalization.CultureInfo]'es-CL'
 $MESES = @('ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE')
-$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César sobre val_prod del mes
+$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César: tramo y % sobre val_prod SIN IVA del mes
 $IVA = 0.19
 
 # ── Fechas ────────────────────────────────────────────────────────────────
@@ -89,10 +89,10 @@ $ticket = if ($vMes.Count) { $tot / $vMes.Count } else { 0 }
 # Comisión César: liquidación del mes
 $vCesar = @($vMes | Where-Object { $_.vendedor -match 'sar' })
 $vpCesar = Suma $vCesar 'vp'
-$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($vpCesar -ge $t[0]) { $tramo = $t } }
-# Igual que la planilla de liquidación: el tramo se elige con el valor producto,
-# pero el % se aplica sobre el valor producto SIN IVA (redondeado por venta).
+# Regla confirmada por el usuario (01-12-2026): el tramo se elige con el valor
+# producto SIN IVA del mes y el % se aplica sobre ese mismo monto (redondeado por venta).
 $sinIvaCesar = 0; foreach ($v in $vCesar) { $sinIvaCesar += [math]::Round($v.vp / (1 + $IVA)) }
+$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($sinIvaCesar -ge $t[0]) { $tramo = $t } }
 $comCesar = [math]::Round($sinIvaCesar * $tramo[1])
 
 # Lo que queda: venta neta de IVA, menos envío (se le paga al transporte), plataformas y comisión
@@ -150,8 +150,8 @@ $tCobrar = $cobrar | ForEach-Object { ,@("#$($_.num)", $_.fecha.ToString('dd\/MM
 $tPend = $pendDocs | ForEach-Object { ,@("#$($_.num)", (E $_.cliente), $_.doc, (E $_.tipo), (Plata $_.monto)) }
 $tTipoDoc = $porTipoDoc | ForEach-Object { ,@((E $_.k), $_.n, (Plata $_.m)) }
 $tAnul = $docsAnul | ForEach-Object { ,@("#$($_.num)", (E $_.tipo), "folio $(E $_.folio)", (Plata $_.monto)) }
-$sig = $TRAMOS | Where-Object { $_[0] -gt $vpCesar } | Select-Object -First 1
-$faltaTramo = if ($sig) { "Le faltaron $(Plata ($sig[0] - $vpCesar)) para el tramo de $([math]::Round($sig[1]*100,1).ToString($cl))%." } else { 'Quedó en el tramo máximo.' }
+$sig = $TRAMOS | Where-Object { $_[0] -gt $sinIvaCesar } | Select-Object -First 1
+$faltaTramo = if ($sig) { "Le faltaron $(Plata ($sig[0] - $sinIvaCesar)) sin IVA para el tramo de $([math]::Round($sig[1]*100,1).ToString($cl))%." } else { 'Quedó en el tramo máximo.' }
 $pctTramo = [math]::Round($tramo[1] * 100, 1).ToString($cl)
 
 $resumen = @(
@@ -224,7 +224,7 @@ $(Tabla @('Concepto','Monto','') $resumen 'res')
 $comprasHtml
 
 <h2>Comisión de César · $mesNom (a pagar)</h2>
-<div class="nota">Valor producto vendido por César: <b>$(Plata $vpCesar)</b> en $($vCesar.Count) ventas → tramo <b>$pctTramo%</b>, aplicado sobre el valor sin IVA ($(Plata $sinIvaCesar)) → <b>comisión $(Plata $comCesar)</b>. $faltaTramo</div>
+<div class="nota">Valor producto vendido por César: <b>$(Plata $vpCesar)</b> con IVA en $($vCesar.Count) ventas, <b>$(Plata $sinIvaCesar)</b> sin IVA → tramo <b>$pctTramo%</b> (se elige y se aplica sobre el valor sin IVA) → <b>comisión $(Plata $comCesar)</b>. $faltaTramo</div>
 $(Tabla @('N°','Fecha','Cliente','Valor producto') $tCesar)
 
 <h2>Antes de cerrar: revisar ($($revisar.Count))</h2>

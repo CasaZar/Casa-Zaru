@@ -51,16 +51,18 @@ Busca en las tres tablas:
 
 ## 2. Tramo de comisión vigente
 
-Tramos confirmados por el usuario (2026-08-17), sobre volumen mensual de `val_prod`:
+Tramos confirmados por el usuario (2026-08-17), sobre el volumen mensual de `val_prod`
+**sin IVA** (`val_prod / 1,19`, redondeado por venta). Tanto el tramo como el % se
+calculan sobre el monto sin IVA (regla confirmada el 01-12-2026):
 
-| Volumen mensual (val_prod) | Comisión |
+| Volumen mensual (val_prod sin IVA) | Comisión |
 |---|---|
 | $0 – $14.999.999 | 2,0% |
 | $15.000.000 – $24.999.999 | 2,5% |
 | $25.000.000 o más | 3,5% |
 
-Calcula: tramo vigente, comisión estimada acumulada (`volumen × %`), y cuánto falta
-en pesos para alcanzar el siguiente tramo (si no está ya en el más alto). Si el
+Calcula: tramo vigente, comisión estimada acumulada (`volumen sin IVA × %`), y cuánto falta
+en pesos sin IVA para alcanzar el siguiente tramo (si no está ya en el más alto). Si el
 usuario quiere el número exacto a pagar, recuérdale que esto es una **estimación de
 avance** — el cierre real de fin de mes debe confirmarse contra Finanzas.
 
@@ -83,7 +85,7 @@ Corto, para leer rápido — no una tabla larga:
 ```
 *Cierre semanal Casa Zaru — [fecha]*
 
-💰 Venta del mes (WhatsApp, val_prod): $X — tramo vigente: Y%
+💰 Venta del mes (César, val_prod sin IVA): $X — tramo vigente: Y%
    Comisión acumulada estimada: $Z
    Faltan $W para pasar a [siguiente tramo]% (o "ya en el tramo máximo")
 

@@ -17,7 +17,8 @@ $ErrorActionPreference = 'Stop'
 $cl = [Globalization.CultureInfo]'es-CL'
 $MESES = @('ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE')
 $CAPACIDAD_M2 = 15
-$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César sobre val_prod del mes
+$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César: tramo y % sobre val_prod SIN IVA del mes
+$IVA = 0.19
 
 # ── Fechas ────────────────────────────────────────────────────────────────
 $hoy = if ($Lunes) { [datetime]::ParseExact($Lunes, 'yyyy-MM-dd', $null) } else { (Get-Date).Date }
@@ -98,9 +99,12 @@ $serie = for ($k = 7; $k -ge 0; $k--) {
 }
 
 # Comisión César (base val_prod del mes)
-$vpCesar = Suma @($vMes | Where-Object { $_.vendedor -match 'sar' }) 'vp'
-$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($vpCesar -ge $t[0]) { $tramo = $t } }
-$sig = $TRAMOS | Where-Object { $_[0] -gt $vpCesar } | Select-Object -First 1
+$vCesar = @($vMes | Where-Object { $_.vendedor -match 'sar' })
+$vpCesar = Suma $vCesar 'vp'
+# Tramo y % sobre el valor producto SIN IVA (regla del usuario, 01-12-2026)
+$sinIvaCesar = 0; foreach ($v in $vCesar) { $sinIvaCesar += [math]::Round($v.vp / (1 + $IVA)) }
+$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($sinIvaCesar -ge $t[0]) { $tramo = $t } }
+$sig = $TRAMOS | Where-Object { $_[0] -gt $sinIvaCesar } | Select-Object -First 1
 
 # Cobranza y documentos
 $cobrar = @($fin_ | Where-Object { $_.tipo -eq 'VENTA' -and $_.saldo -gt 1000 -and -not $_.web } | Sort-Object { if ($_.envio) { $_.envio } else { [datetime]::MaxValue } })
@@ -302,7 +306,7 @@ $totSem = Suma $vSem 'total'; $totAnt = Suma $vAnt 'total'; $totMes = Suma $vMes
 $ticket = if ($vSem.Count) { $totSem / $vSem.Count } else { 0 }
 $titulo = "Informe semanal · $($ini.ToString('dd MMM', $cl)) al $($fin.ToString('dd MMM yyyy', $cl))"
 $mesNom = $MESES[$fin.Month - 1].Substring(0,1) + $MESES[$fin.Month - 1].Substring(1).ToLower()
-$faltaTramo = if ($sig) { "Faltan <b>$(Plata ($sig[0] - $vpCesar))</b> para el tramo de $([math]::Round($sig[1]*100,1).ToString($cl))%." } else { 'Está en el tramo máximo.' }
+$faltaTramo = if ($sig) { "Faltan <b>$(Plata ($sig[0] - $sinIvaCesar))</b> sin IVA para el tramo de $([math]::Round($sig[1]*100,1).ToString($cl))%." } else { 'Está en el tramo máximo.' }
 
 $html = @"
 <!doctype html><html lang="es"><head><meta charset="utf-8"><title>$(E $titulo)</title><style>
@@ -347,7 +351,7 @@ svg .bv { font-size: 9px; text-anchor: middle; fill: #5C3D20; font-weight: 600; 
 $(Tabla @('N°','Fecha','Cliente','Producto','Vendedor','Total','Abonado','Saldo') $tSemana)
 
 <h2>Comisión de César · $mesNom</h2>
-<div class="nota">Valor producto vendido por César en el mes: <b>$(Plata $vpCesar)</b> → tramo <b>$([math]::Round($tramo[1]*100,1).ToString($cl))%</b>, comisión estimada <b>$(Plata ($vpCesar * $tramo[1]))</b>. $faltaTramo Es un avance, no la liquidación.</div>
+<div class="nota">Valor producto vendido por César en el mes: <b>$(Plata $vpCesar)</b> con IVA, <b>$(Plata $sinIvaCesar)</b> sin IVA → tramo <b>$([math]::Round($tramo[1]*100,1).ToString($cl))%</b>, comisión estimada <b>$(Plata ([math]::Round($sinIvaCesar * $tramo[1])))</b>. $faltaTramo Es un avance, no la liquidación.</div>
 
 <h2>${mesNom}: de dónde vienen las ventas</h2>
 <div class="dos"><div>$(TablaGrupo $porVend 'Vendedor')</div><div>$(TablaGrupo $porCat 'Producto')</div></div>

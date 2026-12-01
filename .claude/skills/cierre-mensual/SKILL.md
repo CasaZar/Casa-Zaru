@@ -155,7 +155,8 @@ factura, Mercado Pago sin detalle, IVA de ferias). Todo número sale del script,
 - Sueldos: lo pagado en el mes (se pagan a mes vencido, así que en rigor son los del mes anterior).
 - Ventas = pedidos de Gestión por fecha de venta + boletas de Mercado Libre + ventas con Point en las
   fechas de cada feria (`ferias.csv`).
-- Comisión de César: tramo según valor producto con IVA, % aplicado sobre el valor sin IVA.
+- Comisión de César: el tramo se elige con el valor producto **sin IVA** del mes y el % se aplica
+  sobre ese mismo monto (regla confirmada por el usuario el 01-12-2026).
 - La hoja Sueldos tiene datos por persona: el archivo no se comparte.
 
 ## Planillas «por mes» (desde el 31-10-2026)

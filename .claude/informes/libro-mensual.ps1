@@ -25,7 +25,7 @@ $INV = [Globalization.CultureInfo]::InvariantCulture
 $PLAN = 'C:\Users\dell\Casa Zaru Planillas'
 $CZ   = Join-Path $env:USERPROFILE '.casazaru'
 $MESES = @('Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre')
-$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César: tramo por val_prod, % sobre sin IVA
+$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César: tramo y % sobre val_prod SIN IVA
 $IVA = 0.19
 $RUT_PROPIO = '77157082'
 $PAGO_FACTURA = 'Pago de factura ya contada'   # el gasto se cuenta con la factura; el pago no se suma otra vez
@@ -117,8 +117,9 @@ foreach ($v in $vMes) { $p = $prod[$v.num]; if ($p) { foreach ($l in @($p.lineas
 # Comisión César
 $vCesar = @($vMes | Where-Object { $_.vendedor -match 'sar' })
 $vpCesar = Suma $vCesar 'vp'
-$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($vpCesar -ge $t[0]) { $tramo = $t } }
 $sinIvaCesar = 0; foreach ($v in $vCesar) { $sinIvaCesar += Neto $v.vp }
+# El tramo se elige con el valor producto SIN IVA (regla del usuario, 01-12-2026)
+$tramo = $TRAMOS[0]; foreach ($t in $TRAMOS) { if ($sinIvaCesar -ge $t[0]) { $tramo = $t } }
 $comCesar = [math]::Round($sinIvaCesar * $tramo[1])
 
 # ── Documentos emitidos (Wasabil) ──
@@ -970,8 +971,8 @@ Tabla $f @('N°', 'Fecha', 'Cliente', 'Producto', 'Vendedor', 'Total con IVA', '
 Sub $f 'Por vendedor'
 Tabla $f @('Vendedor', 'Ventas', 'Total con IVA') @($vMes | Group-Object vendedor | ForEach-Object { ,@($_.Name, $_.Count, (Suma $_.Group 'total')) }) @(1, 2)
 Sub $f "Comisión de César (tramo $([math]::Round($tramo[1]*100,1).ToString($cl))%)"
-[void]$f.Add(@((C 'Valor producto vendido (con IVA)'), (C $vpCesar 2), (C "$($vCesar.Count) ventas; el tramo se elige con este monto" 6)))
-[void]$f.Add(@((C 'Valor producto sin IVA'), (C $sinIvaCesar 2), (C 'el % se aplica sobre este monto' 6)))
+[void]$f.Add(@((C 'Valor producto vendido (con IVA)'), (C $vpCesar 2), (C "$($vCesar.Count) ventas" 6)))
+[void]$f.Add(@((C 'Valor producto sin IVA'), (C $sinIvaCesar 2), (C 'el tramo se elige con este monto y el % se aplica sobre él' 6)))
 [void]$f.Add(@((C 'Comisión a pagar' 11), (C $comCesar 13)))
 [void]$f.Add(@())
 Sub $f 'Otras ventas'
