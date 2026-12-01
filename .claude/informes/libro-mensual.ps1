@@ -621,11 +621,17 @@ $RUT_RENATTE = '77.194.395-0'
 $renPend = @()
 $renFact = @($planilla | Where-Object { "$($_.RUT)" -eq $RUT_RENATTE -and (Fecha $_.Fecha) -le $finMes })
 if ($renFact.Count -and $cBci.archivo) {
-  $renPagos = @(Read-XlsxRows $cBci.archivo.FullName | Select-Object -Skip 1 | Where-Object { $_.Count -gt 17 -and $_[0] -match '^\d' -and "$($_[11])" -match '(?i)renatte' } | ForEach-Object {
-    [pscustomobject]@{ fecha = [datetime]::FromOADate([double]::Parse($_[0], $INV)).Date; egr = (N $_[9]); nota = "$($_[17])" } } | Where-Object { $_.fecha -le $finMes })
+  # 01-12-2026: antes leía solo la cartola elegida para el mes, que no trae los pagos de meses anteriores (agosto se pagó
+  # en octubre y salía como impago). Se leen todas las cartolas BCI de Descargas y se junta cada pago una sola vez.
+  $renVistos = @{}
+  $renPagos = @(Get-ChildItem $cBci.archivo.DirectoryName -Filter '*Movimientos_Detallado_Cuenta_7175*.xlsx' -ErrorAction SilentlyContinue | ForEach-Object {
+    try { Read-XlsxRows $_.FullName | Select-Object -Skip 1 | Where-Object { $_.Count -gt 17 -and $_[0] -match '^\d' -and "$($_[11])" -match '(?i)renatte' } } catch { } } | ForEach-Object {
+    [pscustomobject]@{ fecha = [datetime]::FromOADate([double]::Parse($_[0], $INV)).Date; egr = (N $_[9]); nota = "$($_[17])" } } |
+    Where-Object { $_.fecha -le $finMes -and $_.egr -gt 0 } | Where-Object { $k = "$($_.fecha.ToString('yyyyMMdd'))|$($_.egr)|$($_.nota)"; if ($renVistos[$k]) { $false } else { $renVistos[$k] = 1; $true } })
   foreach ($g in @($renFact | Group-Object { (Fecha $_.Fecha).ToString('yyyy-MM') })) {
     $mesF = $MESES[[int]$g.Name.Substring(5) - 1]; $folios = @($g.Group | ForEach-Object { "$($_.Folio)" })
-    $pagado = Suma @($renPagos | Where-Object { $n = $_.nota; $n -match "(?i)$mesF" -or @($folios | Where-Object { $n -match "\b$_\b" }).Count }) 'egr'
+    $desdeF = @($g.Group | ForEach-Object { Fecha $_.Fecha } | Sort-Object)[0].AddDays(-7)   # el nombre del mes se repite cada año
+    $pagado = Suma @($renPagos | Where-Object { $_.fecha -ge $desdeF } | Where-Object { $n = $_.nota; $n -match "(?i)$mesF" -or @($folios | Where-Object { $n -match "\b$_\b" }).Count }) 'egr'
     $saldo = (Suma $g.Group 'Monto') - $pagado
     if ($saldo -gt 1000) { $renPend += ,@("Renatte, madera de $($mesF.ToLower()) (factura $($folios -join ' y '))", $saldo, "facturada el $((Fecha $g.Group[0].Fecha).ToString('dd-MM')), con IVA; pagado en BCI $(Plata $pagado)") }
   }
