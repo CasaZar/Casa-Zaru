@@ -120,8 +120,9 @@ async function pollStatus(uuid: string, token: string, maxTries = 8): Promise<an
 }
 
 // ── Quién puede llamar ──────────────────────────────────────────────
-// Solo un admin con sesión iniciada. La llave pública pasa la verificación de
-// JWT de Supabase pero no identifica a nadie, así que no alcanza para ninguna
+// «Verify JWT» APAGADO desde el 01-12-2026 (el secreto JWT antiguo se revocó y
+// ese ajuste solo entiende el antiguo): esta comprobación es la ÚNICA puerta.
+// Solo un admin con sesión iniciada. La llave pública no identifica a nadie, así que no alcanza para ninguna
 // rama. Se comprueba leyendo gestion_finanzas con el token del usuario, que
 // por RLS solo devuelve filas a un admin. Ante cualquier duda (sin token, la
 // base no contesta) responde false.

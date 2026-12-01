@@ -18,7 +18,9 @@
 //     con manual:true solo la marca (el admin ya la anuló en Starken PRO)
 //
 // Despliegue: panel de Gestión → Edge Functions → Via Editor, nombre `starken-emitir`.
-// «Verify JWT» PRENDIDO: la Gestión manda el token del usuario (llave anon de formato JWT).
+// «Verify JWT» APAGADO desde el 01-12-2026 (el secreto JWT antiguo se revocó y ese ajuste solo
+// entiende el antiguo). La puerta es exigirAdmin(): la Gestión manda el token de sesión del usuario.
+// No volver a prenderlo: rompería Starken.
 //
 // Secretos (los carga el administrador; NUNCA van al repo):
 //   STARKEN_RUT, STARKEN_CLAVE         emisión H2H (rutEmpresaEmisora/rutUsuarioEmisor y claveUsuarioEmisor)
