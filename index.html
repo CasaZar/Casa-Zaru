@@ -1106,6 +1106,18 @@ table.pixel tbody td { padding:8px 12px;vertical-align:middle; }
 .como-chip.on { background:var(--green);color:#fff;border-color:var(--green); }
 /* Origen propuesto por teléfono (0035, 18-11-2026) */
 .como-sug { display:none;width:100%;font-size:12.5px;line-height:1.4;border-radius:var(--radius);padding:9px 11px; }
+.como-sug.preg { display:block;background:#FDF8F3;border:2px solid var(--wood);border-radius:var(--radius-lg);padding:12px; }
+.como-preg-t { font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px; }
+.como-preg-s { font-size:12px;color:var(--text-2);margin-bottom:8px;line-height:1.45; }
+.como-preg-msg { display:inline-block;background:#DCF8C6;color:#222;border-radius:8px;padding:6px 9px;font-size:12.5px;margin-bottom:10px; }
+.como-preg-cod { display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:460px; }
+.como-preg-b { padding:10px;min-height:52px;border-radius:10px;border:1px solid var(--border-md);background:var(--surface);color:var(--text);text-align:left;font-size:13px;font-family:inherit;cursor:pointer; }
+.como-preg-b b { display:block;font-size:15px; }
+.como-preg-b span { font-size:11.5px;color:var(--text-3); }
+.como-preg-b.on { border:2px solid var(--green);background:var(--green-dim,#E6EBE1); }
+.como-preg-b.sin { grid-column:1 / -1; }
+.como-preg-res { font-size:12.5px;color:var(--green-text,#2F3D27);background:var(--green-dim,#E6EBE1);border-radius:8px;padding:8px 10px;margin-top:10px; }
+.como-preg-falta { display:none;background:var(--red-dim);color:var(--red-text);border-radius:8px;padding:8px 10px;margin-top:10px;font-weight:600; }
 .como-sug.ok { display:block;background:var(--green-dim,#E6EBE1);color:var(--green-text,#2F3D27); }
 .como-sug.gris { display:block;background:var(--surface);color:var(--text-2);border:1px dashed var(--border-md); }
 .como-sug b { font-weight:600; }
@@ -29640,6 +29652,12 @@ async function confirmOrder(){
   var _tipoSel=(document.getElementById('pp-tipo')||{}).value||'VENTA';
   var _comoSel=(document.getElementById('pp-como')||{}).value||'';
   var _finPrev=finRecords.find(r=>String(r.num||'')===numStr);
+  if(_tipoSel==='VENTA'&&_pregCodPendiente()&&!(_finPrev&&String(_finPrev.como||'').trim())){
+    var _fc=document.getElementById('pp-cod-falta');
+    if(_fc){_fc.style.display='block';_fc.scrollIntoView({behavior:'smooth',block:'center'});}
+    showToast('❌ Falta con qué termina el primer mensaje del chat',true);
+    return;
+  }
   if(_tipoSel==='VENTA'&&!_comoSel&&!(_finPrev&&String(_finPrev.como||'').trim())){
     var _fa=document.getElementById('pp-como-falta');
     if(_fa){_fa.style.display='block';_fa.scrollIntoView({behavior:'smooth',block:'center'});}
@@ -29890,7 +29908,7 @@ function vpcAbrir(id){
   document.getElementById('prev-img').src='';
   renderPrevVendedor(VENDEDORES.indexOf(v.vendedor)>=0?v.vendedor:VENDEDOR_DEFAULT);
   renderPrevTipo('VENTA');
-  renderPrevCanal('Cotizador');
+  renderPrevCanal('');
   renderPrevProd(pedidoData);
   origenProponer();
   // Cómo paga: transferencia con su descuento, o link de pago. Va DESPUÉS de
@@ -29951,7 +29969,10 @@ const VENDEDOR_DEFAULT='César';
 // cz-origen del tema): (GB) Búsqueda, (GS) Shopping, (G) Google sin saber cuál,
 // (M) Meta. «Instagram» queda para lo orgánico. Dos grupos en pantalla.
 const CANALES_ANUNCIO=['Google anuncio','Meta anuncio','Landing','Landing B2B','Many Chat'];
-const CANALES_SIN_ANUNCIO=['Google orgánico / Maps','Instagram','Web','Cotizador','WhatsApp antiguo','Correo','Referido','Cliente antiguo','Canje influencer','Otro'];
+const CANALES_SIN_ANUNCIO=['Google orgánico / Maps','Instagram','Web','WhatsApp antiguo','Correo','Referido','Cliente antiguo','Canje influencer','Otro'];
+// 02-12-2026: «Cotizador» salió de la lista: dice por dónde cotizó, no cómo llegó.
+// Lo ya guardado así se sigue leyendo y mostrando (canalCanonico, _opcionesCanal).
+const CANAL_COTIZADOR_VIEJO='Cotizador';
 const CANALES=CANALES_ANUNCIO.concat(CANALES_SIN_ANUNCIO);
 // Lo que se guardó antes del 17-11 como «Google» a secas no dice si fue anuncio
 // u orgánico: se muestra así hasta que alguien lo corrija a mano.
@@ -30060,6 +30081,7 @@ function _opcionesCanal(actual){
   // «Google» viejo: se muestra tal cual (su valor guardado no cambia) hasta que
   // alguien elija anuncio u orgánico.
   if(canon===CANAL_GOOGLE_VIEJO)op+='<option value="'+esc(actual)+'" selected>'+esc(CANAL_GOOGLE_VIEJO)+'</option>';
+  if(canon===CANAL_COTIZADOR_VIEJO)op+='<option value="'+esc(actual)+'" selected>'+esc(CANAL_COTIZADOR_VIEJO)+'</option>';
   var grupo=function(titulo,lista){
     return '<optgroup label="'+titulo+'">'+lista.map(function(c){
       return '<option'+(c===canon?' selected':'')+'>'+esc(c)+'</option>';
@@ -30087,6 +30109,12 @@ function renderPrevCanal(sel){
   else if(sug&&sug.dataset.canal&&v===sug.dataset.canal&&sug._det)_origenDetalle(sug._det);
   var codEl=document.getElementById('pp-como-cod');
   if(v!=='Google anuncio'){if(codEl)codEl.value='';}
+  // Elegir en la lista un canal distinto al del código contestado lo deja sin contestar.
+  if(sug&&sug.dataset.preg){
+    var _o=_codChat(sug.dataset.cod);
+    if(_o&&_o.canal&&_o.canal!==v){sug.dataset.cod='';if(codEl)codEl.value='';}
+    _pintarPregCod();
+  }
   renderPrevCodigo(codEl?codEl.value:'');
 }
 // Modal de Finanzas (editar / nuevo registro). Era texto libre y por ahí entraron
@@ -30133,11 +30161,45 @@ function _comoPropuesto(existFin){
   return existFin?(existFin.como_propuesto||''):'';
 }
 function _origenQuien(v){return v?String(v).charAt(0).toUpperCase()+String(v).slice(1):'la web';}
+// ── Pregunta del código del chat (02-12-2026) ──────────────────────────────
+// Cuando el celular no deja rastro en el Cotizador (lo cotizó un vendedor), el
+// único rastro es el código con que termina el primer mensaje del chat. Es
+// obligatoria en la venta; «No trae código» cuenta como respuesta.
+const CODIGOS_CHAT=[{k:'GB',t:'(GB)',s:'Google, búsqueda',canal:'Google anuncio',res:'Google anuncio · (GB) Búsqueda'},
+  {k:'GS',t:'(GS)',s:'Google, Shopping',canal:'Google anuncio',res:'Google anuncio · (GS) Shopping'},
+  {k:'G',t:'(G)',s:'Google, otro',canal:'Google anuncio',res:'Google anuncio · (G)'},
+  {k:'M',t:'(M)',s:'Anuncio de Meta',canal:'Meta anuncio',res:'Meta anuncio'},
+  {k:'NO',t:'No trae código',s:'Elegir el canal en la lista de abajo',canal:'',res:''}];
+function _codChat(k){return CODIGOS_CHAT.filter(function(c){return c.k===k;})[0]||null;}
+function _pregCodPendiente(){var b=document.getElementById('pp-como-sug');return !!(b&&b.dataset.preg&&!b.dataset.cod);}
+function _pintarPregCod(){
+  var box=document.getElementById('pp-como-sug');if(!box||!box.dataset.preg)return;
+  var k=box.dataset.cod||'',o=_codChat(k);
+  box.className='como-sug preg';
+  box.innerHTML='<div class="como-preg-t">¿Con qué termina el primer mensaje del chat?</div>'+
+    '<div class="como-preg-s">'+esc(box.dataset.preg)+' Abre el chat y mira el primer mensaje del cliente:</div>'+
+    '<div class="como-preg-msg">Hola, quiero cotizar una cubierta a medida <b>(GB)</b></div>'+
+    '<div class="como-preg-cod">'+CODIGOS_CHAT.map(function(c){
+      return '<button type="button" class="como-preg-b'+(c.k==='NO'?' sin':'')+(c.k===k?' on':'')+'" onclick="elegirCodChat(\''+c.k+'\')"><b>'+esc(c.t)+'</b><span>'+esc(c.s)+'</span></button>';
+    }).join('')+'</div>'+
+    (o&&o.canal?'<div class="como-preg-res">Queda: <b>'+esc(o.res)+'</b></div>':'')+
+    '<div id="pp-cod-falta" class="como-preg-falta">Falta contestar con qué termina el chat. Si no trae código, toca «No trae código».</div>';
+}
+function elegirCodChat(k){
+  var box=document.getElementById('pp-como-sug'),o=_codChat(k);if(!box||!o)return;
+  var antes=_codChat(box.dataset.cod);
+  var actual=(document.getElementById('pp-como')||{}).value||'';
+  box.dataset.cod=k;
+  // «No trae código»: el canal que puso el código anterior deja de valer; el
+  // elegido a mano en la lista se respeta.
+  if(!o.canal){renderPrevCanal(antes&&antes.canal?'':actual);return;}
+  renderPrevCanal(o.canal);
+}
 var _origenPide=0;
 async function origenProponer(){
   var box=document.getElementById('pp-como-sug');if(!box)return;
   var pide=++_origenPide;
-  box.className='como-sug';box.innerHTML='';box.dataset.canal='';box._det=null;
+  box.className='como-sug';box.innerHTML='';box.dataset.canal='';box.dataset.preg='';box.dataset.cod='';box._det=null;
   var cel=fmtPhone((document.getElementById('pp-cel')||{}).value||'');
   if(!/^\d{9}$/.test(cel))return;
   var t8=cel.slice(-8);
@@ -30161,12 +30223,19 @@ async function origenProponer(){
     if(libre)renderPrevCanal('Cliente antiguo');
     return;
   }
+  // Compra hecha en la tienda: no hubo chat, así que no se pregunta el código.
+  var esWeb=!!(prodPending&&(prodPending.canal==='web'||String(prodPending.orden_web||'').trim()));
+  if(!fila&&!esWeb){box.dataset.preg='No encontré este celular en el Cotizador.';_pintarPregCod();return;}
   if(!fila){
     box.className='como-sug gris';
     box.innerHTML='No encontré este celular en el Cotizador: elige el canal a mano.';
     return;
   }
   var p=fila.primero||{},pc=fila.primero_con_canal;
+  if(!pc&&!esWeb){
+    box.dataset.preg='Lo cotizó '+_origenQuien(p.vendedor)+' el '+_origenFecha(p.fecha)+(p.cotizacion_num?' ('+p.cotizacion_num+')':'')+', sin rastro.';
+    _pintarPregCod();return;
+  }
   if(!pc){
     box.className='como-sug gris';
     box.innerHTML='Lo cotizó '+esc(_origenQuien(p.vendedor))+' el '+esc(_origenFecha(p.fecha))+(p.cotizacion_num?' ('+esc(p.cotizacion_num)+')':'')+', pero sin rastro de cómo llegó: pregúntale o revisa el chat.';
@@ -30264,6 +30333,10 @@ function renderPrevCodigo(k){
   if(!box||!codEl)return;
   if(document.getElementById('pp-como').value!=='Google anuncio'){box.innerHTML='';box.style.display='none';codEl.value='';return;}
   codEl.value=k||'';
+  // Si el código ya se contestó en la pregunta del chat, no se pregunta dos veces.
+  var _sug=document.getElementById('pp-como-sug');
+  var _oc=_sug&&_sug.dataset.preg?_codChat(_sug.dataset.cod):null;
+  if(_oc&&_oc.canal==='Google anuncio'){codEl.value=_oc.k;box.innerHTML='';box.style.display='none';return;}
   box.style.display='block';
   box.innerHTML='<div class="como-cod-lbl">¿Qué código traía el mensaje?</div>'+CODIGOS_GOOGLE.map(function(c){
     return '<button type="button" class="como-chip'+(c.k===k?' on':'')+'" onclick="renderPrevCodigo(\''+c.k+'\')">'+esc(c.label)+'</button>';
@@ -33818,7 +33891,7 @@ function _mdCruceCargar(it){
   document.getElementById('prev-img').src='';
   renderPrevVendedor(VENDEDOR_DEFAULT);
   renderPrevTipo('VENTA');
-  renderPrevCanal('Cotizador');
+  renderPrevCanal('');
   renderPrevProd(pedidoData);
   origenProponer();
   showPage('prod',document.querySelector('.nav-tab[onclick*="showPage(\'prod\'"]'));
