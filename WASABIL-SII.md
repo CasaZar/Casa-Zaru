@@ -65,7 +65,7 @@ la empresa. De ahí salen tres cosas independientes:
 
 | Pieza | Dónde |
 |---|---|
-| Edge Function puente (acciones: emitir, `check`, `buscar_web`) | `supabase/functions/smart-action-a-wasabil-emitir/index.ts` |
+| Edge Function puente (acciones: emitir, `check`, `buscar_web`, `buscar_pedido`) | `supabase/functions/smart-action-a-wasabil-emitir/index.ts` |
 | Historia de los PDFs "en blanco" y su arreglo | `supabase/functions/smart-action-a-wasabil-emitir.FIX.md` |
 | Emisión en la app | `index.html` → `prepararDocumento`, `toggleFinDoc`, `_tomarCandadoDocumento` / `_cerrarCandadoDocumento` / `_soltarCandadoDocumento` |
 | Documentos que quedaron en cola | `verificarFinDoc`, `_consultarEstadoDoc`, `_seguirEmisionEnCola`, `_barrerEmisionesEnCola` |
@@ -125,7 +125,7 @@ Migraciones (todas del proyecto de Gestión):
    (`POST /documents`, precio con IVA incluido).
 8. La función espera hasta ~16 s la respuesta del SII.
 
-**La función solo atiende a un admin con sesión iniciada**, en sus tres acciones.
+**La función solo atiende a un admin con sesión iniciada**, en todas sus acciones.
 La app la llama con el token del usuario (`sbFetch`), nunca con la llave pública, y
 antes de tomar el candado se asegura de que a la sesión le quede vida
 (`_sesionVigente`): si no se puede renovar, la emisión se corta sin dejar nada puesto.
@@ -142,6 +142,11 @@ Las salidas se tratan distinto, y esa diferencia es el corazón del sistema:
 
 Al consultar un documento en cola (`check`) solo un 200 dice algo del documento. Un
 rechazo o una caída no lo sacan de "Procesando".
+
+**Documento sin uuid** (desde el 02-12-2026, pedido 1637): un PUT de Finanzas ya no puede borrar
+el uuid (`_protegerDocsFin`), y "Verificar estado" relee la base y busca en Wasabil (acción
+`buscar_pedido`) antes de ofrecer liberar. Si no puede comprobarlo, no libera. Requiere desplegar
+la función; con la versión anterior, la app no libera nada.
 
 El PDF queda en Drive como `<pedido>. <cliente> - <glosa> - Folio <n>.pdf`. El folio
 en el nombre no es adorno: sin él, abono y saldo chocaban y el PDF se corrompía.

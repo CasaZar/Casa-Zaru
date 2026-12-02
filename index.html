@@ -28248,6 +28248,21 @@ function _falloGuardado(queEs){
     el.style.display='block';
   };
 }
+// Un PUT de Finanzas reemplaza el registro entero. Si viene de una copia vieja, borraba
+// el uuid de un documento que ya existe en Wasabil (pedido 1637, 02-12-2026): sin uuid la
+// app no lo puede consultar y ofrecía liberarlo. Lo que la base ya sabe de un documento
+// con uuid se conserva. Desmarcarlo a propósito va por PATCH (_guardarFinanzasFirme).
+async function _protegerDocsFin(base,id,data){
+  if(!data)return;
+  var f=await sbJson(base+'?select=data&num=eq.'+encodeURIComponent(id));
+  var s=(f&&f.length&&f[0].data)||{};
+  [1,2,3].forEach(function(n){
+    var p='doc'+n+'_';
+    if(!s[p+'uuid'])return;
+    if(data[p+'uuid']===s[p+'uuid']&&(data[p+'emitida']||!s[p+'emitida']))return;
+    ['uuid','procesando','emitida','num','pdf_url','monto','tipo'].forEach(function(k){if((p+k) in s)data[p+k]=s[p+k];});
+  });
+}
 async function apiSupabase(path,method,data){
   var partes=String(path).split('/').filter(function(x){return x!=='';});
   var col=partes[0],id=partes[1],campo=partes[2],sub=partes[3];
@@ -28297,6 +28312,7 @@ async function apiSupabase(path,method,data){
     }
     if(method==='DELETE')return await sbJson(base+'?num=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{'Prefer':'return=minimal'}});
     if(method==='PUT'){
+      if(col==='finanzas')await _protegerDocsFin(base,id,data);
       await sbJson(base,{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({num:String(id),data:data})});
       return data;
     }
@@ -31687,7 +31703,7 @@ function _datosFaltantesParaEmitir(r,tipo){
 function _aplicarResultadoWasabil(r,docNum,data){
   var emitidaKey='doc'+docNum+'_emitida',numKey='doc'+docNum+'_num',pdfKey='doc'+docNum+'_pdf_url',uuidKey='doc'+docNum+'_uuid',procKey='doc'+docNum+'_procesando';
   if(data&&data.success){
-    r[emitidaKey]=true;r[numKey]=data.folio||'';r[pdfKey]=data.document_pdf_url||'';r[procKey]=false;
+    r[emitidaKey]=true;r[numKey]=data.folio||'';r[pdfKey]=data.document_pdf_url||'';r[procKey]=false;r[uuidKey]=data.uuid||r[uuidKey]||'';
   }else if(data&&data.status_id===2){
     r[procKey]=true;r[uuidKey]=data.uuid||r[uuidKey]||'';
   }else{
@@ -31884,7 +31900,7 @@ async function anularDocumento(numStr,docNum){
   }catch(e){showToast('No se pudo registrar la anulación: '+e.message,true);return;}
   // Recién con la anulación guardada se libera el estado en pantalla.
   r[emitidaKey]=false;r['doc'+docNum+'_procesando']=false;
-  await _guardarFinanzasFirme(numStr,r);
+  await _guardarFinanzasFirme(numStr,r,docNum);
   await loadDocumentos();
   renderFin();
   showToast('✓ Anulado con la NC '+nc+' — el documento se puede volver a emitir');
@@ -31907,7 +31923,7 @@ async function toggleFinDoc(numStr,docNum,pre){
   var emitidaKey='doc'+docNum+'_emitida',tipoKey='doc'+docNum+'_tipo',numKey='doc'+docNum+'_num',procKey='doc'+docNum+'_procesando',emKey=numStr+'_'+docNum;
   if(r[emitidaKey]){
     if(!confirm('Este documento ya figura emitido (N° '+(r[numKey]||'—')+'). ¿Marcarlo como pendiente de nuevo?\n\nOJO: esto NO anula el documento en el SII, solo corrige el estado acá.'))return;
-    r[emitidaKey]=false;if(DB_URL)await api('finanzas/'+numStr,'PUT',r).catch(_falloGuardado('Finanzas del pedido '+numStr));renderFin();showToast('Marcado como pendiente (el documento sigue existiendo en Wasabil)');return;
+    r[emitidaKey]=false;if(!(await _guardarFinanzasFirme(numStr,r,docNum)))_falloGuardado('Finanzas del pedido '+numStr)(new Error('no se pudo guardar'));renderFin();showToast('Marcado como pendiente (el documento sigue existiendo en Wasabil)');return;
   }
   if(r[procKey])return; // ya está "Procesando" — hay que usar el botón "Verificar estado", nunca re-emitir
   // CANDADO: lo que tenemos en pantalla puede estar viejo (otro dispositivo ya
@@ -31958,7 +31974,8 @@ async function toggleFinDoc(numStr,docNum,pre){
   finEmitiendo[emKey]=true;renderFin();
   // Marca de intento: si el navegador muere entre el fetch y el guardado, esto
   // ya quedó escrito y el próximo intento encuentra el candado puesto.
-  r[procKey]=true;await _guardarFinanzasFirme(numStr,r);
+  // El uuid de un intento anterior (fallido o anulado) no es el de este documento.
+  r[procKey]=true;r['doc'+docNum+'_uuid']='';await _guardarFinanzasFirme(numStr,r,docNum);
   // ── El candado de verdad ────────────────────────────────────────────────
   // La fila de gestion_documentos se toma ANTES de llamar a Wasabil. El índice
   // único (num, doc_num) where not anulada vive en Postgres, así que no depende
@@ -31969,7 +31986,7 @@ async function toggleFinDoc(numStr,docNum,pre){
     tipo:tipo,detalle:detalle,producto:productoDoc,monto:monto,
     cliente:nombreCliente.trim(),rut:r.rut||null,email:r.email||null});
   if(docRowId==='DUPLICADO'){
-    r[procKey]=false;await _guardarFinanzasFirme(numStr,r);
+    r[procKey]=false;await _guardarFinanzasFirme(numStr,r,docNum);
     delete finEmitiendo[emKey];renderFin();
     alert('⛔ NO se emitió nada.\n\nEl pedido '+numStr+' ya tiene registrado su Documento '+docNum+
           ' como emitido en la base.\n\nSi de verdad hay que emitirlo de nuevo, primero hay que anular el '+
@@ -31977,7 +31994,7 @@ async function toggleFinDoc(numStr,docNum,pre){
     return;
   }
   if(docRowId===null){
-    r[procKey]=false;await _guardarFinanzasFirme(numStr,r);
+    r[procKey]=false;await _guardarFinanzasFirme(numStr,r,docNum);
     delete finEmitiendo[emKey];renderFin();
     alert('⛔ NO se emitió nada.\n\nNo se pudo registrar el documento en la base, y sin ese registro '+
           'no hay nada que impida emitirlo dos veces.\n\nRevisá la conexión y volvé a intentar.');
@@ -31993,7 +32010,7 @@ async function toggleFinDoc(numStr,docNum,pre){
     // Wasabil, así que se sabe que no se creó nada: se suelta el candado, igual
     // que cuando Wasabil rechaza el documento.
     if(resp.status===401||resp.status===403){
-      r[procKey]=false;await _guardarFinanzasFirme(numStr,r);
+      r[procKey]=false;await _guardarFinanzasFirme(numStr,r,docNum);
       await _soltarCandadoDocumento(docRowId);
       delete finEmitiendo[emKey];renderFin();
       alert('⛔ NO se emitió nada.\n\nEmitir exige una sesión de administrador y la tuya no fue aceptada.\n\nSalí, volvé a entrar e intentá de nuevo.');
@@ -32004,7 +32021,7 @@ async function toggleFinDoc(numStr,docNum,pre){
     if(resp.status>=500)throw new Error('la función respondió '+resp.status);
     var data=await resp.json();
     _aplicarResultadoWasabil(r,docNum,data);
-    var guardado=await _guardarFinanzasFirme(numStr,r);
+    var guardado=await _guardarFinanzasFirme(numStr,r,docNum);
     if(data&&data.success){
       await _cerrarCandadoDocumento(docRowId,data);
       showToast('✓ '+tipo+' emitida — folio '+(data.folio||'?'));
@@ -32028,7 +32045,7 @@ async function toggleFinDoc(numStr,docNum,pre){
   }catch(e){
     // Se cortó la red durante el envío: el documento PUDO haberse emitido igual.
     // Dejamos el candado puesto para que nadie re-emita a ciegas.
-    await _guardarFinanzasFirme(numStr,r);
+    await _guardarFinanzasFirme(numStr,r,docNum);
     alert('✗ Se cortó la conexión con Wasabil: '+e.message+'\n\nOJO: el documento pudo haberse emitido igual. NO aprietes Emitir de nuevo — usá "Verificar estado" o revisá en Wasabil antes de reintentar.');
   }
   delete finEmitiendo[emKey];renderFin();
@@ -32040,10 +32057,19 @@ async function _releerFinanzas(numStr){
   try{var f=await api('finanzas/'+numStr);return f||{};}catch(e){return null;}
 }
 // Guarda y AVISA si falló, en vez de tragarse el error como hacía el .catch vacío.
-async function _guardarFinanzasFirme(numStr,r){
+// Con docNum guarda SOLO los campos de ese documento: mientras se espera al SII, Finanzas
+// puede recargarse y r queda como copia vieja. Por eso también los pasa al registro vivo.
+async function _guardarFinanzasFirme(numStr,r,docNum){
+  var cambios=null;
+  if(docNum){
+    cambios={};
+    Object.keys(r).forEach(function(k){if(k.indexOf('doc'+docNum+'_')===0)cambios[k]=r[k];});
+    var vivo=finRecords.find(function(x){return String(x.num||'')===String(numStr);});
+    if(vivo&&vivo!==r)Object.assign(vivo,cambios);
+  }
   if(!DB_URL)return true;
   for(var i=0;i<3;i++){
-    try{await api('finanzas/'+numStr,'PUT',r);return true;}catch(e){}
+    try{await api('finanzas/'+numStr,cambios?'PATCH':'PUT',cambios||r);return true;}catch(e){}
   }
   return false;
 }
@@ -32057,22 +32083,68 @@ async function marcarFinDocManual(numStr,docNum){
   finSave(numStr);renderFin();
   showToast('✓ Doc '+docNum+' marcado como emitido manualmente');
 }
+function _lineaDocWasabil(d){
+  return '• '+(d.folio?'Folio '+d.folio:'Sin folio todavía (en cola)')+' · '+fmtCLP(d.monto||0)+' · '+(d.receptor||'sin nombre')+' · '+(d.fecha||'');
+}
+// Busca el documento de un pedido que quedó sin uuid. Primero la base (otra copia pudo
+// guardarlo) y después Wasabil, por la acción buscar_pedido de la Edge Function, que solo
+// lee. NUNCA mandar `total` ni `docType` acá: una función vieja que no conozca la acción
+// los leería como una emisión. Devuelve {docs:[...]} o {error}.
+async function _buscarDocSinUuid(numStr,docNum,r){
+  var s=await _releerFinanzas(numStr);
+  if(s===null)return {error:'no se pudo leer la base'};
+  var p='doc'+docNum+'_';
+  if(s[p+'uuid'])return {docs:[{uuid:s[p+'uuid'],enBase:true}]};
+  var filas=await sbGet('gestion_documentos','num=eq.'+encodeURIComponent(numStr)+'&doc_num=eq.'+docNum+'&anulada=is.false&select=id,monto,creado,tipo&limit=1');
+  var c=filas[0]||{};
+  // Un día de margen: la fecha del documento es la de Chile y la del candado va en UTC.
+  var desde=new Date((c.creado?new Date(c.creado).getTime():Date.now()-30*86400000)-86400000).toISOString().slice(0,10);
+  var resp=await sbFetch(WASABIL_FN_URL,{method:'POST',body:JSON.stringify({action:'buscar_pedido',numStr:String(numStr),
+    tipo:c.tipo||r[p+'tipo']||r.doc1_tipo||'BOLETA',monto:Math.round(Number(c.monto||r[p+'monto'])||0),desde:desde})});
+  var j=null;try{j=await resp.json();}catch(e){}
+  if(!resp.ok||!j||!j.success||!Array.isArray(j.docs))return {error:(j&&j.error)||('la función respondió '+resp.status)};
+  // Los que ya están en el historial son de otro documento.
+  var ya=await sbGet('gestion_documentos','select=uuid&uuid=not.is.null&order=id.desc&limit=500');
+  var usados={};ya.forEach(function(x){usados[x.uuid]=1;});
+  return {docs:j.docs.filter(function(d){return d.uuid&&!usados[d.uuid];})};
+}
 async function verificarFinDoc(numStr,docNum){
   var r=finRecords.find(function(x){return String(x.num||'')===String(numStr);});if(!r)return;
   var tipoKey='doc'+docNum+'_tipo',uuidKey='doc'+docNum+'_uuid',procKey='doc'+docNum+'_procesando',emKey=numStr+'_'+docNum;
   var uuid=r[uuidKey];
   if(!uuid){
-    // Pasa cuando se cortó la red antes de que Wasabil respondiera: quedó el
-    // candado puesto pero no hay con qué consultar. Se libera sólo a mano.
-    if(!confirm('No hay uuid para consultar (se cortó la conexión antes de que Wasabil respondiera).\n\nRevisá en Wasabil si el documento del pedido '+numStr+' existe:\n\n• Si SÍ existe → cancelá acá y usá el lápiz ✏️ para marcarlo con su folio.\n• Si NO existe → aceptá para liberarlo y poder emitir de nuevo.'))return;
-    r[procKey]=false;
-    // Confirmaste que el documento NO existe en Wasabil, así que además del
-    // candado en pantalla hay que soltar el de la base: si no, el índice único
-    // seguiría bloqueando la reemisión y el botón daría "ya está emitido".
-    await _soltarCandadoDocumento(await _documentoDePedido(numStr,docNum));
-    var ok=await _guardarFinanzasFirme(numStr,r);
-    renderFin();showToast(ok?'Liberado — ya podés emitir':'✗ No se pudo guardar, revisá la conexión');
-    return;
+    // Sin uuid (se cortó la red, o se perdió): antes de ofrecer liberarlo se relee la
+    // base y se busca el documento en Wasabil. Si no se puede saber, no se libera.
+    if(finEmitiendo[emKey])return;
+    finEmitiendo[emKey]=true;renderFin();
+    var hallado;
+    try{hallado=await _buscarDocSinUuid(numStr,docNum,r);}
+    catch(e){hallado={error:e.message};}
+    delete finEmitiendo[emKey];renderFin();
+    if(hallado.error){
+      alert('No se pudo comprobar en Wasabil si el documento del pedido '+numStr+' existe ('+hallado.error+').\n\nNo se liberó nada. Revisalo en Wasabil: si está, usá el lápiz ✏️ para marcarlo con su folio.');
+      return;
+    }
+    if(hallado.docs.length>1){
+      alert('Wasabil tiene más de un documento que podría ser el del pedido '+numStr+':\n\n'+hallado.docs.map(_lineaDocWasabil).join('\n')+'\n\nNo se liberó nada. Revisalo en Wasabil y marcalo con el lápiz ✏️.');
+      return;
+    }
+    r=finRecords.find(function(x){return String(x.num||'')===String(numStr);})||r;
+    if(hallado.docs.length===1){
+      var dw=hallado.docs[0];
+      if(!dw.enBase&&!confirm('El documento SÍ existe en Wasabil:\n\n'+_lineaDocWasabil(dw)+'\n\n¿Es el del pedido '+numStr+'? Al aceptar se recupera y se consulta su estado.'))return;
+      r[uuidKey]=dw.uuid;r[procKey]=true;
+      if(!(await _guardarFinanzasFirme(numStr,r,docNum))){showToast('✗ No se pudo guardar, revisá la conexión',true);return;}
+    }else{
+      if(!confirm('Busqué en Wasabil y no encontré el documento del pedido '+numStr+'.\n\n¿Liberarlo para poder emitir de nuevo?'))return;
+      r[procKey]=false;
+      // Además del candado en pantalla hay que soltar el de la base: si no, el
+      // índice único seguiría bloqueando la reemisión.
+      await _soltarCandadoDocumento(await _documentoDePedido(numStr,docNum));
+      var ok=await _guardarFinanzasFirme(numStr,r,docNum);
+      renderFin();showToast(ok?'Liberado — ya podés emitir':'✗ No se pudo guardar, revisá la conexión');
+      return;
+    }
   }
   if(finEmitiendo[emKey])return;
   var res=await _consultarEstadoDoc(numStr,docNum);
@@ -32107,7 +32179,7 @@ async function _consultarEstadoDoc(numStr,docNum){
     if(!resp.ok)throw new Error((resp.status===401||resp.status===403)?'la sesión no fue aceptada como administrador':('la función respondió '+resp.status));
     var data=await resp.json();
     _aplicarResultadoWasabil(r,docNum,data);
-    var ok=await _guardarFinanzasFirme(numStr,r);
+    var ok=await _guardarFinanzasFirme(numStr,r,docNum);
     if(!ok)_falloGuardado('Finanzas del pedido '+numStr)(new Error('no se pudo guardar'));
     if(data&&data.success){
       // Recién acá se conoce el folio de los que quedaron en cola: se completa

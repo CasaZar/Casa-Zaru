@@ -244,6 +244,33 @@ async function buscarBoletasWeb(body: any, token: string) {
   return { success: !error, error, resultados, recientes };
 }
 
+// ── Documento de un pedido que quedó sin uuid ───────────────────────
+// Solo lectura. La factura lleva el pedido en invoice_reference; la boleta no, y
+// se reconoce por el monto. Se devuelven todos los candidatos salvo los que
+// Wasabil dio por fallidos. Si no se puede estar seguro de haber mirado todo, es
+// un error y no "no existe": con ese "no existe" la app libera el pedido.
+async function buscarDocPedido(body: any, token: string) {
+  const num = String(body?.numStr || "");
+  const desde = String(body?.desde || "");
+  const monto = Math.round(Number(body?.monto) || 0);
+  const tipo = body?.tipo === "FACTURA" ? 33 : 39;
+  if (!num || !/^\d{4}-\d{2}-\d{2}$/.test(desde)) return { success: false, error: "Faltan numStr o desde" };
+  if (tipo === 39 && monto <= 0) return { success: false, error: "Falta el monto de la boleta" };
+  const r = await listarDocumentos(token, { siiDocumentTypeCodes: [String(tipo)], perPage: 100, sortBy: "lastCreated" });
+  if (!r.ok) return { success: false, error: `Wasabil ${r.status}: ${r.error || ""}` };
+  const delTipo = r.items.filter((d) => Number(d?.sii_document_type_id) === tipo && !d?.received);
+  if (!delTipo.length) return { success: false, error: "Wasabil no devolvió documentos" };
+  const masVieja = delTipo.map((d) => String(d.document_date || "")).sort()[0];
+  if (r.items.length >= 100 && masVieja >= desde) return { success: false, error: "hay demasiados documentos desde esa fecha" };
+  const docs = delTipo
+    .filter((d) => String(d.document_date || "") >= desde && Number(d.status_id) !== 4)
+    .filter((d) => tipo === 33
+      ? String(d.invoice_reference ?? "") === num
+      : Math.abs(Number(d.sent_ntotal ?? d.current_ntotal ?? 0) - monto) <= 2)
+    .map((d) => ({ ...resumenDoc(d), status_id: d.status_id }));
+  return { success: true, docs };
+}
+
 Deno.serve(async (req) => {
   try {
     return await handleRequest(req);
@@ -321,6 +348,14 @@ async function handleRequest(req: Request): Promise<Response> {
   if (body?.action === "buscar_web") {
     return jsonResponse(await buscarBoletasWeb(body, token));
   }
+
+  // Busca el documento de un pedido sin uuid. Solo lectura, igual que la anterior.
+  if (body?.action === "buscar_pedido") {
+    return jsonResponse(await buscarDocPedido(body, token));
+  }
+
+  // Una acción que esta función no conoce no puede terminar creando un documento.
+  if (body?.action) return jsonResponse({ success: false, error: "Acción desconocida" }, 400);
 
   if (!numStr) return jsonResponse({ success: false, error: "Falta numStr (número de pedido)" }, 400);
   if (!total || Number(total) <= 0) return jsonResponse({ success: false, error: "Falta total o es 0" }, 400);
