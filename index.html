@@ -1342,6 +1342,13 @@ tr.fin-no-venta:hover td { opacity:1; }
 #page-midia .md-wa-cifras b{display:block;font-size:1.05rem;color:var(--md-verde)}
 #page-midia .md-wa-h{font-size:.74rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--md-terra)}
 #page-midia .md-wa-frase{background:var(--md-bg);border-left:3px solid var(--md-verde);border-radius:6px;padding:8px 10px;font-size:.88rem;overflow-wrap:anywhere}
+#page-midia .md-vend-g{display:flex;gap:4px}
+#page-midia .md-vend-g>div{flex:1;min-width:0;text-align:center;font-size:.7rem;color:var(--md-muted)}
+#page-midia .md-vend-b{height:122px;display:flex;flex-direction:column;justify-content:flex-end;gap:1px}
+#page-midia .md-vend-b b{color:var(--md-ink)}
+#page-midia .md-vend-b i{flex:none;min-height:3px}
+#page-midia .md-vend-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem}
+#page-midia .md-vend-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 #page-midia .md-wrap{max-width:680px;width:100%;min-width:0;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 #page-midia h1,#page-midia h2{font-family:'Playfair Display',Georgia,serif;font-weight:700;margin:0}
 #page-midia h1{font-size:1.9rem;line-height:1.15}
@@ -33709,6 +33716,38 @@ function _mdWhatsappHtml(w){
   return h+'</section>';
 }
 
+// ── El día del vendedor (02-12-2026) ────────────────────────────────────────
+// Lo arma .claude/cerebro/dia-vendedor.ps1. Acá solo se muestra; los avisos atrasados
+// salen de avisosPendientes(), la misma cuenta de Seguimiento, y son los de este momento.
+var _MD_VEND=[['s','Seguimientos','var(--md-verde)'],['c','Cotizaciones','var(--md-terra)'],['w','WhatsApp','#D0A63A'],['a','Avisos','#6F8FA3']];
+function _mdVendKpi(v,l,sub){return'<div class="md-kpi"><span class="md-v">'+v+'</span><span class="md-l">'+l+'</span>'+(sub?'<span class="md-c md-c-igual">'+sub+'</span>':'')+'</div>';}
+function _mdVendedorHtml(v){
+  if(!v)return'';
+  var hs=v.horas||[],mx=1,tot={s:0,c:0,w:0,a:0};
+  hs.forEach(function(x){var t=0;_MD_VEND.forEach(function(k){var n=Number(x[k[0]])||0;t+=n;tot[k[0]]+=n;});x._t=t;if(t>mx)mx=t;});
+  var h='<section class="md-vend">'+_mdHead('cesar','El día de '+esc(v.nombre||'ventas'),'solo tú');
+  h+='<p class="md-meta" style="margin:0">'+esc(_mdFechaLarga(v.fecha))+'. Registros por hora.'+(v.hueco?' El hueco más largo fue de '+esc(v.hueco.de)+' a '+esc(v.hueco.a)+' ('+_mdMin(v.hueco.min)+'); puede incluir colación.':'')+'</p>';
+  h+='<div class="md-vend-g">'+hs.map(function(x){
+    var b=_MD_VEND.map(function(k){var n=Number(x[k[0]])||0;return n?'<i style="height:'+(n*100/mx)+'px;background:'+k[2]+'" title="'+k[1]+': '+n+'"></i>':'';}).join('');
+    return'<div><span class="md-vend-b"><b>'+x._t+'</b>'+b+'</span>'+esc(x.h)+'h</div>';
+  }).join('')+'</div>';
+  h+='<div class="md-vend-leg">'+_MD_VEND.map(function(k){return'<span><i style="background:'+k[2]+'"></i>'+k[1]+' '+tot[k[0]]+'</span>';}).join('')+'</div>';
+  var w=v.whatsapp,atr=orders.length?avisosPendientes().lista.filter(function(x){return x.atrasado;}).length:null;
+  h+='<div class="md-eyebrow">¿Cumplió lo que tocaba?</div><div class="md-grid6">'+
+    _mdVendKpi(esc(v.seguimientos),'seguimientos marcados','meta base '+esc(v.meta)+', más los nuevos')+
+    _mdVendKpi(esc(v.avisos),'avisos marcados',Number(v.avisos_sin_autor)?'y '+esc(v.avisos_sin_autor)+' sin autor':'')+
+    _mdVendKpi(atr==null?'sin dato':atr,'avisos atrasados','en este momento')+
+    _mdVendKpi(w?esc(w.sin_responder)+' de '+esc(w.chats):'sin dato','chats sin responder','al cierre del día')+'</div>';
+  h+='<div class="md-eyebrow">¿Qué tan rápido?</div><div class="md-grid6">'+
+    _mdVendKpi(w?_mdMin(w.mediana_espera_min):'sin dato','espera en WhatsApp','mediana')+
+    _mdVendKpi(v.primer_contacto_horas==null?'sin dato':esc(String(v.primer_contacto_horas).replace('.',','))+' h','hasta el primer contacto',Number(v.primer_contacto_n)?'mediana de '+esc(v.primer_contacto_n)+' de la web':'no hizo primeros contactos de la web ese día')+'</div>';
+  h+='<div class="md-eyebrow">¿Qué produjo?</div><div class="md-grid6">'+
+    _mdVendKpi(esc(v.cotizaciones),'cotizaciones','para '+esc(v.clientes)+(Number(v.clientes)===1?' cliente':' clientes'))+
+    _mdVendKpi(_mdPlata(v.ventas_monto),'ventas de la semana',esc(v.ventas_n)+(Number(v.ventas_n)===1?' venta':' ventas')+', con IVA')+'</div>';
+  h+='<p class="md-meta" style="margin:0">Rato registrado en panel y cotizador: <b>'+_mdMin(v.activo_min)+'</b>, estimado. No es su jornada: no cuenta chats, avisos, llamadas ni coordinación. WhatsApp muestra solo una parte de las respuestas.</p>';
+  return h+'</section>';
+}
+
 // ── Cruce de datos (16-11-2026) ─────────────────────────────────────────────
 // Lo arma .claude/cerebro/cruzar-dia.ps1 en la corrida de las 07:30 y llega en
 // dia.cruce: grupos de avisos donde dos fuentes no calzan. Nada se escribe solo:
@@ -33877,6 +33916,9 @@ function renderMiDia(){
 
   // WhatsApp (revisión del 5558, desde 12-11-2026). Los días armados antes no la traen.
   h+=_mdWhatsappHtml(dia.whatsapp);
+
+  // El día del vendedor (desde 02-12-2026). Los días armados antes no lo traen.
+  h+=_mdVendedorHtml(dia.vendedor);
 
   // Decidir
   var de=dia.decidir||[];

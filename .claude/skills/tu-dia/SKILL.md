@@ -117,6 +117,13 @@ página**: el artifact de antes se dio de baja el 11-11-2026.
    abonos: «Pagó y no hay pedido», «Pago sin marcar en Finanzas» y «Plata que entró y no sé de quién es».
    No ve Mercado Pago, Flow ni Venti (no mandan aviso por correo): eso sigue saliendo de la conciliación
    con cartola. Nunca marcar abonos desde la corrida: lo hace el usuario con el botón de la pestaña.
+   **El día del vendedor (desde el 02-12-2026).** Correr `sql/cotizador-vendedor.sql` (MCP cotizador) y
+   `sql/gestion-vendedor.sql` (MCP gestión), guardar cada resultado tal cual en `<scratchpad>\vendedor-cotizador.json`
+   y `<scratchpad>\vendedor-gestion.json`, y correr
+   `dia-vendedor.ps1 -Cotizador ... -Gestion ... -Salida <scratchpad>\vendedor-<hoy>.json`. Muestra el día hábil
+   anterior; los conteos de WhatsApp los completa `publicar-whatsapp.ps1` cuando salen. No juzgar ni comentar esas
+   cifras en la narrativa ni en `mensajes`: el bloque es solo del dueño. Si una consulta falla, no pasar `-Vendedor`
+   y «El día del vendedor» va a `fuentes_fallidas`.
 4. **Barrido de olvidos** (solo lectura, rápido): logs de tareas programadas de las últimas 24 h, último
    respaldo (si pasa de 36 h es alarma), promesas nuevas en `promesas-pendientes.md` de la revisión de
    WhatsApp si existe. Lo que aparezca y no esté en `pendientes.csv`, se agrega (con respaldo previo).
@@ -131,7 +138,7 @@ página**: el artifact de antes se dio de baja el 11-11-2026.
    - `crecer`: una sola idea **con evidencia en datos** (`id` de un pendiente existente o nuevo,
      `impacto` calculado). Si no hay una con respaldo, no inventar: `crecer` va `null`.
    - `fuentes_ok` / `fuentes_fallidas`.
-6. **Componer.** `componer-dia.ps1 -Calc ... -Narrativa ... -Cruce <scratchpad>\cruce-<hoy>.json -Salida "G:/Mi unidad/Casa Zaru/Cerebro/dias/<hoy>.json"`.
+6. **Componer.** `componer-dia.ps1 -Calc ... -Narrativa ... -Cruce <scratchpad>\cruce-<hoy>.json -Vendedor <scratchpad>\vendedor-<hoy>.json -Salida "G:/Mi unidad/Casa Zaru/Cerebro/dias/<hoy>.json"`.
    Ordena las alarmas (de hoy a 3 días, luego lo vencido, luego el resto), deja 12 y calcula `mostrados`,
    que es lo que el cierre de mañana usa para sumar saltos.
 7. **Publicar.** `publicar-dia.ps1 -Dia "G:/Mi unidad/Casa Zaru/Cerebro/dias/<hoy>.json"` → tiene que decir

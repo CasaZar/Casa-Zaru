@@ -12,6 +12,8 @@ param(
   [string]$WhatsApp = 'G:\Mi unidad\Casa Zaru\Revision WhatsApp\mi-dia-whatsapp.json',
   # Cruce de datos (cruzar-dia.ps1, desde 16-11-2026): se copia tal cual en la sección «Cruce de datos».
   [string]$Cruce = '',
+  # El día del vendedor (dia-vendedor.ps1, desde 02-12-2026): se copia tal cual en el bloque «El día de …».
+  [string]$Vendedor = '',
   # «Mi día» del equipo (armar-equipo.ps1 / cerrar-equipo.ps1, desde 17-11-2026).
   [string]$Cerebro = 'G:\Mi unidad\Casa Zaru\Cerebro'
 )
@@ -94,6 +96,7 @@ $dia = [pscustomobject]@{
   salud = $c.salud
   whatsapp = $(if ($WhatsApp -and (Test-Path -LiteralPath $WhatsApp)) { Get-Content -LiteralPath $WhatsApp -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null })
   cruce = $(if ($Cruce -and (Test-Path -LiteralPath $Cruce)) { Get-Content -LiteralPath $Cruce -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null })
+  vendedor = $(if ($Vendedor -and (Test-Path -LiteralPath $Vendedor)) { Get-Content -LiteralPath $Vendedor -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null })
   fuentes = $fuentes
   mostrados = @($mostrados | Where-Object { -not $ajenos.ContainsKey($_) -and $_ -notmatch '^(nota|fotos):' } | Select-Object -Unique)
 }

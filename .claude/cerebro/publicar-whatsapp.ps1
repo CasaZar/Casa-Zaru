@@ -18,5 +18,11 @@ $ultimo = Get-ChildItem -LiteralPath $Dias -Filter '????-??-??.json' | Sort-Obje
 if (-not $ultimo) { Write-Output "SIN_DIA: no hay ningún día armado en $Dias"; exit 2 }
 $dia = [System.IO.File]::ReadAllText($ultimo.FullName, $utf8) | ConvertFrom-Json
 if ($dia.PSObject.Properties.Name -contains 'whatsapp') { $dia.whatsapp = $wa } else { $dia | Add-Member -NotePropertyName whatsapp -NotePropertyValue $wa }
+# El bloque «El día del vendedor» se arma a las 07:30, antes de que existan los conteos de ayer: acá se completan (02-12-2026).
+$csv = Join-Path (Split-Path -Parent $WhatsApp) 'conteos-diarios.csv'
+if ($dia.PSObject.Properties.Name -contains 'vendedor' -and $dia.vendedor -and (Test-Path -LiteralPath $csv)) {
+  $f = Import-Csv -LiteralPath $csv -Encoding UTF8 | Where-Object { $_.dia -eq $dia.vendedor.fecha } | Select-Object -Last 1
+  if ($f) { $dia.vendedor.whatsapp = [pscustomobject]@{ chats=$f.chats; sin_responder=$f.sin_responder; mediana_espera_min=$f.mediana_espera_min } }
+}
 [System.IO.File]::WriteAllText($ultimo.FullName, ($dia | ConvertTo-Json -Depth 12), $utf8)
 & (Join-Path $PSScriptRoot 'publicar-dia.ps1') -Dia $ultimo.FullName
