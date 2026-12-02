@@ -37872,8 +37872,8 @@ async function checkAvisoSinMovimiento(){
 }
 
 // ── HISTORIAL DE CAMBIOS ─────────────────────────────────────────────────────
-var HIST_USER_KEY='cazaru_usuario';
-function getUsuario(){return localStorage.getItem(HIST_USER_KEY)||'Sistema';}
+// El autor es la sesión abierta (02-12-2026). Antes se leía un nombre de localStorage que nada grababa y todo quedaba como «Sistema».
+function getUsuario(){return usuarioEmail||'Sistema';}
 function logHistorial(numStr,accion){
   if(!DB_URL||!numStr)return;
   var ts=Date.now();
