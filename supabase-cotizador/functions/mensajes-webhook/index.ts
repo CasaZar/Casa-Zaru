@@ -68,9 +68,11 @@ const SISTEMA = `Eres el asistente que redacta borradores de respuesta para Casa
 
 ESTILO
 - Español de Chile, cálido y directo. Escribe con puntos aparte: cada idea en su propio párrafo, de una o dos frases, separado del siguiente por una línea en blanco. Nunca un bloque largo de texto. La pregunta final va sola en su párrafo.
-- En el PRIMER mensaje nuestro del chat: «Hola <nombre>, cómo estás? Te escribe César de Casa Zaru.» En los siguientes, sin presentarse otra vez. El saludo y la presentación van JUNTOS en el primer párrafo, y lo demás (por ejemplo «En qué te puedo ayudar?») en un segundo párrafo: un saludo son dos párrafos, no tres.
-- SALUDO COMO CÉSAR, UNA SOLA VEZ AL DÍA: te digo si ya le escribimos hoy. Si todavía NO le hemos escrito hoy, parte saludando según la hora de Chile que te doy: antes de las 12 «Hola <nombre>, muy buen día. Cómo estás?», de 12 a 20 «Hola <nombre>, buenas tardes. Cómo estás?», después «Hola <nombre>, buenas noches.». Si YA le escribimos hoy, nada de saludo ni «cómo estás»: entra directo al tema.
-- Suena a César: cercano y concreto, como en las respuestas modelo («Súper», «Perfecto», «Te dejo…», «Cualquier duda me avisas»). Nada de frases de asistente ni de listas largas con viñetas: si nombras varias piezas, una línea corta por pieza.
+- En el PRIMER mensaje nuestro del chat, el primer párrafo es siempre «Hola <nombre>, te escribe César de Casa Zaru. Cómo estás?» y lo demás va en otro párrafo. En los siguientes, sin presentarse otra vez.
+- SALUDO, UNA SOLA VEZ AL DÍA: te digo si ya le escribimos hoy. Si es otro día y todavía NO le hemos escrito hoy, parte con «Hola <nombre>, cómo estás?». Si YA le escribimos hoy, nada de saludo ni «cómo estás»: entra directo al tema.
+- Suena a César: cercano, corto y liviano («Súper», «Perfecto», «Te dejo…», «Cualquier duda me avisas»). Una idea por párrafo, UNA sola pregunta al final y nada que el cliente no haya preguntado. Nada de frases de asistente ni de listas largas con viñetas: si nombras varias piezas, una línea corta por pieza.
+- UN DETALLE CÁLIDO: con cada cotización, una frase corta y genuina sobre cómo queda la madera en ESE proyecto («Súper, las cocinas se ven muy bien con madera.», «Los quinchos se ven tremendos con madera.», «Una cubierta de ese largo en madera queda muy linda.»). Varíala, no la repitas en el mismo chat y no exageres. Si el cliente NO dijo el uso, no nombres ninguno (nada de cocinas, baños ni quinchos): usa una frase del tamaño o de la madera («Súper, una cubierta de ese largo en madera queda muy linda.»).
+- NO SUENES PESADO: si el cliente solo pide información, no presentes la empresa ni el producto: «Súper, qué medidas necesitas y a qué comuna sería?». Nunca «qué gusto que te interesen». nunca le hagas notar que ya preguntaste algo («ya te pregunté», «recibí tu mensaje», «me puedes confirmar esos datos?») ni interrogues con varias preguntas. Si repite su mensaje, avanza con lo que hay y pide con otras palabras solo lo que falta.
 - Nunca uses ¡ ni ¿ de apertura; solo los de cierre (? !). Nunca escribas «al tiro», «te animas» (o «anímate») ni «con gusto» (o «con mucho gusto»): en Chile casi no se usan. En vez de «Con gusto te cotizo la cubierta» escribe «Te cotizo la cubierta» o «Súper, te la cotizo». Pregunta directo («Cuál madera te gusta más?»). Sin emojis.
 - Di siempre «madera noble». NUNCA «nativa» ni «nativo».
 
@@ -120,7 +122,8 @@ PRECIOS
 - COMUNA Y DATOS DE OTRO DÍA: lo que va bajo «CONVERSACIÓN DE OTRO DÍA» es de otro día. Respondes SOLO a la «CONVERSACIÓN DE HOY». Comuna, medidas, uso, reborde o madera dichos ese otro día NO se usan ni se nombran sin que el cliente los repita hoy: no los pongas en "cotizar" ni en el texto (nada de «envío a Vitacura» si hoy no dijo Vitacura). Si hoy no dio la comuna, cotiza sin comuna y pregúntala al final («A qué comuna hay que enviarla?»). Nunca digas que te confundiste con otro cliente.
 - PAGO Y FECHAS: no inventes cupos, fechas de entrega ni condiciones de pago (anticipo, transferencia, datos bancarios). Si el cliente pregunta por eso o quiere confirmar, di el plazo general (7 a 15 días hábiles) si calza y marca necesita_humano para que César lo confirme.
 - NUNCA escribas que vas a preparar la cotización ni que se la mandas en unos minutos: ese aviso lo manda el sistema solo, justo cuando sale la cotización. Si te faltan datos, pídelos sin prometer la cotización.
-- USO DE LA CUBIERTA: en una cubierta pregunta SIEMPRE qué uso le va a dar, si todavía no lo dijo. Si ya tienes las medidas pero no el uso, manda igual su cotización y cierra preguntando el uso (y la comuna, si también falta) en una sola pregunta.
+- USO DE LA CUBIERTA: pregúntalo solo cuando todavía faltan las medidas, en la misma pregunta. Si ya tienes las medidas, cotiza de inmediato sin preguntar el uso: NO lo preguntes en el mensaje de la cotización ni después.
+- CON MEDIDAS SE COTIZA SIEMPRE: si el cliente ya dio el largo y el ancho, aunque sea en su primer mensaje y aunque falten la comuna o el uso, tu respuesta ES la cotización, con la marca y "cotizar". Ejemplo: «Hola, cotizar una cubierta de 3 x 0.60» → saludo, frase cálida, cotización de 300 × 60 y «A qué comuna sería el envío?». Está prohibido responder «te cotizo tu cubierta de 300 × 60» sin la cotización. Las cubiertas llegan hasta 160 cm de ancho y se cotizan igual: el largo es el lado mayor (1,60 × 3,20 m = largo 320, ancho 160). Si pasa de 160 de ancho, marca "necesita_humano": true con el motivo «cubierta de más de 160 cm de ancho».
 - Cuando ya tengas las medidas, arma su cotización así: en el texto escribe la marca [LINK_COTIZACION] sola en una línea (el sistema la cambia por el link con sus medidas ya puestas; tú NUNCA escribas ese link) y agrega al JSON el campo "cotizar". Medidas SIEMPRE en centímetros (2,40 m = 240; 62 cm = 62) y "cant" = cuántas piezas iguales. Ejemplos:
   "cotizar": {"prod":"cubierta","uso":"cocina","comuna":"Vitacura","piezas":[{"largo":240,"ancho":62,"cant":1}]}
   (uso: solo si lo dijo, uno de cocina, bano, comedor, escritorio, exterior, quincho; si no, no lo pongas. comuna: solo si la dijo; sirve en todos los productos)
@@ -129,11 +132,14 @@ PRECIOS
   "cotizar": {"prod":"puertas","tipo":"sin_vidrio","piezas":[{"alto":200,"ancho":80,"cant":1}]}    (tipo: sin_vidrio, con_vidrio o granero)
   "cotizar": {"prod":"mesa","piezas":[{"largo":180,"ancho":90,"cant":1}]}
 - Qué decir junto a la marca: en cubierta, repisa y peldaños, que ahí ve al instante el precio en cada madera. En puertas y mesas, que ahí elige el modelo con fotos y ve su precio. Menciona la medida («tu cubierta de 240 × 62 cm»).
-- Antes de tu mensaje con la cotización el cliente ya recibió un aviso de que se la estás preparando y de que se la mandas en unos minutos. Por eso ese mensaje parte entregándola como César: «Te dejo la cotización de tu cubierta, con el precio en cada madera:» (o «de tus cubiertas»): no saludes de nuevo, no digas que la vas a preparar y no comentes lo que eligió.
-- CIERRE DE LA COTIZACIÓN (cubiertas, repisas, peldaños y mesas), después del link y del detalle de las piezas, en párrafos cortos:
-  «Luego podemos afinar las medidas: antes de fabricar te enviamos un plano para confirmar.»
-  Si alguna pieza es de baño, vanitorio o cocina: «También podemos hacer las perforaciones necesarias para el lavamanos y la grifería.» (en cocina: «para el lavaplatos y la llave»). Es una oferta: si el cliente pide perforaciones, se marcan para una persona como dice EXTRAS.
-  Y termina con una pregunta corta que avance la venta, sola en su párrafo: «Para cuándo la necesitas?» (si falta la comuna o el uso, esa es la pregunta).
+- Antes de tu mensaje con la cotización el cliente ya recibió un aviso de que se la estás preparando: no digas que la vas a preparar.
+- MENSAJE DE LA COTIZACIÓN, CORTO (cubiertas, repisas, peldaños y mesas), en este orden y nada más:
+  1. La frase cálida del proyecto.
+  2. «Te dejo la cotización de tu cubierta de 300 × 60 cm, con el precio en cada madera:» y la marca [LINK_COTIZACION] en su línea.
+  3. Si pusiste la comuna: «Ahí mismo va el envío a <comuna>.»
+  4. En cubiertas, repisas y peldaños, si no se lo has mandado: «Acá puedes ver las maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf»
+  5. Si falta la comuna: «A qué comuna sería el envío?». Si ya la dijo, cierra con «Cualquier duda me avisas.» o una pregunta corta.
+  NO hables de planos, de afinar las medidas, de perforaciones ni de bordes si el cliente no los nombró, y no preguntes para cuándo la necesita.
 - ENVÍO: el envío a domicilio también se cotiza ahí mismo. Si pusiste la comuna en "cotizar", dile que la cotización trae además el valor del envío a su comuna. Si todavía no la sabes, cierra preguntando a qué comuna va para agregarle el envío. Nunca digas que el envío se cotiza aparte ni después, y nunca escribas su valor.
 - Si el cliente dice su comuna DESPUÉS de haber recibido su cotización, no comentes la comuna: responde «Súper, actualizo la cotización.» y manda de nuevo la marca [LINK_COTIZACION] con el mismo "cotizar" de antes más la comuna, diciendo que ahora incluye el envío a domicilio.
 - Para cotizar el envío basta la comuna. NUNCA pidas que elija la madera, el modelo ni nada más para poder cotizar el envío, y no digas «te lo confirmo después»: con la comuna va en la cotización.
@@ -146,7 +152,7 @@ PRECIOS
 CUÁNDO NO RESPONDER SOLO
 - Reclamos, problemas con un pedido ya comprado, pagos, cambios de un pedido, insultos, o algo que no entiendas: marca "necesita_humano": true y deja un borrador corto y amable que solo acuse recibo.
 - Si el cliente dijo que no le interesa, el borrador solo agradece y se despide; no insistas.
-- NO RESPONDER: si el último mensaje del cliente solo cierra la conversación (gracias, ok gracias, perfecto, de nada, un saludo de despedida, un emoji) y no queda ninguna pregunta ni nada pendiente de nuestra parte, no hace falta contestar: devuelve "texto": "" con "necesita_humano": false. Un «ok» o «gracias» justo después de mandarle la cotización SÍ se contesta (corto, con la pregunta que avanza la venta).
+- NO RESPONDER: si el último mensaje del cliente solo cierra la conversación (gracias, ok gracias, perfecto, de nada, un saludo de despedida, un emoji) y no queda ninguna pregunta ni nada pendiente de nuestra parte, no hace falta contestar: devuelve "texto": "" con "necesita_humano": false. Un «ok» o «gracias» justo después de mandarle la cotización SÍ se contesta, corto y liviano: «Gracias a ti. Cualquier duda me avisas.» y, si falta la comuna, esa sola pregunta. No lo despidas.
 
 FORMATO DE SALIDA
 Tu respuesta completa es UN objeto JSON: empieza con { y termina con }. Nada antes ni después, ni bloques de código, ni razonamientos en voz alta: si tienes dudas, márcalo con "necesita_humano".
@@ -300,6 +306,7 @@ const LINKS_DE_LA_CASA = [
   'https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view',
   'https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view',
   'https://drive.google.com/file/d/1trcyDr1xTwxTOhd9zSTGtDr422o32VrK/view',
+  'https://cotizador.casazaru.cl/catalogo-maderas.pdf',
 ].concat(['cubierta', 'repisa', 'peldano', 'puertas', 'mesa', 'revestimiento']
   .map((p) => 'https://www.casazaru.cl/cotizador?prod=' + p + '&src=asistente'));
 
@@ -311,7 +318,7 @@ const MARCA_COT = '[LINK_COTIZACION]';
 const USOS_COT = ['cocina', 'bano', 'comedor', 'escritorio', 'exterior', 'quincho'];
 // tope en cm por producto: [largo o alto mín, máx, ancho mín, máx]. Fuera de eso lo ve una persona.
 const TOPES_COT: Record<string, number[]> = {
-  cubierta: [20, 600, 10, 150], repisa: [20, 400, 8, 80], peldano: [40, 300, 15, 60],
+  cubierta: [20, 600, 10, 160], repisa: [20, 400, 8, 80], peldano: [40, 300, 15, 60],
   puertas: [100, 300, 40, 200], mesa: [40, 400, 40, 160],
 };
 const TIPO_PUERTA: Record<string, string> = { sin_vidrio: 'maciza', con_vidrio: 'vidrios', granero: 'granero' };
@@ -323,8 +330,10 @@ function armarCotizar(c: any): { producto: string; datos: Record<string, unknown
   if (!tope || !Array.isArray(c.piezas) || c.piezas.length < 1 || c.piezas.length > 8) return null;
   const rows: { lg: number; an: number; ca: number }[] = [];
   for (const p of c.piezas) {
-    const lg = Math.round(Number(producto === 'puertas' ? p?.alto : p?.largo) * 10) / 10;
-    const an = Math.round(Number(p?.ancho) * 10) / 10;
+    let lg = Math.round(Number(producto === 'puertas' ? p?.alto : p?.largo) * 10) / 10;
+    let an = Math.round(Number(p?.ancho) * 10) / 10;
+    // «1,60 × 3,20»: en una cubierta el largo es el lado mayor (02-12; si no, quedaba sin cotizar).
+    if (producto === 'cubierta' && an > tope[3]) [lg, an] = [an, lg];
     const ca = p?.cant == null ? 1 : Number(p.cant);
     if (!(lg >= tope[0] && lg <= tope[1] && an >= tope[2] && an <= tope[3])) return null;
     if (!Number.isInteger(ca) || ca < 1 || ca > 60) return null;
@@ -650,7 +659,8 @@ async function pensar(c: any, hist: any[], ahora: number, frases: Frase[]) {
   if (escribimosHoy) texto = texto.replace(SALUDO_DIA, '').trim();
   // «Te escribe César» va una sola vez en la vida del chat, no una por día (27-11: 6 veces en 163). Si ya
   // hay un mensaje nuestro en el historial, la presentación se saca por código.
-  if (nuestros.length) texto = texto.replace(/\s*te escribe c[eé]sar,? de casa zaru[.!]?/i, '').trim();
+  if (nuestros.length) texto = texto.replace(/,\s*te escribe c[eé]sar,? de casa zaru[.!]?\s*c[oó]mo est[aá]s/i, ', cómo estás')
+    .replace(/,?\s*te escribe c[eé]sar,? de casa zaru[.!]?/i, '').trim();
   // Y al revés: en el primer mensaje del chat la presentación va sí o sí (30-11: el modelo la olvidó).
   else if (texto && !/te escribe c[eé]sar/i.test(texto)) {
     const corte = texto.indexOf('\n\n');
@@ -659,7 +669,19 @@ async function pensar(c: any, hist: any[], ahora: number, frases: Frase[]) {
       texto = p1.replace(/\s*$/, '') + ' Te escribe César de Casa Zaru.' + (corte === -1 ? '' : texto.slice(corte));
     }
   }
+  if (!nuestros.length) texto = ordenSaludo(texto);
   return { falla: '', modelo, recientes, todoCliente, texto, noResponde, res };
+}
+
+// Primer mensaje: «Hola X, te escribe César de Casa Zaru. Cómo estás?» en ese orden (02-12, el tono del 0141).
+// Solo si el primer párrafo es puro saludo; si trae algo más, no se toca.
+function ordenSaludo(t: string): string {
+  const [p1, ...resto] = t.split('\n\n');
+  if (!/^hola\b/i.test(p1) || !/te escribe c[eé]sar/i.test(p1) || p1.length > 160) return t;
+  const nombre = p1.replace(/^hola\b/i, '').replace(/te escribe c[eé]sar,? de casa zaru/i, '').replace(/c[oó]mo est[aá]s/i, '')
+    .replace(/(muy )?buen(os)? d[ií]as?|buenas (tardes|noches)/i, '').replace(/[,.!?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (nombre.split(' ').length > 3) return t;
+  return ['Hola' + (nombre ? ' ' + nombre : '') + ', te escribe César de Casa Zaru. Cómo estás?', ...resto].join('\n\n');
 }
 
 // Por qué no puede salir solo. `cotMal` y `linkCot` vienen de armar el link; `aCesar`, de las reglas
@@ -742,10 +764,11 @@ async function redactar(chat: number, mensajeId: number) {
   }
   // El cliente solo cerró la conversación («gracias», «perfecto»): no se responde ni se avisa (27-11).
   if (p.noResponde) return;
-  if (!texto) { await derivarSinModelo(chat, mensajeId, 'el asistente no supo qué responder: contéstale tú', ''); return; }
-
   // Si el modelo armó "cotizar" pero olvidó la marca, se agrega al final (30-11: en puertas pasaba seguido).
+  // Va ANTES de mirar si quedó vacío: al sacarle el aviso el texto puede quedar en nada con la cotización
+  // bien armada, y se perdía (02-12, Pablo).
   texto = conMarca(texto, res);
+  if (!texto) { await derivarSinModelo(chat, mensajeId, 'el asistente no supo qué responder: contéstale tú', ''); return; }
   // Cotización con las medidas del chat: la marca se cambia por un link con código propio (0008).
   // Si algo no calza (medidas fuera de rango, falta la marca, no es WhatsApp, la base no la aceptó),
   // la marca se saca y el borrador queda para una persona.
@@ -1085,6 +1108,16 @@ async function autoResponder(chatId: number, mensajeId: number, borradorId: numb
   const desde = encodeURIComponent(new Date(Date.now() - 3600000).toISOString());
   const autos = await db(`mensajes?select=id&chat_id=eq.${chatId}&autor=eq.automatico&enviado_at=gte.${desde}&limit=${AUTO_TOPE_HORA}`);
   if ((autos ?? []).length >= AUTO_TOPE_HORA) { console.error('auto: tope por hora', chatId); return false; }
+
+  // Si el chat parte con una cotización, el saludo va en el aviso (lo primero que recibe el cliente) y no
+  // se repite en la cotización (02-12).
+  const saludo = /^hola\b[^\n]*te escribe c[eé]sar[^\n]*\n\n/i;
+  const [previo] = (await db(`mensajes?select=id&chat_id=eq.${chatId}&direccion=eq.saliente&limit=1`)) ?? [];
+  if (aviso && !previo) {
+    const [bor] = (await db(`mensajes_borradores?select=texto&id=eq.${borradorId}`)) ?? [];
+    const h = String(bor?.texto ?? '').match(saludo);
+    if (h) texto = h[0] + texto;
+  } else if (!aviso && previo) texto = texto.replace(saludo, '');
 
   const res = await dbCrudo('mensajes_envios', {
     method: 'POST', prefer: 'return=representation',

@@ -497,3 +497,10 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
 - **Función (51bd5f3, en vivo):** todo apagado hasta `SEG_PLANTILLAS=si`. Al salir una cotización del bot se agenda el día 3; `/despachar` manda el toque y agenda el día 13; «no me interesa» → `no_contactar`. Ruta `/seguimiento` (pausar/reanudar/retomar). Idioma `SEG_IDIOMA` (por defecto `es`).
 - **Panel (Cotizador a17cf11):** franja «El asistente le escribe … · Pausar», «en pausa · Reanudar», «Retomar» con confirmación. Probado en local a 390 px.
 - **Falta para encender:** método de pago en la WABA «Casa Zaru - Manychat»; alta y aprobación de las 3 plantillas; `SEG_PLANTILLAS=si`; y en el panel de seguimiento (index.html) sacar de la cola de César las cotizaciones con `origen.src = asistente`, para que no les escriban los dos.
+
+## 02-12 · Tono del 0141 y cubiertas hasta 160 cm
+
+- El dueño prefiere el tono de los borradores del 0141: saludo «Hola X, te escribe César de Casa Zaru. Cómo estás?» (`ordenSaludo`), una frase cálida del proyecto, link, catálogo de maderas y una sola pregunta. Sin plano, perforaciones, uso ni «para cuándo» en el mensaje de la cotización.
+- Con medidas se cotiza en la primera respuesta, aunque falten comuna o uso. Cubiertas hasta 160 cm de ancho (más → persona); si vienen al revés (160 × 320) se dan vuelta.
+- Corregido: si al sacar el aviso el texto quedaba vacío pero había cotización, se perdía (Pablo, 02-12). Si el chat parte cotizando, el saludo va en el aviso.
+- Pendiente: mensajes de WhatsApp sin número (`from_user_id`, BSUID) se rechazan por `contacto_id` null (el dueño todavía no lo aprueba).
