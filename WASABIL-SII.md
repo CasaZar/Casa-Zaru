@@ -145,8 +145,8 @@ rechazo o una caída no lo sacan de "Procesando".
 
 **Documento sin uuid** (desde el 02-12-2026, pedido 1637): un PUT de Finanzas ya no puede borrar
 el uuid (`_protegerDocsFin`), y "Verificar estado" relee la base y busca en Wasabil (acción
-`buscar_pedido`) antes de ofrecer liberar. Si no puede comprobarlo, no libera. Requiere desplegar
-la función; con la versión anterior, la app no libera nada.
+`buscar_pedido`) antes de ofrecer liberar. Si no puede comprobarlo, no libera. Función desplegada
+el 03-12-2026 (verificado: el pedido 1637 devuelve la factura 206; sin sesión, 403).
 
 El PDF queda en Drive como `<pedido>. <cliente> - <glosa> - Folio <n>.pdf`. El folio
 en el nombre no es adorno: sin él, abono y saldo chocaban y el PDF se corrompía.
