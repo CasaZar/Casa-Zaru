@@ -49,7 +49,16 @@ function secreto(nombre: string) {
 }
 
 const SB_URL = secreto('SUPABASE_URL');
-const SB_SERVICIO = secreto('SUPABASE_SERVICE_ROLE_KEY');
+// Llave de servicio: la nueva (sb_secret_) si Supabase la inyecta; la service_role antigua
+// de formato JWT solo mientras siga encendida. Igual que mensajes-webhook y respaldo-cotizador.
+function llaveServicio(): string {
+  try {
+    const k = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    if (typeof k.default === 'string' && k.default) return k.default.trim();
+  } catch (_e) { /* sigue con la antigua */ }
+  return secreto('SUPABASE_SERVICE_ROLE_KEY');
+}
+const SB_SERVICIO = llaveServicio();
 const MODELO = secreto('ASISTENTE_MODELO') || 'claude-sonnet-4-6';
 const ESFUERZO = secreto('ASISTENTE_ESFUERZO');
 const MAX_TOKENS = Number(secreto('ASISTENTE_MAX_TOKENS')) || 1024;
