@@ -46,3 +46,7 @@ snapshots/
 .claude/*.patch
 # Trae los F22 y los ingresos de la empresa
 .claude/informes/balance-banco.ps1
+# Informes con chats de clientes y vistas previas de trabajo (03-12-2026)
+.claude/informes/bandeja-semanal-*.md
+.claude/tabla-*.html
+/catalogo-*.png
