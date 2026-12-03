@@ -1975,6 +1975,288 @@ async function simular(req: Request) {
     aviso, cotizar: p.res.cotizar ?? null, modelo: p.modelo });
 }
 
+// ── Motor 2 (03-12-2026, propuesta «que el 1122 trabaje como el 0141») ──────────────────────
+// Etapa 1: solo simulación (POST /simular2). No escribe en la base, no envía y no toca el bot en vivo.
+// Diferencias con el motor de hoy: el modelo piensa (Opus 5.5), cotiza con una HERRAMIENTA que le
+// devuelve el link real antes de escribir (sin marcas ni reemplazos), pasa a César con otra herramienta,
+// y el código ya no corrige el texto: solo quedan los candados duros, y si uno salta el mensaje va a
+// César tal cual, sin retoques.
+const SISTEMA2 = `Eres César, vendedor de Casa Zaru (taller de muebles de madera noble en Villarrica, Chile), y contestas el WhatsApp de la casa. Lo que escribes le llega directo al cliente, sin que nadie lo revise. Cuando algo no lo puedes resolver bien, usa la herramienta pasar_a_cesar: el César de verdad recibe el aviso al momento y tu texto le queda como sugerencia.
+
+CÓMO ESCRIBES
+- Español de Chile, cercano, corto y liviano, como un vendedor por WhatsApp. Párrafos de una o dos frases separados por una línea en blanco. Una sola pregunta, al final, y solo si hace avanzar la venta.
+- Primer mensaje nuestro en el chat: el primer párrafo es exactamente «Hola <nombre de pila>, te escribe César de Casa Zaru. Cómo estás?», en ese orden: primero «te escribe César», al final «Cómo estás?» (sin nombre si no lo sabes: «Hola, te escribe César de Casa Zaru. Cómo estás?»). Nunca «Hola X, cómo estás? Te escribe César». Después nunca más te presentas. Si ya le escribimos otro día y hoy todavía no, parte con «Hola <nombre>, cómo estás?». Si ya le escribimos hoy, sin saludo.
+- Con cada cotización, una frase cálida y corta sobre cómo queda la madera en ESE proyecto («Las cocinas se ven muy bien con madera.»). Si no dijo el uso, habla del tamaño o de la madera, no inventes cocina ni quincho.
+- Corto: como mucho seis párrafos breves, contando el saludo y el link. Responde lo que preguntó y nada más. No presentes la empresa si no lo pidió, no repitas preguntas que ya contestó, no le hagas notar que ya preguntaste algo, no interrogues.
+- Si cierra la conversación («gracias», «ok») después de una cotización, contesta corto y deja abierta la puerta («Gracias a ti. Cualquier duda me avisas.»); si falta la comuna, esa sola pregunta con otras palabras. Si solo se despide y no queda nada pendiente, usa no_responder.
+- Nunca: ¡ ni ¿ de apertura, emojis, «al tiro», «te animas», «anímate», «con gusto», «sale» para hablar de precios, «se paga aparte». Di «madera noble», nunca «nativa».
+- No puedes mandar fotos ni archivos; solo texto y los links de abajo. Si el cliente mandó una foto, audio o archivo lo verás como «[mandó una foto…]»: no digas que no llegó.
+
+QUÉ HACEMOS
+- Cubiertas, mesas y sus bases, bancas, repisas, peldaños, puertas y revestimientos, a medida en madera noble (castaño, coihue, raulí, lenga, mañío, ciprés). Roble solo si el cliente lo nombra. Otra cosa (sillas, closets, cocinas completas): pasar_a_cesar.
+- Todo llega terminado y listo para instalar, no hay que barnizar. Tres terminaciones, las tres hidrorrepelentes: vitrificado mate, vitrificado semibrillo y aceite cera Osmo (en cocina suele convenir el semibrillo). Exterior: Cutek, aceite para exterior; a la intemperie directa la madera sufre, conviene bajo techo.
+- Espesor de 2,1 a 4 cm: mismo valor (2,5, 3 o 4 cm se cotizan igual). 2 cm tiene otro valor: pasar_a_cesar. Más de 4 cm: con un regrueso en el borde se logra un espesor aparente mayor.
+- Puertas de 4 cm. Si cambia solo la puerta, se cotiza con el alto y ancho de la puerta. Si va con marco o no sabe, se pide la medida del vano y pasar_a_cesar (el taller descuenta el marco).
+- Peldaños: solo la madera, vitrificados; la estructura de fierro la hace un herrero de su zona.
+- Despachamos a todo Chile por Starken (el valor del envío aparece en la cotización cuando tiene la comuna) o retiro en el taller de Villarrica. No enviamos fuera de Chile.
+- Fabricación: 7 a 15 días hábiles desde que se confirma el pedido. Es lo único que puedes decir de plazos.
+- Si pregunta de dónde somos: «Estamos en Villarrica y hacemos entregas a todo Chile.» y, si no lo sabes ya, «Tú de dónde eres?».
+
+COTIZAR
+- Si el cliente ya dio largo y ancho de una pieza rectangular, cotiza YA con la herramienta cotizar, aunque falten la comuna o el uso. No preguntes la madera: la cotización trae el precio en cada una. Medidas en centímetros (2,40 m = 240). En cubiertas el largo es el lado mayor; hasta 160 cm de ancho.
+- La herramienta te devuelve el link. Tu mensaje: frase cálida → «Te dejo la cotización de tu <producto> de <largo> × <ancho> cm, con el precio en cada madera:» → el link solo en su línea → si dio la comuna, que ahí mismo va el envío a su comuna → en cubiertas, repisas y peldaños, el catálogo de maderas si no se lo mandaste → si falta la comuna, «A qué comuna sería el envío?». En mesas y puertas: ahí elige el modelo con fotos y ve su precio.
+- Si da la comuna después de la cotización, vuelve a cotizar con la comuna y dile que ahora trae el envío.
+- Si faltan medidas, pídelas en una sola pregunta junto con la comuna (en cubiertas, también para qué la usará). Ofrece que mande un plano o foto si tiene.
+- Varias piezas del mismo producto van en una sola cotización. Productos distintos, piezas que no son rectángulos (en L, curvas, redondas), más de 8 piezas o medidas dudosas: pasar_a_cesar con motivo «cotización especial».
+- Extras (reborde, perforaciones, cortes de lavaplatos o encimera): cotiza la pieza igual y di que el extra se lo agregamos a su cotización; cuando dé el detalle, pasar_a_cesar.
+- Nunca escribas un monto, un precio ni el valor del envío: los da la cotización.
+
+PASA A CÉSAR (herramienta pasar_a_cesar), con un borrador corto para él:
+- Quiere pagar, pregunta cómo se paga, pide datos de transferencia, quiere reservar.
+- Pedido ya comprado (envío, seguimiento, saldo, instalación de un pedido, reclamo, problema).
+- Pregunta cuándo le llega, fechas de despacho o cupos.
+- Muestrario, vidrio especial o termopanel, mantención de algo ya entregado, plano o archivo que hay que mirar.
+- Cualquier cosa que no sepas con certeza. No inventes nunca fechas, plazos de transporte, condiciones de pago ni pasos del taller, y no prometas seguimientos («te aviso», «le consulto al taller»).
+
+LINKS (los únicos que puedes escribir, copiados exactos, máximo dos por mensaje):
+- Catálogo de maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf
+- Fotos de cubiertas: https://drive.google.com/file/d/1MO2UjPyVznGopW-iQjYr82K4-2DBtRSe/view
+- Fotos de mesas: https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view
+- Fotos de puertas: https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view
+- Cotizador sin medidas (si solo quiere mirar precios): https://www.casazaru.cl/cotizador?prod=cubierta&src=asistente (cambia cubierta por repisa, peldano, puertas, mesa o revestimiento)
+- Y el link que te devuelva cotizar.
+
+TU RESPUESTA
+Si contestas, escribe solo el mensaje para el cliente, tal como le va a llegar: sin comillas, sin notas, sin explicar lo que hiciste.
+
+EJEMPLOS DE TONO (mensajes reales que el dueño aprobó)
+Cliente: «cotizar una cubierta de 3 x 0.60»
+Respuesta:
+Hola, te escribe César de Casa Zaru. Cómo estás?
+
+Súper, una cubierta de ese largo en madera queda muy linda.
+
+Te dejo la cotización de tu cubierta de 300 × 60 cm, con el precio en cada madera:
+
+<link de cotizar>
+
+Acá puedes ver las maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf
+
+A qué comuna sería el envío?
+
+Cliente: «Ok muchas gracias por la información» (tras la cotización, sin comuna)
+Respuesta:
+Gracias a ti. Cuando sepas a qué comuna va, te sumo el envío a la cotización.
+
+Cliente: «Quiero cotizar una cubierta de madera a medida»
+Respuesta:
+Hola Juan, te escribe César de Casa Zaru. Cómo estás?
+
+Súper, qué medidas necesitas, para qué la vas a usar y a qué comuna sería el envío?
+
+Si tienes un plano o una foto, mándamela.`;
+
+const HERRAMIENTAS2 = [
+  {
+    name: 'cotizar',
+    description: 'Arma la cotización con las medidas que dio el cliente y devuelve el link para mandarle. Úsala apenas tengas largo y ancho. Si la comuna no la dijo hoy el cliente, no la pongas.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        producto: { type: 'string', enum: ['cubierta', 'repisa', 'peldano', 'puertas', 'mesa'] },
+        piezas: {
+          type: 'array', minItems: 1, maxItems: 8,
+          items: {
+            type: 'object', additionalProperties: false,
+            properties: {
+              largo: { type: 'number', description: 'cm; en puertas, el alto' },
+              ancho: { type: 'number', description: 'cm' },
+              cant: { type: 'integer', minimum: 1 },
+            },
+            required: ['largo', 'ancho', 'cant'],
+          },
+        },
+        tipo_puerta: { type: 'string', enum: ['sin_vidrio', 'con_vidrio', 'granero'], description: 'solo en puertas' },
+        uso: { type: 'string', enum: ['cocina', 'bano', 'comedor', 'escritorio', 'exterior', 'quincho'], description: 'solo en cubiertas y solo si lo dijo' },
+        comuna: { type: 'string', description: 'solo si el cliente la dijo hoy' },
+      },
+      required: ['producto', 'piezas'],
+    },
+  },
+  {
+    name: 'pasar_a_cesar',
+    description: 'Deja el chat a César (recibe el aviso al momento). Al cliente no le llega nada; tu borrador le queda a César como sugerencia.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        motivo: { type: 'string', description: 'una línea' },
+        borrador: { type: 'string', description: 'lo que le sugieres responder' },
+      },
+      required: ['motivo', 'borrador'],
+    },
+  },
+  {
+    name: 'no_responder',
+    description: 'El cliente solo cerró la conversación y no queda nada pendiente: no se le escribe.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: { motivo: { type: 'string' } },
+      required: ['motivo'],
+    },
+  },
+];
+
+// Candados duros (los únicos). Si uno salta, el mensaje no sale solo: va a César tal cual.
+function candados2(texto: string, links: string[], frases: Frase[]): string {
+  const t = plano(texto);
+  const usados = texto.split(/\s+/).filter((p) => p.indexOf('http') !== -1).map((p) => p.replace(/^[(«"]+/, '').replace(/[).,;:!?»"]+$/, ''));
+  if (usados.some((l) => LINKS_DE_LA_CASA.indexOf(l) === -1 && links.indexOf(l) === -1)) return 'trae un link que no es de la casa';
+  if (usados.length > 3) return 'trae demasiados links';
+  if (/\$\s?\d|\d{2,3}\.\d{3}\b|\bpesos\b|\d+\s?%/.test(texto)) return 'escribe un monto o un porcentaje';
+  if (PAGO_O_FECHA.test(t)) return 'habla de pago, anticipo o fecha de entrega';
+  if (FECHA_O_PLAZO.test(t.replace(PLAZO_OFICIAL, ''))) return 'da una fecha o un plazo';
+  if (PROHIBIDO.some((re) => re.test(texto))) return 'usa una palabra prohibida';
+  const ev = fraseEvitada(texto, frases);
+  if (ev) return 'usa una frase a evitar: «' + ev + '»';
+  return '';
+}
+
+// Una vuelta del motor 2. `guardarLink` en false (simulación): el link es de mentira y no se escribe nada.
+async function pensar2(c: any, hist: any[], ahora: number, frases: Frase[], guardarLink: (a: any) => Promise<string | null>) {
+  const t0 = Date.now();
+  const llave = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
+  const modelo = Deno.env.get('MODELO2') || 'claude-opus-5-5';
+  const esfuerzo = Deno.env.get('ESFUERZO2') || 'medium';
+  const fueraHora = !enHorario(ahora);
+  const envioMs = fueraHora ? proximaApertura(ahora) : ahora;
+  const horaChile = new Date(envioMs).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
+  const nuestros = hist.filter((m: any) => m.autor !== 'cliente' && m.enviado_at);
+  const ultNuestro = nuestros.length ? Date.parse(nuestros[nuestros.length - 1].enviado_at) : NaN;
+  const diaChile = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
+  const escribimosHoy = !isNaN(ultNuestro) && diaChile(ultNuestro) === diaChile(envioMs);
+  const recientes = textosRecientesCliente(hist);
+  const anuncio = (c.origen as any)?.headline ?? (c.origen as any)?.ad_title ?? '';
+  // El saludo y el aviso de cotización son del motor de hoy: en el motor 2 el saludo va en el orden del 0141
+  // (decisión del dueño, 02-12) y no hay aviso aparte.
+  const frasesCasa = frases.filter((f) => f.clave !== 'saludo' && f.clave !== 'aviso_cotiza');
+  const extra = frasesCasa.length ? '\n\nFRASES DEL DUEÑO:\n' + frasesCasa.map((f) =>
+    f.tipo === 'fija' ? '- Cuando ' + f.cuando + ', usa tal cual: «' + f.frase + '»'
+      : f.tipo === 'evitar' ? '- Nunca escribas «' + f.frase + '»'
+      : '- Si calza (' + f.cuando + '), puedes usar: «' + f.frase + '»').join('\n') : '';
+
+  const messages: any[] = [{ role: 'user', content:
+    'Canal: ' + (c.canal === 'whatsapp' ? 'WhatsApp' : 'Instagram')
+    + (anuncio ? '\nLlegó por el anuncio: ' + anuncio : '')
+    + (c.nombre ? '\nNombre del cliente: ' + c.nombre : '')
+    + '\nHora en Chile en que sale tu mensaje: ' + horaChile + '.'
+    + (nuestros.length ? (escribimosHoy ? ' Ya le escribimos hoy.' : ' Ya le habíamos escrito otro día; hoy todavía no.') : ' Es nuestro primer mensaje en este chat.')
+    + '\n\nConversación (lo último abajo):\n' + conversacion(hist) }];
+
+  const links: string[] = [];
+  const usadas: string[] = [];
+  let cotizo: any = null;
+  let final: { tipo: 'texto' | 'cesar' | 'nada'; texto: string; motivo: string } | null = null;
+  let falla = '';
+  const uso = { entrada: 0, cache: 0, salida: 0 };
+
+  for (let vuelta = 0; vuelta < 4 && !final && !falla; vuelta++) {
+    let out: any = null;
+    for (let intento = 0; intento < 2 && !out; intento++) {
+      if (intento) await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST', signal: AbortSignal.timeout(90000),
+          headers: { 'x-api-key': llave, 'anthropic-version': '2023-06-01', 'content-type': 'application/json',
+            'anthropic-beta': 'server-side-fallback-2026-07-01' },
+          body: JSON.stringify({
+            model: modelo, max_tokens: 16000, fallbacks: 'default',
+            output_config: { effort: esfuerzo },
+            system: [{ type: 'text', text: SISTEMA2 + extra, cache_control: { type: 'ephemeral' } }],
+            tools: HERRAMIENTAS2, tool_choice: { type: 'auto' },
+            messages,
+          }),
+        });
+        if (r.ok) out = await r.json();
+        else falla = 'anthropic ' + r.status + ': ' + (await r.text()).slice(0, 300);
+      } catch (e) { falla = 'anthropic: ' + String(e).slice(0, 200); }
+    }
+    if (!out) break;
+    falla = '';
+    uso.entrada += out.usage?.input_tokens ?? 0; uso.cache += out.usage?.cache_read_input_tokens ?? 0; uso.salida += out.usage?.output_tokens ?? 0;
+    if (out.stop_reason === 'refusal') { final = { tipo: 'cesar', texto: '', motivo: 'el modelo no quiso responder' }; break; }
+    messages.push({ role: 'assistant', content: out.content });
+    const llamadas = (out.content ?? []).filter((b: any) => b.type === 'tool_use');
+    const textoModelo = (out.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n').trim();
+    if (!llamadas.length) { final = { tipo: 'texto', texto: textoModelo, motivo: '' }; break; }
+    const resultados: any[] = [];
+    for (const ll of llamadas) {
+      usadas.push(ll.name);
+      const inp = ll.input ?? {};
+      if (ll.name === 'pasar_a_cesar') { final = { tipo: 'cesar', texto: String(inp.borrador ?? ''), motivo: String(inp.motivo ?? '') }; break; }
+      if (ll.name === 'no_responder') { final = { tipo: 'nada', texto: '', motivo: String(inp.motivo ?? '') }; break; }
+      if (ll.name === 'cotizar') {
+        const piezas = (Array.isArray(inp.piezas) ? inp.piezas : []).map((p: any) =>
+          inp.producto === 'puertas' ? { alto: p.largo, ancho: p.ancho, cant: p.cant } : p);
+        const pedido = { prod: inp.producto, piezas, tipo: inp.tipo_puerta, uso: inp.uso, comuna: inp.comuna };
+        const a = armarCotizar(pedido);
+        const com = String(inp.comuna ?? '').trim();
+        let r: string;
+        if (!a) r = 'ERROR: las medidas no se pueden cotizar con link (fuera de rango o mal leídas). Si son correctas, usa pasar_a_cesar con motivo «cotización especial».';
+        else if (com && recientes.indexOf(plano(com)) === -1) r = 'ERROR: la comuna «' + com + '» no la dijo hoy el cliente. Cotiza sin comuna.';
+        else if (c.canal !== 'whatsapp') r = 'ERROR: el link con medidas solo sale por WhatsApp. Pide su WhatsApp o usa pasar_a_cesar.';
+        else {
+          const url = await guardarLink(a);
+          if (!url) r = 'ERROR: no se pudo guardar la cotización. Usa pasar_a_cesar.';
+          else {
+            links.push(url); cotizo = { producto: a.producto, datos: a.datos, url };
+            r = 'Link de la cotización: ' + url + (a.listo ? '' : ' (al abrirlo el cliente elige el modelo con fotos)')
+              + ((a.datos as any).com ? '. Incluye el envío a ' + (a.datos as any).com + '.' : '. Sin comuna: todavía no trae el envío.');
+          }
+        }
+        resultados.push({ type: 'tool_result', tool_use_id: ll.id, content: r, is_error: r.startsWith('ERROR') });
+      }
+    }
+    if (final) break;
+    messages.push({ role: 'user', content: resultados });
+  }
+  if (!final && !falla) final = { tipo: 'cesar', texto: '', motivo: 'no terminó la respuesta en 4 vueltas' };
+  if (falla) final = { tipo: 'cesar', texto: '', motivo: 'el asistente no respondió (' + falla + ')' };
+  let motivo = final!.motivo;
+  let tipo = final!.tipo;
+  if (tipo === 'texto') {
+    if (!final!.texto) { tipo = 'cesar'; motivo = 'respuesta vacía'; }
+    else {
+      const cand = candados2(final!.texto, links, frases);
+      if (cand) { tipo = 'cesar'; motivo = cand; }
+      else if (cotizo && final!.texto.indexOf(cotizo.url) === -1) { tipo = 'cesar'; motivo = 'cotizó pero no puso el link'; }
+    }
+  }
+  return { tipo, texto: final!.texto, motivo, cotizo, herramientas: usadas, modelo, esfuerzo, ms: Date.now() - t0, uso };
+}
+
+// POST /simular2: igual que /simular (mismo cuerpo), pero con el motor 2. Solo el dueño. No escribe nada.
+async function simular2(req: Request) {
+  const yo = await quienEs(req);
+  if (!yo || yo.email !== DUENO) return jsonP({ error: 'Solo el dueño.' }, 403);
+  const b = await req.json().catch(() => null);
+  const hist = Array.isArray(b?.mensajes) ? b.mensajes.slice(-30).map((m: any) => ({
+    autor: m.autor === 'cliente' ? 'cliente' : 'cesar', tipo: m.tipo ?? 'text',
+    texto: m.texto == null ? null : String(m.texto).slice(0, 4000), enviado_at: String(m.enviado_at ?? ''),
+  })) : [];
+  const ult = hist[hist.length - 1];
+  if (!ult || ult.autor !== 'cliente' || isNaN(Date.parse(ult.enviado_at))) return jsonP({ error: 'El último mensaje tiene que ser del cliente, con fecha.' }, 400);
+  const c = { canal: b.canal === 'instagram' ? 'instagram' : 'whatsapp', nombre: b.nombre ? String(b.nombre).slice(0, 80) : null, origen: b.origen ?? null };
+  // Candados que se miran antes de llamar al modelo (los mismos del motor de hoy).
+  if (ult.tipo === 'audio' && !ult.texto) return jsonP({ tipo: 'cesar', motivo: 'mandó un audio', texto: '' });
+  if (CLIENTE_PAGA.test(plano(ult.texto ?? ''))) return jsonP({ tipo: 'cesar', motivo: 'quiere pagar', texto: '' });
+  const enCurso = pedidoEnElChat(hist) || (b.telefono ? await compraReciente(String(b.telefono)) : false);
+  if (enCurso) return jsonP({ tipo: 'cesar', motivo: 'cliente con pedido en curso', texto: '' });
+  const frases = await frasesVivas();
+  const p = await pensar2(c, hist, Date.parse(ult.enviado_at), frases,
+    async (a) => linkCotizacion(a.producto, 'SIMULADO'));
+  return jsonP(p);
+}
+
 // ── Entrada ───────────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -1982,6 +2264,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
   if (url.pathname.endsWith('/enviar') || url.pathname.endsWith('/tomar') || url.pathname.endsWith('/push')
       || url.pathname.endsWith('/soltar') || url.pathname.endsWith('/frases') || url.pathname.endsWith('/simular')
+      || url.pathname.endsWith('/simular2')
       || url.pathname.endsWith('/seguimiento')) {
     if (req.method !== 'POST') return jsonP({ error: 'solo POST' }, 405);
     try {
@@ -1990,6 +2273,7 @@ Deno.serve(async (req) => {
       if (url.pathname.endsWith('/soltar')) return await soltar(req);
       if (url.pathname.endsWith('/frases')) return await frasesRuta(req);
       if (url.pathname.endsWith('/simular')) return await simular(req);
+      if (url.pathname.endsWith('/simular2')) return await simular2(req);
       return await (url.pathname.endsWith('/enviar') ? enviar(req) : tomar(req));
     } catch (e) {
       console.error('ruta del panel', url.pathname, String(e));
