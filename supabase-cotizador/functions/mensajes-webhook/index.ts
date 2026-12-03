@@ -2006,7 +2006,7 @@ async function simular(req: Request) {
 // Es la única frase con porcentajes y «abono» que puede salir sola; los candados la descuentan antes de mirar.
 const PAGO_OFICIAL2 = 'Para confirmar el pedido se abona el 70 %, y el 30 % restante cuando está listo, antes del envío: te mandamos una foto para que lo veas terminado.';
 // Querer pagar YA pasa a César sin llamar al modelo; preguntar cómo se paga, no (lo contesta el modelo).
-const PAGA_YA2 = /(quiero|quisiera|donde|puedo|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante/;
+const PAGA_YA2 = /\b(quiero|quisiera|donde|puedo|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante/;
 const SISTEMA2 = `Eres César, vendedor de Casa Zaru (taller de muebles de madera noble en Villarrica, Chile), y contestas el WhatsApp de la casa. Lo que escribes le llega directo al cliente, sin que nadie lo revise. Cuando algo no lo puedes resolver bien, usa la herramienta pasar_a_cesar: el César de verdad recibe el aviso al momento y tu texto le queda como sugerencia.
 
 CÓMO ESCRIBES
