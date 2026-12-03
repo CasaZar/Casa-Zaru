@@ -234,21 +234,34 @@ function leerAviso(cuerpo: any): Entrada[] {
       const v = c.value ?? {};
       if (!waId || v.metadata?.phone_number_id !== waId) continue;       // solo el número de la bandeja
       if (c.field === 'messages') {
+        // Quien usa nombre de usuario de WhatsApp puede llegar sin número: trae from_user_id (BSUID,
+        // «CO.1706…») en vez de from. Se guarda con ese id; el teléfono queda vacío (03-12-2026).
         const nombres: Record<string, string> = {};
-        for (const k of v.contacts ?? []) nombres[k.wa_id] = k.profile?.name;
-        for (const m of v.messages ?? []) out.push({
-          canal: 'whatsapp', contacto: m.from, nombre: nombres[m.from], telefono: m.from,
-          metaId: m.id, autor: 'cliente', tipo: m.type ?? 'text',
-          texto: m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.image?.caption ?? null,
-          ts: fecha(Number(m.timestamp) * 1000), origen: m.referral, payload: m,
-        });
+        for (const k of v.contacts ?? []) {
+          if (k.wa_id) nombres[k.wa_id] = k.profile?.name;
+          if (k.user_id) nombres[k.user_id] = k.profile?.name;
+        }
+        for (const m of v.messages ?? []) {
+          const quien = m.from || m.from_user_id;
+          if (!quien) { console.error('aviso sin remitente: se omite', m.id, 'campos:', Object.keys(m).join(',')); continue; }
+          out.push({
+            canal: 'whatsapp', contacto: quien, nombre: nombres[quien], telefono: m.from || undefined,
+            metaId: m.id, autor: 'cliente', tipo: m.type ?? 'text',
+            texto: m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.image?.caption ?? null,
+            ts: fecha(Number(m.timestamp) * 1000), origen: m.referral, payload: m,
+          });
+        }
       } else if (c.field === 'smb_message_echoes') {
         // Coexistencia: lo que se escribe desde la app del celular llega como eco = alguien entró a mano.
-        for (const m of v.message_echoes ?? []) out.push({
-          canal: 'whatsapp', contacto: m.to, telefono: m.to, metaId: m.id, autor: 'externo',
-          tipo: m.type ?? 'text', texto: m.text?.body ?? null,
-          ts: fecha(Number(m.timestamp) * 1000), payload: m,
-        });
+        for (const m of v.message_echoes ?? []) {
+          const quien = m.to || m.to_user_id;
+          if (!quien) { console.error('eco sin destinatario: se omite', m.id, 'campos:', Object.keys(m).join(',')); continue; }
+          out.push({
+            canal: 'whatsapp', contacto: quien, telefono: m.to || undefined, metaId: m.id, autor: 'externo',
+            tipo: m.type ?? 'text', texto: m.text?.body ?? null,
+            ts: fecha(Number(m.timestamp) * 1000), payload: m,
+          });
+        }
       }
     }
   } else if (cuerpo?.object === 'instagram' && igId) {            // Instagram solo si está configurado
@@ -269,6 +282,9 @@ function leerAviso(cuerpo: any): Entrada[] {
   }
   return out;
 }
+
+// Envío por la API solo a números. Un BSUID («CO.1706…») no se prueba en vivo: se contesta desde el celular.
+function conNumero(id: unknown): boolean { return /^\d{6,20}$/.test(String(id ?? '')); }
 
 // ── Guardar ───────────────────────────────────────────────────────────────
 async function chatId(x: Entrada): Promise<number> {
@@ -1101,6 +1117,7 @@ async function autoResponder(chatId: number, mensajeId: number, borradorId: numb
 
   const [chat] = await db(`mensajes_chats?select=canal,contacto_id,tomado_por,deleted_at&id=eq.${chatId}`);
   if (!chat || chat.deleted_at || chat.tomado_por || chat.canal !== 'whatsapp') return false;
+  if (!conNumero(chat.contacto_id)) return false;   // sin número: el borrador queda para una persona
   // Si el cliente escribió varios mensajes seguidos, solo se contesta el último (su borrador ya leyó los anteriores).
   const [ult] = await db(`mensajes?select=id&chat_id=eq.${chatId}&autor=eq.cliente&order=enviado_at.desc,id.desc&limit=1`);
   if (!ult || ult.id !== mensajeId) return false;
@@ -1231,6 +1248,7 @@ async function enviarPlantilla(chatId: number, plantilla: string, params: string
   if (!sePuedeEnviarA(chatId)) return 'el envío no está habilitado para este chat';
   const [chat] = await db(`mensajes_chats?select=canal,contacto_id,deleted_at&id=eq.${chatId}`);
   if (!chat || chat.deleted_at || chat.canal !== 'whatsapp') return 'el chat no existe o no es WhatsApp';
+  if (!conNumero(chat.contacto_id)) return 'el cliente escribe sin número: escríbele desde el celular';
   const texto = textoPlantilla(plantilla, params);
   const res = await dbCrudo('mensajes_envios', {
     method: 'POST', prefer: 'return=representation',
@@ -1525,6 +1543,9 @@ async function enviar(req: Request) {
 
   const [chat] = await db(`mensajes_chats?select=id,canal,contacto_id,deleted_at&id=eq.${chatId}`);
   if (!chat || chat.deleted_at) return jsonP({ error: 'Ese chat no existe.', definitivo: true }, 404);
+  if (chat.canal === 'whatsapp' && !conNumero(chat.contacto_id)) {
+    return jsonP({ error: 'Este cliente escribe con nombre de usuario, sin número: respóndele desde el celular del 0141.', definitivo: true }, 422);
+  }
 
   // 1) Reserva. Las reglas las aplica la base (0006): si la reserva no entra, no se envía nada.
   const res = await dbCrudo('mensajes_envios', {
