@@ -36,6 +36,10 @@ $candado$;
 --
 -- Solo escribe la función (llave de servidor). El equipo de la bandeja solo lee.
 -- Idempotente. Rollback al final.
+--
+-- APLICADA el 03-12-2026 en el SQL Editor del Cotizador (ok del dueño: «dale con la etapa 2»), cargada
+-- desde el commit 35fdf45 (hash coincidente). Verificación: tabla 1 · rls_force true · politicas 1 ·
+-- anon_lee false · registrada 1.
 -- ══════════════════════════════════════════════════════════════════════════
 
 create table if not exists public.mensajes_sombra (
