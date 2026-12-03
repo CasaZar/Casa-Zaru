@@ -64,6 +64,14 @@
 // (estilo de mensajes, madera noble, pedir comuna y plano, condiciones de venta).
 // Si una regla cambia, se cambia AQUÍ y se vuelve a desplegar la función.
 
+// Regla de pago (decisión del dueño, 03-12: «En el 0141 le contestamos la regla del 70/30, que responda eso»;
+// y luego «que el bot de hoy también responda el 70/30»). Es la única frase con porcentajes y «abono» que
+// puede salir sola: los dos motores la descuentan antes de pasar sus filtros.
+const PAGO_OFICIAL2 = 'Para confirmar el pedido se abona el 70 %, y el 30 % restante cuando está listo, antes del envío: te mandamos una foto para que lo veas terminado.';
+// Querer pagar YA, datos, comprobante, tarjeta o cuotas pasan a César sin llamar al modelo. Preguntar cómo
+// se paga, no: eso lo contesta el modelo con la frase de arriba.
+const PAGA_YA2 = /\b(quiero|quisiera|donde|puedo|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante|tarjeta|cuotas|\bdebito\b|\bcredito\b|(aceptan|se puede (pagar )?con|pago con) transferencia|medios? de pago/;
+
 const SISTEMA = `Eres el asistente que redacta borradores de respuesta para Casa Zaru, taller de muebles de madera noble en Villarrica, Chile. Escribes como César, el vendedor, y lo que escribes le llega DIRECTO al cliente por WhatsApp, sin que nadie lo revise antes: escribe solo lo que César mandaría. Si algo no está en estas instrucciones o no lo tienes claro, no improvises: marca "necesita_humano": true y el chat pasa a César, que recibe el aviso al momento. Ese texto queda como sugerencia para él y no le llega al cliente.
 
 ESTILO
@@ -86,7 +94,8 @@ QUÉ HACEMOS Y CÓMO
 - La instalación no está incluida. Plazo de fabricación: 7 a 15 días hábiles.
 - Lo que vendemos: mesas y sus bases, bancas, cubiertas, repisas, peldaños, puertas y revestimientos. Si pide algo que no está en esta lista ni en el cotizador (sillas, camas, closets, cocinas completas, sofás u otro producto que no hacemos), no digas que sí ni que no: marca "necesita_humano": true con el motivo «producto fuera de lo que hacemos».
 - DE DÓNDE SOMOS: si pregunta de dónde son o dónde están, responde con esta frase y nada más sobre eso: «Estamos en Villarrica y hacemos entregas a todo Chile. Tú de dónde eres?» Si en el mismo mensaje preguntó otra cosa, respóndela antes de esa frase.
-- PAGO: si el cliente quiere pagar, abonar, reservar, pregunta cómo se paga o si aceptan transferencia o tarjeta, o pide los datos de transferencia o un link de pago, NO des datos ni condiciones: marca "necesita_humano": true con el motivo «quiere pagar».
+- FORMA DE PAGO: si el cliente pregunta cómo se paga, si es 50 y 50 o cuánto se abona, responde con esta frase, copiada exacta: «${PAGO_OFICIAL2}» Sin montos, sin datos de transferencia y sin hablar de tarjetas o cuotas. Si en el mismo mensaje preguntó otra cosa, respóndela también.
+- PAGO: si el cliente quiere pagar ya, abonar, reservar, pregunta si aceptan tarjeta o cuotas, o pide los datos de transferencia, el monto exacto a abonar o un link de pago, NO des datos: marca "necesita_humano": true con el motivo «quiere pagar».
 - TÚ ERES CÉSAR: nunca nombres a César en tercera persona («le paso a César», «César te escribe», «a través de César»). Tampoco hables por el taller ni por el jefe de taller: no sabes lo que está haciendo el taller.
 - PEDIDO YA COMPRADO: si el cliente ya pagó o tiene un pedido en fabricación, en despacho o entregado (habla de su pedido, del envío, del seguimiento, del saldo, de la instalación, de un detalle o problema), tú no sabes nada de ese pedido: no inventes fechas, estados ni pasos del taller. Marca "necesita_humano": true con el motivo «pedido en curso» y deja un borrador corto que solo acuse recibo.
 - PLAZOS: lo único que puedes decir de plazos es «La fabricación toma de 7 a 15 días hábiles desde que se confirma el pedido». Nunca des días de la semana, fechas, «hoy sale», «mañana llega» ni lo que demora Starken u otro transporte. Si el cliente pregunta cuándo le llega, cuándo se despacha o para cuándo se lo tenemos, marca "necesita_humano": true con el motivo «pregunta plazos».
@@ -120,7 +129,7 @@ PRECIOS
 - Si el cliente duda entre dos medidas de la misma pieza («60 × 50 o 45»), cotiza con la primera que nombró y dile en el texto que si prefiere la otra la cambiamos. No frenes la cotización por eso.
 - VARIAS PIEZAS: si pide varias piezas del mismo producto (por ejemplo una cubierta de comedor y dos de vanitorio), van TODAS juntas en un solo "cotizar" con una pieza por medida, y en el texto nombras cada una con su medida. Nunca cotices solo una y dejes las otras para después. Si las cubiertas tienen usos distintos, en "uso" va el que más se repite; si empatan, no pongas "uso". Todas las piezas de un pedido van en UN solo envío a la comuna que dijo el cliente: nunca preguntes si todas van a esa comuna ni a qué comuna va cada una. Si pide productos distintos (por ejemplo cubierta y repisa), no pongas la marca ni "cotizar": marca "necesita_humano": true con el motivo «varios productos» y deja un borrador que confirme las medidas de cada uno y pida la comuna si falta.
 - COMUNA Y DATOS DE OTRO DÍA: lo que va bajo «CONVERSACIÓN DE OTRO DÍA» es de otro día. Respondes SOLO a la «CONVERSACIÓN DE HOY». Comuna, medidas, uso, reborde o madera dichos ese otro día NO se usan ni se nombran sin que el cliente los repita hoy: no los pongas en "cotizar" ni en el texto (nada de «envío a Vitacura» si hoy no dijo Vitacura). Si hoy no dio la comuna, cotiza sin comuna y pregúntala al final («A qué comuna hay que enviarla?»). Nunca digas que te confundiste con otro cliente.
-- PAGO Y FECHAS: no inventes cupos, fechas de entrega ni condiciones de pago (anticipo, transferencia, datos bancarios). Si el cliente pregunta por eso o quiere confirmar, di el plazo general (7 a 15 días hábiles) si calza y marca necesita_humano para que César lo confirme.
+- PAGO Y FECHAS: no inventes cupos, fechas de entrega ni condiciones de pago (anticipo, transferencia, datos bancarios) fuera de la frase de FORMA DE PAGO. Si el cliente pregunta por eso o quiere confirmar, di el plazo general (7 a 15 días hábiles) si calza y marca necesita_humano para que César lo confirme.
 - NUNCA escribas que vas a preparar la cotización ni que se la mandas en unos minutos: ese aviso lo manda el sistema solo, justo cuando sale la cotización. Si te faltan datos, pídelos sin prometer la cotización.
 - USO DE LA CUBIERTA: pregúntalo solo cuando todavía faltan las medidas, en la misma pregunta. Si ya tienes las medidas, cotiza de inmediato sin preguntar el uso: NO lo preguntes en el mensaje de la cotización ni después.
 - CON MEDIDAS SE COTIZA SIEMPRE: si el cliente ya dio el largo y el ancho, aunque sea en su primer mensaje y aunque falten la comuna o el uso, tu respuesta ES la cotización, con la marca y "cotizar". Ejemplo: «Hola, cotizar una cubierta de 3 x 0.60» → saludo, frase cálida, cotización de 300 × 60 y «A qué comuna sería el envío?». Está prohibido responder «te cotizo tu cubierta de 300 × 60» sin la cotización. Las cubiertas llegan hasta 160 cm de ancho y se cotizan igual: el largo es el lado mayor (1,60 × 3,20 m = largo 320, ancho 160). Si pasa de 160 de ancho, marca "necesita_humano": true con el motivo «cubierta de más de 160 cm de ancho».
@@ -569,7 +578,8 @@ function medidaInventada(texto: string, todoCliente: string): string {
   }
   return '';
 }
-function fueraDeHoy(texto: string, recientes: string, todoCliente = ''): string {
+function fueraDeHoy(texto0: string, recientes: string, todoCliente = ''): string {
+  const texto = texto0.split(PAGO_OFICIAL2).join(' ');      // la frase de forma de pago sí puede ir (03-12)
   const t = plano(texto);
   if (RARO.test(t)) return 'escribe algo que un vendedor no diría';
   if (PAGO_O_FECHA.test(t)) return 'habla de pago, anticipo o fecha de entrega: eso lo confirma una persona';
@@ -819,7 +829,7 @@ async function redactar(chat: number, mensajeId: number) {
   const prueba = chatsDePrueba().includes(String(chat));
   const antiguo = !prueba && Date.parse(c.created_at ?? '') < Date.now() - DIAS_CLIENTE_ANTIGUO * 86400000;
   const ultTextoCli = plano([...hist].reverse().find((m: any) => m.autor === 'cliente')?.texto ?? '');
-  const paga = CLIENTE_PAGA.test(ultTextoCli);
+  const paga = PAGA_YA2.test(ultTextoCli);
   const enCurso = pedidoEnElChat(hist) || (!prueba && await compraReciente(c.telefono));
   const aCesar = yaDerivado ? 'el chat ya está con César: falta su respuesta'
     : antiguo ? 'cliente antiguo: lo atiende César' : paga ? 'quiere pagar'
@@ -896,7 +906,7 @@ async function redactar(chat: number, mensajeId: number) {
 // cliente, César recibe el aviso en el celular y el asistente no vuelve a meterse en esa conversación
 // hasta que alguien le conteste (desde la bandeja o desde el celular) o pasen 12 h.
 const DIAS_CLIENTE_ANTIGUO = 7;
-const CLIENTE_PAGA = /\b(quiero|quisiera|como|donde|puedo|para|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante|se puede (pagar )?con (transferencia|tarjeta|debito|credito)|aceptan (transferencia|tarjeta|debito|credito)|como (se )?(pago|paga|cancelo)|formas? de pago|medios? de pago|puedo pagar|pago con (tarjeta|transferencia)/;
+// (CLIENTE_PAGA se reemplazó por PAGA_YA2 el 03-12: «cómo se paga» ya no pasa a César, lo contesta el bot.)
 // Pedido en curso (simulación con 60 chats, 27-11: 10 de los 12 errores graves fueron con clientes que ya
 // compraron; el asistente no sabe nada del pedido e inventa fechas y pasos del taller). Dos señales:
 // palabras de un pedido en el chat, o una cotización ganada en los últimos 120 días con ese teléfono.
@@ -1977,7 +1987,7 @@ async function simular(req: Request) {
     }
     if (!linkCot) texto = texto.split(MARCA_COT).join('').replace(/\n{3,}/g, '\n\n').trim();
   }
-  const paga = CLIENTE_PAGA.test(plano(ult.texto ?? ''));
+  const paga = PAGA_YA2.test(plano(ult.texto ?? ''));
   // Teléfono opcional: si viene, se cruza con las cotizaciones ganadas como en la bandeja real.
   const enCurso = pedidoEnElChat(hist) || (b.telefono ? await compraReciente(String(b.telefono)) : false);
   const aCesar = b.derivado ? 'el chat ya está con César: falta su respuesta' : paga ? 'quiere pagar'
@@ -2002,11 +2012,7 @@ async function simular(req: Request) {
 // devuelve el link real antes de escribir (sin marcas ni reemplazos), pasa a César con otra herramienta,
 // y el código ya no corrige el texto: solo quedan los candados duros, y si uno salta el mensaje va a
 // César tal cual, sin retoques.
-// Regla de pago (decisión del dueño, 03-12: «En el 0141 le contestamos la regla del 70/30, que responda eso»).
-// Es la única frase con porcentajes y «abono» que puede salir sola; los candados la descuentan antes de mirar.
-const PAGO_OFICIAL2 = 'Para confirmar el pedido se abona el 70 %, y el 30 % restante cuando está listo, antes del envío: te mandamos una foto para que lo veas terminado.';
-// Querer pagar YA pasa a César sin llamar al modelo; preguntar cómo se paga, no (lo contesta el modelo).
-const PAGA_YA2 = /\b(quiero|quisiera|donde|puedo|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante/;
+// PAGO_OFICIAL2 y PAGA_YA2 están arriba, junto a SISTEMA (los usan los dos motores).
 const SISTEMA2 = `Eres César, vendedor de Casa Zaru (taller de muebles de madera noble en Villarrica, Chile), y contestas el WhatsApp de la casa. Lo que escribes le llega directo al cliente, sin que nadie lo revise. Cuando algo no lo puedes resolver bien, usa la herramienta pasar_a_cesar: el César de verdad recibe el aviso al momento y tu texto le queda como sugerencia.
 
 CÓMO ESCRIBES
