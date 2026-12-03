@@ -42,14 +42,22 @@ $resumen = @()
 foreach ($f in $fuentes) {
   if (-not (Test-Path $f.De)) { $fallas += "no existe $($f.De)"; continue }
   $a   = Join-Path $destino $f.A
-  $arg = @($f.De, $a, '/E', '/R:1', '/W:2', '/NP', '/NFL', '/NDL', '/NJH', '/NJS')
+  # Log por fuente (en %TEMP%, no en Drive): si falla, se anota QUÉ archivo no se copió.
+  $log = Join-Path $env:TEMP ('respaldo-pc-' + ($f.A -replace '[\\/]', '-') + '.log')
+  $arg = @($f.De, $a, '/E', '/R:1', '/W:2', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', "/UNILOG:$log")
   if ($f.XD.Count) { $arg += '/XD'; $arg += $f.XD }
   if ($f.XF.Count) { $arg += '/XF'; $arg += $f.XF }
   & robocopy @arg | Out-Null
   $rc = $LASTEXITCODE                      # 0-7 = bien; 8+ = hubo archivos que no se copiaron
   $n  = @(Get-ChildItem $a -Recurse -File -Force -ErrorAction SilentlyContinue).Count
   $resumen += "{0,-24} <- {1}  ({2} archivos, robocopy {3})" -f $f.A, $f.De, $n, $rc
-  if ($rc -ge 8) { $fallas += "robocopy $rc en $($f.De)" }
+  if ($rc -ge 8) {
+    $err = @(Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'ERROR \d+' } |
+             ForEach-Object { ($_.Trim() -replace '^\S+ \S+ ', '') } |   # sin fecha: el reintento repite la línea
+             Select-Object -Unique | Select-Object -First 3)   # ERROR 32 = archivo abierto (p. ej. un Excel)
+    $fallas += "robocopy $rc en $($f.De)" + $(if ($err.Count) { ' [' + ($err -join ' | ') + ']' } else { '' })
+    $resumen += $err | ForEach-Object { "    $_" }
+  }
 }
 
 # Archivos sueltos
