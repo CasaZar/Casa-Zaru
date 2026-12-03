@@ -510,4 +510,4 @@ Correo enviado desde hola@casazaru.cl a service@ycloud.com (único correo public
 - Desde el 02-12 11:34 un cliente con usuario de WhatsApp («CO.1706…», sin `from`) rebotaba: 3 mensajes, 49 reintentos de Meta, `contacto_id` null.
 - Arreglo (aprobado por el dueño 03-12): el contacto es `from || from_user_id` (ecos: `to || to_user_id`), el teléfono queda vacío; si no viene ninguno se omite y se anota en el log qué campos traía (Meta deja de reintentar).
 - A esos chats la API no les escribe (`conNumero`): sin respuesta automática, sin plantillas, y «Enviar» avisa «respóndele desde el celular del 0141». No se probó mandar a un BSUID.
-- sha256 71af8fb9…460f. Pegado en el editor y verificado por hash; **el clic en «Deploy updates» lo hace el dueño**.
+- sha256 71af8fb9…460f. **Desplegado 03-12 por el dueño**; verificado después: editor = repo por hash, la función responde 200. Los 3 mensajes rebotados no habían vuelto a llegar (último reintento de Meta 04:50 UTC).
