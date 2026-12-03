@@ -1081,7 +1081,8 @@ async function despacharUno(id: number): Promise<void> {
 // Una cotización nunca llega sin su aviso: si no hubo aviso (por ejemplo, el cliente escribió de
 // noche y sale al abrir), primero va el aviso y la cotización se vuelve a agendar 3 minutos después.
 async function sacar(b: any): Promise<boolean> {
-  if (b.revision?.cotiza && !(await avisoReciente(b.chat_id))) {
+  // El motor 2 manda la cotización en un solo mensaje, sin aviso (decisión del dueño, 03-12).
+  if (b.revision?.cotiza && b.revision?.motor !== 2 && !(await avisoReciente(b.chat_id))) {
     const aviso = await textoAvisoCotiza(await frasesVivas(), b.chat_id);
     if (await autoResponder(b.chat_id, b.mensaje_id, b.id, aviso, b.revision, true)) {
       const luego = new Date(Date.now() + esperaSeg('AUTO_ESPERA_COT_SEG', 180) * 1000).toISOString();
@@ -2156,7 +2157,7 @@ function candados2(texto0: string, links: string[], frases: Frase[]): string {
 }
 
 // Una vuelta del motor 2. `guardarLink` en false (simulación): el link es de mentira y no se escribe nada.
-async function pensar2(c: any, hist: any[], ahora: number, frases: Frase[], guardarLink: (a: any) => Promise<string | null>) {
+async function pensar2(c: any, hist: any[], ahora: number, frases: Frase[], guardarLink: (a: any, pedido: any) => Promise<string | null>) {
   const t0 = Date.now();
   const llave = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
   const modelo = Deno.env.get('MODELO2') || 'claude-opus-5-5';
@@ -2239,7 +2240,7 @@ async function pensar2(c: any, hist: any[], ahora: number, frases: Frase[], guar
         else if (com && recientes.indexOf(plano(com)) === -1) r = 'ERROR: la comuna «' + com + '» no la dijo hoy el cliente. Cotiza sin comuna.';
         else if (c.canal !== 'whatsapp') r = 'ERROR: el link con medidas solo sale por WhatsApp. Pide su WhatsApp o usa pasar_a_cesar.';
         else {
-          const url = await guardarLink(a);
+          const url = await guardarLink(a, pedido);
           if (!url) r = 'ERROR: no se pudo guardar la cotización. Usa pasar_a_cesar.';
           else {
             links.push(url); cotizo = { producto: a.producto, datos: a.datos, url };
@@ -2333,6 +2334,125 @@ async function sombra(chat: number, mensajeId: number) {
   });
 }
 
+// ── Motor 2 en vivo (etapa 3, construido 03-12-2026, APAGADO) ─────────────────────────────
+// Secreto MOTOR: «nuevo» = responde el motor 2 en todos los chats; «prueba» = solo en los chats de
+// AUTO_SOLO_CHATS; sin valor o cualquier otro = el motor de hoy (y el motor 2 queda en sombra).
+// Volver atrás: borrar MOTOR. El envío es el mismo de siempre (borrador → espera → despacho), con las
+// mismas reglas de la base; cambia cómo se arma el texto y que la cotización sale sin aviso previo.
+function usaMotor2(chat: number): boolean {
+  const m = (Deno.env.get('MOTOR') ?? '').trim().toLowerCase();
+  return m === 'nuevo' || (m === 'prueba' && chatsDePrueba().includes(String(chat)));
+}
+async function redactar2(chat: number, mensajeId: number) {
+  if (!Deno.env.get('ANTHROPIC_API_KEY')) return;
+  const [c] = await db(`mensajes_chats?select=canal,nombre,telefono,tomado_por,toques_sin_respuesta,origen,created_at&id=eq.${chat}`);
+  if (!c) return;
+  const hist = await db(`mensajes?select=autor,tipo,texto,enviado_at&chat_id=eq.${chat}&order=enviado_at.desc&limit=30`);
+  hist.reverse();
+  const ultCli = [...hist].reverse().find((m: any) => m.autor === 'cliente');
+  const txtCli = String(ultCli?.texto ?? '');
+  if (segEncendido()) {
+    try { await revisarNoInteresa(chat, txtCli); } catch (e) { console.error('no interesa', chat, String(e)); }
+  }
+  const prueba = chatsDePrueba().includes(String(chat));
+  // Candados que se miran sin llamar al modelo.
+  if (PAGA_YA2.test(plano(txtCli))) { await derivarSinModelo(chat, mensajeId, 'quiere pagar', ''); return; }
+  if (pedidoEnElChat(hist) || (!prueba && await compraReciente(c.telefono))) {
+    await derivarSinModelo(chat, mensajeId, 'cliente con pedido en curso: lo atiende César', ''); return;
+  }
+
+  const frases = await frasesVivas();
+  let link: { codigo: string; producto: string; url: string; pedido: any } | null = null;
+  const p = await pensar2(c, hist, Date.now(), frases, async (a, pedido) => {
+    const codigo = nuevoCodigo();
+    const ins = await dbCrudo('mensajes_links', {
+      method: 'POST', prefer: 'return=representation',
+      body: JSON.stringify({ codigo, chat_id: chat, producto: a.producto, datos: a.datos, listo: a.listo }),
+    });
+    if (!ins.ok || !ins.cuerpo?.[0]?.id) {
+      console.error('link cotizacion 2', chat, String(ins.cuerpo?.message ?? ins.status).slice(0, 200));
+      return null;
+    }
+    // Si recotizó en la misma respuesta, el link anterior no cuenta.
+    if (link) await db(`mensajes_links?codigo=eq.${link.codigo}`, { method: 'PATCH', body: JSON.stringify({ deleted_at: new Date().toISOString() }) });
+    link = { codigo, producto: a.producto, url: linkCotizacion(a.producto, codigo), pedido };
+    return link.url;
+  });
+  const lk = link as { codigo: string; producto: string; url: string; pedido: any } | null;
+  const usado = lk && p.tipo === 'texto' && p.texto.indexOf(lk.url) !== -1 ? lk : null;
+  const soltarLink = async () => {
+    if (lk && !usado) await db(`mensajes_links?codigo=eq.${lk.codigo}`, { method: 'PATCH', body: JSON.stringify({ deleted_at: new Date().toISOString() }) });
+  };
+  // El cliente solo cerró la conversación: no se responde ni se avisa.
+  if (p.tipo === 'nada') { await soltarLink(); return; }
+
+  // Lo que pasa a César aunque el texto esté bien (las mismas reglas de hoy, pedidas por el dueño).
+  const yaDerivado = await derivadoHoy(chat, hist);
+  const antiguo = !prueba && Date.parse(c.created_at ?? '') < Date.now() - DIAS_CLIENTE_ANTIGUO * 86400000;
+  const aCesar = yaDerivado ? 'el chat ya está con César: falta su respuesta'
+    : antiguo ? 'cliente antiguo: lo atiende César'
+    : archivoDeHoy(hist) ? 'mandó un plano o archivo: revísalo tú'
+    : puertaConMarco(hist) ? 'puerta con marco: calcular desde el vano' : '';
+  const texto = p.texto || 'Gracias por escribir, te respondo en un momento.';
+  const nh = p.tipo !== 'texto' || !!aCesar;
+  const revision = {
+    motor: 2,
+    cesar_no_entro: !c.tomado_por,
+    toques_sin_respuesta: c.toques_sin_respuesta,
+    toques_ok: c.toques_sin_respuesta < 2,
+    sin_palabras_prohibidas: !PROHIBIDO.some((re) => re.test(texto)),
+    falta_precio: false,
+    links_ok: true,
+    cotiza: usado ? usado.producto : null,
+    cot_codigo: usado ? usado.codigo : null,
+    seg_producto: usado ? describirCotizado(usado.pedido) : null,
+    a_cesar: aCesar || null,
+    necesita_humano: nh,
+    motivo: aCesar || p.motivo || '',
+    herramientas: p.herramientas, ms: p.ms, uso: p.uso,
+  };
+
+  // Si el cliente mandó varios mensajes seguidos, solo vale el borrador del último.
+  await db(`mensajes_borradores?chat_id=eq.${chat}&estado=eq.pendiente`, {
+    method: 'PATCH', body: JSON.stringify({ estado: 'caducado' }),
+  });
+  const creado = await db('mensajes_borradores?on_conflict=mensaje_id', {
+    method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
+    body: JSON.stringify({ chat_id: chat, mensaje_id: mensajeId, texto, revision, modelo: p.modelo }),
+  });
+  const borradorId = creado?.[0]?.id;
+  if (usado) {
+    await db(`mensajes_links?codigo=eq.${usado.codigo}`, {
+      method: 'PATCH',
+      body: JSON.stringify(borradorId ? { borrador_id: borradorId } : { deleted_at: new Date().toISOString() }),
+    });
+  }
+  await soltarLink();
+  if (!borradorId) return;
+  if (nh && !yaDerivado && !c.tomado_por) {
+    try { await avisarCesar(chat, c.nombre, revision.motivo); } catch (e) { console.error('avisar cesar', chat, String(e)); }
+  }
+  // Respuesta automática: un solo mensaje, con la espera de una persona que lee y escribe (20-90 s, o
+  // 30 s si solo saludó). Fuera de horario sale cuando abre.
+  try {
+    if (autoPermitido(chat) && autoPasa(revision)) {
+      const llego = Math.min(Date.now(), Date.parse(ultCli?.enviado_at ?? '') || Date.now());
+      const seg = SOLO_SALUDO.test(plano(txtCli)) ? esperaSeg('AUTO_ESPERA_SALUDO_SEG', 30) : esperaCharla(txtCli, texto);
+      let cuando = Math.max(Date.now(), llego + seg * 1000);
+      const sinHorario = !enHorario(cuando);
+      if (sinHorario) cuando = proximaApertura(cuando);
+      await db(`mensajes_borradores?id=eq.${borradorId}&estado=eq.pendiente`, {
+        method: 'PATCH', body: JSON.stringify({ auto_desde: new Date(cuando).toISOString() }),
+      });
+      if (sinHorario) return;                     // lo saca el reloj de la base cuando abre
+      if (cuando - Date.now() <= 95000) {
+        await new Promise((r) => setTimeout(r, Math.max(0, cuando - Date.now())));
+        await despacharUno(borradorId);
+      }
+    }
+  } catch (e) { console.error('auto agenda 2', chat, String(e)); }
+}
+
 // ── Entrada ───────────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -2405,6 +2525,11 @@ Deno.serve(async (req) => {
   }
   const trabajo = (async () => {
     for (const n of nuevos) {
+      // Con MOTOR=nuevo (o =prueba en los chats de prueba) responde el motor 2 y no hace falta la sombra.
+      if (usaMotor2(n.chat)) {
+        await redactar2(n.chat, n.id).catch((e) => console.error('borrador2', n.chat, String(e)));
+        continue;
+      }
       // El motor 2 en sombra corre al lado (no espera al borrador de hoy ni lo toca).
       await Promise.all([
         redactar(n.chat, n.id).catch((e) => console.error('borrador', n.chat, String(e))),
