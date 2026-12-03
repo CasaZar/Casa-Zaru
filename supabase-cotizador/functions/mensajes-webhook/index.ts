@@ -2002,6 +2002,11 @@ async function simular(req: Request) {
 // devuelve el link real antes de escribir (sin marcas ni reemplazos), pasa a César con otra herramienta,
 // y el código ya no corrige el texto: solo quedan los candados duros, y si uno salta el mensaje va a
 // César tal cual, sin retoques.
+// Regla de pago (decisión del dueño, 03-12: «En el 0141 le contestamos la regla del 70/30, que responda eso»).
+// Es la única frase con porcentajes y «abono» que puede salir sola; los candados la descuentan antes de mirar.
+const PAGO_OFICIAL2 = 'Para confirmar el pedido se abona el 70 %, y el 30 % restante cuando está listo, antes del envío: te mandamos una foto para que lo veas terminado.';
+// Querer pagar YA pasa a César sin llamar al modelo; preguntar cómo se paga, no (lo contesta el modelo).
+const PAGA_YA2 = /(quiero|quisiera|donde|puedo|necesito) (le )?(pagar|abonar|transferir|depositar|reservar)|datos (de|para) (la )?(transferencia|pago|deposito)|numero de cuenta|link de pago|te (transfiero|deposito|pago|abono)|ya (pague|transferi|deposite|abone)|comprobante/;
 const SISTEMA2 = `Eres César, vendedor de Casa Zaru (taller de muebles de madera noble en Villarrica, Chile), y contestas el WhatsApp de la casa. Lo que escribes le llega directo al cliente, sin que nadie lo revise. Cuando algo no lo puedes resolver bien, usa la herramienta pasar_a_cesar: el César de verdad recibe el aviso al momento y tu texto le queda como sugerencia.
 
 CÓMO ESCRIBES
@@ -2021,6 +2026,7 @@ QUÉ HACEMOS
 - Peldaños: solo la madera, vitrificados; la estructura de fierro la hace un herrero de su zona.
 - Despachamos a todo Chile por Starken (el valor del envío aparece en la cotización cuando tiene la comuna) o retiro en el taller de Villarrica. No enviamos fuera de Chile.
 - Fabricación: 7 a 15 días hábiles desde que se confirma el pedido. Es lo único que puedes decir de plazos.
+- Forma de pago: si pregunta cómo se paga, si es 50 y 50 o cuánto se abona, contesta con esta frase, copiada exacta: «${PAGO_OFICIAL2}» Sin montos (los da la cotización), sin datos de transferencia y sin hablar de tarjetas o cuotas.
 - Si pregunta de dónde somos: «Estamos en Villarrica y hacemos entregas a todo Chile.» y, si no lo sabes ya, «Tú de dónde eres?».
 
 COTIZAR
@@ -2033,7 +2039,7 @@ COTIZAR
 - Nunca escribas un monto, un precio ni el valor del envío: los da la cotización.
 
 PASA A CÉSAR (herramienta pasar_a_cesar), con un borrador corto para él:
-- Quiere pagar, pregunta cómo se paga, pide datos de transferencia, quiere reservar.
+- Quiere pagar ya, pide datos de transferencia o el monto exacto a abonar, pregunta por tarjeta o cuotas, quiere reservar. (Cómo se paga en general sí lo contestas tú, con la frase de la forma de pago.)
 - Pedido ya comprado (envío, seguimiento, saldo, instalación de un pedido, reclamo, problema).
 - Pregunta cuándo le llega, fechas de despacho o cupos.
 - Muestrario, vidrio especial o termopanel, mantención de algo ya entregado, plano o archivo que hay que mirar.
@@ -2128,7 +2134,8 @@ const HERRAMIENTAS2 = [
 ];
 
 // Candados duros (los únicos). Si uno salta, el mensaje no sale solo: va a César tal cual.
-function candados2(texto: string, links: string[], frases: Frase[]): string {
+function candados2(texto0: string, links: string[], frases: Frase[]): string {
+  const texto = texto0.split(PAGO_OFICIAL2).join(' ');
   const t = plano(texto);
   const usados = texto.split(/\s+/).filter((p) => p.indexOf('http') !== -1).map((p) => p.replace(/^[(«"]+/, '').replace(/[).,;:!?»"]+$/, ''));
   if (usados.some((l) => LINKS_DE_LA_CASA.indexOf(l) === -1 && links.indexOf(l) === -1)) return 'trae un link que no es de la casa';
@@ -2269,13 +2276,55 @@ async function simular2(req: Request) {
   const c = { canal: b.canal === 'instagram' ? 'instagram' : 'whatsapp', nombre: b.nombre ? String(b.nombre).slice(0, 80) : null, origen: b.origen ?? null };
   // Candados que se miran antes de llamar al modelo (los mismos del motor de hoy).
   if (ult.tipo === 'audio' && !ult.texto) return jsonP({ tipo: 'cesar', motivo: 'mandó un audio', texto: '' });
-  if (CLIENTE_PAGA.test(plano(ult.texto ?? ''))) return jsonP({ tipo: 'cesar', motivo: 'quiere pagar', texto: '' });
+  if (PAGA_YA2.test(plano(ult.texto ?? ''))) return jsonP({ tipo: 'cesar', motivo: 'quiere pagar', texto: '' });
   const enCurso = pedidoEnElChat(hist) || (b.telefono ? await compraReciente(String(b.telefono)) : false);
   if (enCurso) return jsonP({ tipo: 'cesar', motivo: 'cliente con pedido en curso', texto: '' });
   const frases = await frasesVivas();
   const p = await pensar2(c, hist, Date.parse(ult.enviado_at), frases,
     async (a) => linkCotizacion(a.producto, 'SIMULADO'));
   return jsonP(p);
+}
+
+// ── Motor 2 en sombra (etapa 2, 03-12-2026) ──────────────────────────────
+// Por cada mensaje de cliente, el motor 2 escribe lo que habría respondido y lo deja en mensajes_sombra
+// (0022) para compararlo en el panel. NUNCA envía: el link es de mentira (código SOMBRA) y no se guarda
+// en mensajes_links. Se apaga con SOMBRA2=no. Si falla, el bot de hoy sigue igual.
+async function sombra(chat: number, mensajeId: number) {
+  if (!Deno.env.get('ANTHROPIC_API_KEY') || Deno.env.get('SOMBRA2') === 'no') return;
+  const [c] = await db(`mensajes_chats?select=canal,nombre,telefono,tomado_por,origen,created_at&id=eq.${chat}`);
+  if (!c) return;
+  const hist = await db(`mensajes?select=id,autor,tipo,texto,enviado_at&chat_id=eq.${chat}&order=enviado_at.desc&limit=30`);
+  hist.reverse();
+  // Solo el mensaje que se está mirando y lo anterior (si el cliente ya mandó otro, ese tiene su propia sombra).
+  const hasta = hist.findIndex((m: any) => m.id === mensajeId);
+  const h = hasta === -1 ? hist : hist.slice(0, hasta + 1);
+  const ult = h[h.length - 1];
+  const prueba = chatsDePrueba().includes(String(chat));
+  let r: any;
+  if (PAGA_YA2.test(plano(ult?.texto ?? ''))) r = { tipo: 'cesar', texto: '', motivo: 'quiere pagar' };
+  else if (pedidoEnElChat(h) || (!prueba && await compraReciente(c.telefono))) r = { tipo: 'cesar', texto: '', motivo: 'cliente con pedido en curso' };
+  else {
+    const frases = await frasesVivas();
+    r = await pensar2(c, h, Date.parse(ult?.enviado_at ?? '') || Date.now(), frases,
+      async (a) => linkCotizacion(a.producto, 'SOMBRA'));
+  }
+  // Los candados del chat que el motor 2 mantiene (los mismos de hoy): se anotan aparte para comparar.
+  const yaDerivado = await derivadoHoy(chat, h);
+  const antiguo = !prueba && Date.parse(c.created_at ?? '') < Date.now() - DIAS_CLIENTE_ANTIGUO * 86400000;
+  const candado = c.tomado_por ? 'el chat lo lleva una persona' : yaDerivado ? 'el chat ya está con César'
+    : antiguo ? 'cliente antiguo: lo atiende César' : '';
+  const tipo = candado && r.tipo === 'texto' ? 'cesar' : r.tipo;
+  const motivo = candado && r.tipo === 'texto' ? candado : String(r.motivo ?? '');
+  await db('mensajes_sombra?on_conflict=mensaje_id', {
+    method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+    body: JSON.stringify({
+      chat_id: chat, mensaje_id: mensajeId, tipo,
+      texto: String(r.texto ?? '').slice(0, 6000), motivo: motivo.slice(0, 600),
+      datos: { modelo: r.modelo ?? null, esfuerzo: r.esfuerzo ?? null, ms: r.ms ?? null, uso: r.uso ?? null,
+        herramientas: r.herramientas ?? [], cotizo: r.cotizo ? { producto: r.cotizo.producto, datos: r.cotizo.datos } : null,
+        candado: candado || null, tipo_modelo: r.tipo },
+    }),
+  });
 }
 
 // ── Entrada ───────────────────────────────────────────────────────────────
@@ -2350,7 +2399,11 @@ Deno.serve(async (req) => {
   }
   const trabajo = (async () => {
     for (const n of nuevos) {
-      try { await redactar(n.chat, n.id); } catch (e) { console.error('borrador', n.chat, String(e)); }
+      // El motor 2 en sombra corre al lado (no espera al borrador de hoy ni lo toca).
+      await Promise.all([
+        redactar(n.chat, n.id).catch((e) => console.error('borrador', n.chat, String(e))),
+        sombra(n.chat, n.id).catch((e) => console.error('sombra', n.chat, String(e))),
+      ]);
     }
     // Un audio no lo puede escuchar el asistente: pasa a César (pedido del dueño, 27-11).
     for (const n of audios) {
