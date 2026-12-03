@@ -239,11 +239,12 @@ error al crearla; la URL es lo que importa, no renombrar.
   `factura_lineas`. Hoy la pestaña solo corrige glosa, cantidad, unidad y precio.
 - **Recibidos**: no hay importador. El piloto de agosto se cargó a mano y la carga
   histórica (~1.400 documentos) está sin decidir.
-- **Emisión**: la app manda un `idempotency_key` (`pedido-documento-idDelCandado`)
-  que la función todavía no reenvía a Wasabil. Wasabil sí la soporta
-  (`app.wasabil.com/api-docs/documents-create` → Idempotencia): repetir una llamada
-  con la misma clave devuelve el mismo documento en vez de crear otro. Dos cuidados
-  al conectarla: una clave queda atada a un documento **para siempre** — por eso
-  lleva el id del candado y no solo pedido-documento, o una reemisión tras nota de
-  crédito devolvería el documento anulado —, y el 409
-  `duplicate_request_in_progress` es "puede existir", no "no se creó".
+- ~~**Emisión: reenviar el `idempotency_key`**~~ HECHO 03-12-2026. La función manda a
+  Wasabil, en el body, la `idempotency_key` que arma la app (`pedido-documento-idDelCandado`):
+  repetir la llamada con la misma clave devuelve el mismo documento en vez de crear otro.
+  La clave queda atada a un documento **para siempre**; por eso lleva el id del candado
+  y no solo pedido-documento (si no, una reemisión tras nota de crédito devolvería el
+  documento anulado). Máx. 191 caracteres y sin el prefijo `#wasabil:` (si no, 400
+  antes de llamar). Un 409 `duplicate_request_in_progress`, un 5xx de Wasabil o una
+  respuesta que no es JSON salen como 503/502 → la app deja el **candado puesto**
+  ("puede existir"). Antes salían como 400 y la app lo soltaba.

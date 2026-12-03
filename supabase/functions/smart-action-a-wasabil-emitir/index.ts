@@ -313,6 +313,7 @@ async function handleRequest(req: Request): Promise<Response> {
   const {
     numStr, docType, total, producto, detalle,
     nombre, apellido, email, rut, razon_social, giro, direccion, comuna, ciudad,
+    idempotency_key,
   } = body || {};
 
   if (body?.action === "check") {
@@ -371,6 +372,20 @@ async function handleRequest(req: Request): Promise<Response> {
   }
   const rutFormateado = rut ? formatearRut(rut) : undefined;
 
+  // Clave de idempotencia (03-12-2026). La app manda `pedido-documento-idDelCandado`:
+  // lleva el id del candado porque en Wasabil una clave queda atada a UN documento
+  // para siempre, y una reemisión tras nota de crédito tiene candado nuevo. Wasabil
+  // la recibe en el body; repetir la misma clave devuelve el mismo documento en vez
+  // de crear otro. Si viene mal formada se rechaza ANTES de llamar (400: no se creó
+  // nada) en vez de emitir sin protección.
+  let claveIdem: string | undefined;
+  if (idempotency_key !== undefined && idempotency_key !== null && idempotency_key !== "") {
+    claveIdem = String(idempotency_key);
+    if (claveIdem.length > 191 || claveIdem.startsWith("#wasabil:")) {
+      return jsonResponse({ success: false, error: "idempotency_key inválida (máx. 191 caracteres, sin el prefijo #wasabil:)" }, 400);
+    }
+  }
+
   let wasabilBody: Record<string, unknown>;
 
   if (docType === "FACTURA") {
@@ -409,6 +424,8 @@ async function handleRequest(req: Request): Promise<Response> {
     };
   }
 
+  if (claveIdem) wasabilBody.idempotency_key = claveIdem;
+
   console.log("Wasabil: creando documento", JSON.stringify(wasabilBody));
   const createRes = await fetch(`${WASABIL_BASE}/documents`, {
     method: "POST",
@@ -417,11 +434,24 @@ async function handleRequest(req: Request): Promise<Response> {
   });
   const createText = await createRes.text();
   console.log("Wasabil: respuesta creación", createRes.status, createText.slice(0, 500));
+
+  // Respuestas que NO dicen «no se creó nada»: 409 (otra llamada con la misma clave
+  // está creando el documento) y 5xx de Wasabil (pudo crearse antes de caerse). Se
+  // devuelven como 503 para que la app deje el candado puesto, igual que un corte
+  // de red. Antes salían como 400 y la app soltaba el candado.
+  if (createRes.status === 409 || createRes.status >= 500) {
+    return jsonResponse({
+      success: false,
+      error: `Wasabil respondió ${createRes.status}: el documento puede existir. No volver a emitir; revisar con «Verificar estado».`,
+    }, 503);
+  }
+
   let createJson: any;
   try {
     createJson = JSON.parse(createText);
   } catch {
-    return jsonResponse({ success: false, error: "Wasabil devolvió una respuesta inválida: " + createText.slice(0, 200) }, 400);
+    // Sin JSON no se sabe qué pasó: mismo trato que una caída (candado puesto).
+    return jsonResponse({ success: false, error: "Wasabil devolvió una respuesta inválida: " + createText.slice(0, 200) }, 502);
   }
 
   if (!createRes.ok || !createJson?.success) {
