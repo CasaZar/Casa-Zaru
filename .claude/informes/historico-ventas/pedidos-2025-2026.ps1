@@ -169,6 +169,22 @@ if ($modo24) {
     [void]$ventas.Add($o); $deTaller++
   }
 }
+# Correcciones revisadas a mano (correcciones-taller-2025-2026.csv en $Hist, privado: lleva nombres).
+# taller;accion;venta;mes;cliente;valor;nota — accion: misma_venta (venta = N° o nombre exacto de una venta sin N°),
+# no_venta (reposición, pieza repetida) o es_venta (venta que no está en ninguna planilla: se agrega desde el taller).
+$corr = @(); $corrVentas = 0
+$fCorr = Join-Path $Hist 'correcciones-taller-2025-2026.csv'
+if (-not $modo24 -and (Test-Path -LiteralPath $fCorr)) {
+  $corr = @(Import-Csv -LiteralPath $fCorr -Delimiter ';' -Encoding UTF8 | Where-Object { $_.taller })
+  foreach ($c in ($corr | Where-Object { $_.accion -eq 'es_venta' })) {
+    if (-not $porNum.ContainsKey($c.taller)) { Write-Warning "Corrección: el pedido $($c.taller) no está en el taller"; continue }
+    $p0 = @($porNum[$c.taller])[0]
+    $o = [pscustomobject]@{ mes = $c.mes; num = ''; fecha = ''; semana = $p0.semana; cliente = $(if ($c.cliente) { $c.cliente } else { $p0.comprador }); vendedor = ''; canal = ''
+      medio = ''; producto = ''; como = ''; valor = $(if ($c.valor) { [int64]$c.valor } else { '' }); total = ''; envio = ''; abonos = ''; pendiente = ''; doc = ''; estado = ''; tipo = 'VENTA'
+      correo = ''; celular = ''; nota = ''; fuente = 'correccion'; archivo = 'correcciones-taller-2025-2026.csv'; hoja = "pedido del taller $($c.taller)"; fila = ''; corrTaller = $c.taller; corrNota = $c.nota }
+    [void]$ventas.Add($o); $corrVentas++
+  }
+}
 # Gestión: principal desde sep 2026; may-ago 2026 solo completa lo que la planilla no trae
 $gPed = @{}; $gFin = @{}
 if (-not $modo24) {
@@ -402,15 +418,32 @@ $vs = @($ventas | Sort-Object @{ e = { $_.mes } }, @{ e = { [int64]("0" + ($_.nu
 # Asignación venta -> pedido del taller, en pasadas para que un cruce dudoso no le quite el pedido a uno seguro:
 #  0) ventas sin N°: por nombre, si hay un solo candidato; 1) N° y nombre calzan; 2) nombre en un N° vecino (±5, mar-jun 2025
 #  vienen corridos); 3) lo que queda: su propio N° aunque el nombre no calce (se marca para revisar).
-$asig = @{}; $via = @{}
+$asig = @{}; $via = @{}; $corrNota = @{}; $corrAplicadas = 0; $corrNo = 0
+# primero las correcciones revisadas a mano: ganan sobre cualquier cruce automático
+foreach ($c in $corr) {
+  $tn = "$($c.taller)"; $ok = $false
+  switch ($c.accion) {
+    'es_venta' { for ($i = 0; $i -lt $vs.Count; $i++) { if ($vs[$i].PSObject.Properties['corrTaller'] -and $vs[$i].corrTaller -eq $tn) { $asig[$i] = $tn; $via[$i] = 'corrección'; $corrNota[$i] = $c.nota; $ok = $true } } }
+    'no_venta' { $ok = $true; $corrNo++ }
+    'misma_venta' {
+      if ($c.venta -match '^\d+$') {
+        if ($porNum.ContainsKey($c.venta)) { $ok = $true }   # la venta ya tiene su propio pedido en el taller: este solo deja de contar como «sin venta»
+        else { for ($i = 0; $i -lt $vs.Count; $i++) { if ("$($vs[$i].num)" -eq $c.venta -and -not $asig.ContainsKey($i)) { $asig[$i] = $tn; $corrNota[$i] = $c.nota; $ok = $true; break } } }
+      } else {
+        for ($i = 0; $i -lt $vs.Count; $i++) { if (-not $vs[$i].num -and -not $asig.ContainsKey($i) -and (Norm (Limpio $vs[$i].cliente)) -eq (Norm (Limpio $c.venta))) { $asig[$i] = $tn; $via[$i] = 'corrección'; $corrNota[$i] = $c.nota; $ok = $true; break } }
+      }
+    }
+  }
+  if ($ok) { $vistoNum[$tn] = 1; $corrAplicadas++ } else { Write-Warning "Corrección sin aplicar: pedido $tn ($($c.accion) $($c.venta))" }
+}
 for ($i = 0; $i -lt $vs.Count; $i++) {
-  if ($vs[$i].num -or $vs[$i].PSObject.Properties['pzs']) { continue }
+  if ($vs[$i].num -or $vs[$i].PSObject.Properties['pzs'] -or $asig.ContainsKey($i)) { continue }
   $c = ClaveNombre $vs[$i].cliente
-  if ($c -and $porNombre.ContainsKey($c) -and $porNombre[$c].Count -eq 1) { $n = $porNombre[$c][0]; $porNombre.Remove($c); $asig[$i] = $n; $via[$i] = 'nombre'; $vistoNum[$n] = 1; $cruceNombre++ }
+  if ($c -and $porNombre.ContainsKey($c) -and $porNombre[$c].Count -eq 1 -and -not $vistoNum.ContainsKey($porNombre[$c][0])) { $n = $porNombre[$c][0]; $porNombre.Remove($c); $asig[$i] = $n; $via[$i] = 'nombre'; $vistoNum[$n] = 1; $cruceNombre++ }
 }
 for ($i = 0; $i -lt $vs.Count; $i++) {
   $n = "$($vs[$i].num)"
-  if ($n -and $porNum.ContainsKey($n) -and -not $vistoNum.ContainsKey($n) -and (Coinciden $vs[$i].cliente $porNum[$n])) { $asig[$i] = $n; $vistoNum[$n] = 1 }
+  if ($n -and -not $asig.ContainsKey($i) -and $porNum.ContainsKey($n) -and -not $vistoNum.ContainsKey($n) -and (Coinciden $vs[$i].cliente $porNum[$n])) { $asig[$i] = $n; $vistoNum[$n] = 1 }
 }
 for ($i = 0; $i -lt $vs.Count; $i++) {
   $n = "$($vs[$i].num)"; if ($n -notmatch '^\d+$' -or $asig.ContainsKey($i) -or -not $vs[$i].cliente) { continue }
@@ -437,7 +470,9 @@ for ($i = 0; $i -lt $vs.Count; $i++) {
   $prod = if ($v.producto) { $v.producto } else { (($ps | ForEach-Object { $_.producto } | Where-Object { $_ } | Select-Object -Unique) -join ', ') }
   $sem = SemanaDe $v
   $falta = @()
-  if (-not $v.num) { $falta += $(if ($viaI) { 'N° (cruzado por nombre)' } elseif ($v.PSObject.Properties['pzs']) { 'sin N° (pedido armado desde el taller)' } else { 'N° pedido' }) }
+  if ($corrNota.ContainsKey($i)) { $falta += ('corrección: ' + $(if ($corrNota[$i]) { $corrNota[$i] } else { "pedido $numT del taller" })) }
+  if ($v.PSObject.Properties['corrTaller'] -and -not "$($v.valor)") { $falta += 'valor' }
+  if (-not $v.num) { $falta += $(if ($viaI -eq 'corrección') { 'N° según el taller' } elseif ($viaI) { 'N° (cruzado por nombre)' } elseif ($v.PSObject.Properties['pzs']) { 'sin N° (pedido armado desde el taller)' } else { 'N° pedido' }) }
   if ("$($v.nota)" -eq 'valor estimado desde el taller') { $falta += 'valor estimado desde el taller' }
   if ($v.PSObject.Properties['marcaNombre']) { $falta += ('en PIXEL: ' + $v.marcaNombre + ' (revisar)') }
   elseif ($v.fuente -eq 'taller' -and (Palabras $v.cliente).Count -lt 2) { $falta += 'apellido' }
@@ -522,6 +557,7 @@ $general = @(
   "Contactos de Shopify: $deShopify ventas completaron correo o celular con el cliente de Shopify del mismo nombre (marcado para revisar).",
   "Dic 2025 - abr 2026 no traen fecha de venta: la semana sale del día de la boleta o factura en Wasabil ($porBoleta casos, «semana según documento»). Si el documento salió en una tanda de regularización (8+ el mismo día) o en otro mes, no se usa ($tanda en tanda).",
   "Semana: la del día de venta o la que anotó la planilla/el taller. Cuando no había, se tomó la del N° de pedido más cercano del mismo mes ($estimadas casos, «Falta» dice «semana estimada»).",
+  "Correcciones revisadas a mano (correcciones-taller-2025-2026.csv): $corrAplicadas pedidos del taller resueltos. $corrVentas ventas que no estaban en ninguna planilla se agregaron desde el taller; $corrNo pedidos no eran venta (reposición o pieza repetida). «Falta» dice «corrección: …» en cada fila tocada.",
   'Montos: valor del producto con IVA según la planilla; «Total» incluye envío cuando la planilla lo traía. Vacío = la planilla no lo tenía, no es cero.',
   "Respaldo de Gestión usado: $($resp.Name).")
 $comunes = @($general | Where-Object { $_ -match '^(PIXEL|Pagos|Mercado Pago|Contactos de Shopify|Semana:|Montos)' })

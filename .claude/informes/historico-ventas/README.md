@@ -38,6 +38,12 @@ estimado (marcado). El total anual calza con `serie_bruta` 2024 de `resumen-anua
 por Wasabil. Cliente de una sola palabra («SONIA»): se completa con PIXEL (mismo nombre, mes ±1, monto ±15 %, único candidato) o
 con un link de Mercado Pago que lo nombre si cubre 90-115 %; todo marcado para revisar.
 
+Correcciones revisadas a mano: `correcciones-taller-2025-2026.csv` (`taller;accion;venta;mes;cliente;valor;nota`, en
+`Casa Zaru Planillas\historico`, privado). `misma_venta` amarra un pedido del taller a una venta (por N° o por el nombre exacto
+de una venta sin N°), `no_venta` lo saca de «Taller sin venta» (reposición, pieza repetida) y `es_venta` agrega una venta que no
+estaba en ninguna planilla, con el valor si se conoce. Ganan sobre el cruce automático y quedan marcadas «corrección: …».
+Notas sin punto y coma. Primera tanda el 04-12-2026: de 39 pedidos sin venta quedaron 3.
+
 Contactos de Shopify: `shopify-clientes-faltantes.csv` (`nombre;correo;celular`, en `Casa Zaru Planillas\historico`), sacado
 con el conector de Shopify en solo lectura buscando por nombre; el script lo lee solo si existe.
 
