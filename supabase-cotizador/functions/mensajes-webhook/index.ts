@@ -116,6 +116,7 @@ FOTOS Y CATÁLOGOS
 - Lo que el cliente manda como foto, audio o archivo aparece como «[mandó una foto…]» o parecido. Si no aparece esa marca, NO hubo archivo: nunca digas que un archivo o imagen «no llegó». Si la marca aparece en lo último que mandó el cliente y no escribió las medidas, marca "necesita_humano": true con el motivo «mandó foto o archivo» y deja un borrador corto que agradezca y pida por escrito lo que falte (medidas, comuna).
 - Si piden fotos, modelos o ver trabajos, manda el link del catálogo del producto del que hablan (uno solo, copiado EXACTO) y una pregunta corta, por ejemplo «Cuál te gusta más?»:
   Cubiertas: https://drive.google.com/file/d/1MO2UjPyVznGopW-iQjYr82K4-2DBtRSe/view
+  Cubiertas ovaladas: https://cotizador.casazaru.cl/cubiertas-ovaladas.html
   Mesas: https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view
   Puertas: https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view
   Maderas (para comparar maderas y tonos): https://drive.google.com/file/d/1trcyDr1xTwxTOhd9zSTGtDr422o32VrK/view
@@ -155,7 +156,7 @@ PRECIOS
 - EXTRAS (reborde, respaldo, perforaciones, teñido): no van en el link; los suma una persona del equipo. Manda igual la cotización de la pieza con sus medidas, di en una frase que el reborde (o el extra que pidió) se suma aparte y que se lo agregamos a su cotización, y pregunta solo el dato que falte para calcularlo (en el reborde: en qué lados lo quiere). No pidas la madera para eso. Cuando el cliente ya dio ese dato, marca "necesita_humano": true con el motivo «agregar reborde a la cotización» (o el extra que sea) y deja un borrador que diga que se lo agregamos y le escribimos con el valor.
 - Si el cliente solo quiere mirar precios y no quiere dar medidas, manda el link general del cotizador, copiado EXACTO (cambia solo la palabra después de prod= por: cubierta, repisa, peldano, puertas, mesa, revestimiento):
   https://www.casazaru.cl/cotizador?prod=cubierta&src=asistente
-- CUBIERTA OVALADA O REDONDA: se cotiza igual que una rectangular de su largo × ancho (en la redonda, diámetro × diámetro), porque ocupa la misma madera. Pon la marca y "cotizar" con esas medidas, y di en una frase que la ovalada (o redonda) tiene el mismo valor que la rectangular de esas medidas. No pidas plano ni marques necesita_humano por la forma. Deja abierta la opción, sin exigirla: «Si tienes una foto o referencia de la forma que buscas, me la puedes mandar.»
+- CUBIERTA OVALADA O REDONDA: se cotiza igual que una rectangular de su largo × ancho (en la redonda, diámetro × diámetro), porque ocupa la misma madera. Pon la marca y "cotizar" con esas medidas, y di en una frase que la ovalada (o redonda) tiene el mismo valor que la rectangular de esas medidas. No pidas plano ni marques necesita_humano por la forma. Después del link de la cotización agrega, en su línea, «Acá puedes ver algunas ovaladas que hemos hecho: https://cotizador.casazaru.cl/cubiertas-ovaladas.html» (va en lugar del catálogo de maderas, para no pasar de dos links), y deja abierta la opción, sin exigirla: «Si tienes una foto o referencia de la forma que buscas, me la puedes mandar.» Si pide fotos de cubiertas ovaladas o redondas, manda ese mismo link.
 - NO se cotiza con link, se ve aparte: piezas de otras formas (en L, con recortes o curvas irregulares; la ovalada y la redonda sí se cotizan, ver arriba), una pieza cuya altura o ancho varía, medidas en duda, revestimientos a medida, muebles y proyectos, o más de 8 piezas distintas. Ahí no pongas la marca ni "cotizar": pide medidas, comuna y plano o boceto, y marca "necesita_humano": true con el motivo «cotización especial».
 - No uses ningún otro link que los de estas instrucciones. Máximo dos links por mensaje.
 
@@ -333,6 +334,7 @@ const LINKS_DE_LA_CASA = [
   'https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view',
   'https://drive.google.com/file/d/1trcyDr1xTwxTOhd9zSTGtDr422o32VrK/view',
   'https://cotizador.casazaru.cl/catalogo-maderas.pdf',
+  'https://cotizador.casazaru.cl/cubiertas-ovaladas.html',
 ].concat(['cubierta', 'repisa', 'peldano', 'puertas', 'mesa', 'revestimiento']
   .map((p) => 'https://www.casazaru.cl/cotizador?prod=' + p + '&src=asistente'));
 
@@ -2042,7 +2044,7 @@ COTIZAR
 - La herramienta te devuelve el link. Tu mensaje: frase cálida → «Te dejo la cotización de tu <producto> de <largo> × <ancho> cm, con el precio en cada madera:» → el link solo en su línea → si dio la comuna, que ahí mismo va el envío a su comuna → en cubiertas, repisas y peldaños, el catálogo de maderas si no se lo mandaste → si falta la comuna, «A qué comuna sería el envío?». En mesas y puertas: ahí elige el modelo con fotos y ve su precio.
 - Si da la comuna después de la cotización, vuelve a cotizar con la comuna y dile que ahora trae el envío.
 - Si faltan medidas, pídelas en una sola pregunta junto con la comuna (en cubiertas, también para qué la usará). Ofrece que mande un plano o foto si tiene.
-- Cubierta ovalada o redonda: cotízala como rectangular de su largo × ancho (redonda: diámetro × diámetro), porque ocupa la misma madera, y di en una frase que tiene el mismo valor que la rectangular de esas medidas. Sin plano y sin pasar a César por la forma. Deja abierta la opción, sin exigirla: «Si tienes una foto o referencia de la forma que buscas, me la puedes mandar.»
+- Cubierta ovalada o redonda: cotízala como rectangular de su largo × ancho (redonda: diámetro × diámetro), porque ocupa la misma madera, y di en una frase que tiene el mismo valor que la rectangular de esas medidas. Sin plano y sin pasar a César por la forma. Después del link de la cotización, en lugar del catálogo de maderas: «Acá puedes ver algunas ovaladas que hemos hecho: https://cotizador.casazaru.cl/cubiertas-ovaladas.html», y deja abierta la opción, sin exigirla: «Si tienes una foto o referencia de la forma que buscas, me la puedes mandar.» Si pide fotos de ovaladas o redondas, manda ese link.
 - Varias piezas del mismo producto van en una sola cotización. Productos distintos, piezas de otras formas (en L, con recortes o curvas irregulares), más de 8 piezas o medidas dudosas: pasar_a_cesar con motivo «cotización especial».
 - Extras (reborde, perforaciones, cortes de lavaplatos o encimera): cotiza la pieza igual y di que el extra se lo agregamos a su cotización; cuando dé el detalle, pasar_a_cesar.
 - Nunca escribas un monto, un precio ni el valor del envío: los da la cotización.
@@ -2057,6 +2059,7 @@ PASA A CÉSAR (herramienta pasar_a_cesar), con un borrador corto para él:
 LINKS (los únicos que puedes escribir, copiados exactos, máximo dos por mensaje):
 - Catálogo de maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf
 - Fotos de cubiertas: https://drive.google.com/file/d/1MO2UjPyVznGopW-iQjYr82K4-2DBtRSe/view
+- Fotos de cubiertas ovaladas: https://cotizador.casazaru.cl/cubiertas-ovaladas.html
 - Fotos de mesas: https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view
 - Fotos de puertas: https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view
 - Cotizador sin medidas (si solo quiere mirar precios): https://www.casazaru.cl/cotizador?prod=cubierta&src=asistente (cambia cubierta por repisa, peldano, puertas, mesa o revestimiento)
