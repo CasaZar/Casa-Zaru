@@ -28,7 +28,8 @@ el borrador que acabas de mostrar.
 - Cubierta → preguntar el uso antes de cotizar. Mesa → interior o exterior. Nunca pedir la madera.
   Pedir siempre la comuna. Restaurante/varias unidades → cuántas.
 - Con precio: una frase cálida según el proyecto → link «con el precio en cada madera» → envío en
-  pesos → catálogo de maderas https://cotizador.casazaru.cl/catalogo-maderas.pdf. Corto: no listar
+  pesos → catálogo de maderas https://casazaru.cl/catalogo-maderas (desde el 03-12; ya no el PDF
+  del cotizador). Corto: no listar
   todas las maderas. Si el cliente pregunta «cuál es el precio?» directo, dar la cifra de
   referencia (transferencia y tarjeta) y el total con envío, no mandarlo al link.
 - Catálogo de mesas, cubiertas y puertas: links de Drive (memoria «Catálogos en Drive»).
@@ -85,9 +86,29 @@ El último mensaje es del cliente. Al mostrar el resultado, cambiar los links po
 (c=SIMULADO): nunca mandarlo.
 
 ## Paso 4 · Cotizar (si hace falta)
+**Antes de cotizar, mirar qué tiene ya ese número** (puede estar cotizando César en paralelo):
+```sql
+select numero, cliente, contacto, producto, total_bajo, user_email, registrada_por, fecha_creacion
+from cotizaciones where contacto like '%<últimos 4>%' and not eliminada order by fecha_creacion desc limit 5
+```
+- Un cliente puede tener **varias cotizaciones** con el mismo número (otra medida, otro producto,
+  una versión con corte): eso está bien y se cotiza.
+- Lo que no se hace: repetir la misma cotización que César acaba de guardar (el 04-12 la CL-1226-077
+  salió un minuto después de las 075/076 de César y hubo que eliminarla), ni crear un «cliente
+  nuevo» con ese número escrito distinto. Usar el **mismo nombre y el mismo formato de teléfono**
+  que ya tiene (`+56 9 XXXX XXXX`), para que el panel lo junte con sus otras cotizaciones.
+- Si César guardó una hace minutos, no cotizar: avisar y dejarle el chat.
+
 En https://cotizador.casazaru.cl/?pro=zr&por=claude (detalle en la memoria «Cotizaciones de
-Claude»): llenar, guardar con «Guardar y copiar link», y leer el link y los totales por SQL
-(MCP supabase-cotizador, solo lectura):
+Claude»). Trampas del formulario:
+- **WhatsApp:** al enfocar pone solo «+56 9 »; escribir únicamente los 8 dígitos («6787 4854»). Si se
+  escribe el número completo queda «+56 9 +56 9 …». Revisar el valor por JS antes de guardar.
+- **Comuna:** el formulario recuerda la de la cotización anterior y lo que escribes se pega al lado
+  («La Reina · SantiaaTalca»). Seleccionar todo y borrar antes de escribir, y elegir la comuna de la
+  lista de sugerencias (botón).
+- Revisar todos los campos por JS (`input` con valor visible) antes de «Guardar y copiar link».
+
+Guardar y leer el link y los totales por SQL (MCP supabase-cotizador, solo lectura):
 ```sql
 select numero, cliente, link, total_bajo, total_alto from cotizaciones where numero like '%CL-1226-0XX%'
 ```
