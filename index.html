@@ -1492,6 +1492,11 @@ tr.fin-no-venta:hover td { opacity:1; }
 .ini-fila .m { font-size: 14px; font-weight: 600; white-space: nowrap; margin-right: 2px; }
 .ini-acc { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--z-borde); border-radius: 4px; background: #fff; font-size: 14px; color: var(--z-tinta); white-space: nowrap; flex-shrink: 0; text-decoration: none; }
 .ini-acc.pri { background: var(--z-terra); border-color: var(--z-terra); color: #fff; }
+/* Avisos: «Ya avisé» y «Cambiar fecha» al lado de Escribir (05-12-2026) */
+.ini-bts { display: flex; gap: 6px; flex-shrink: 0; }
+.ini-acc.on { border-color: var(--z-tinta); }
+.ini-fecha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 12px 62px; font-size: 13px; color: var(--z-sec); }
+.ini-fecha input[type=date] { height: 40px; padding: 0 8px; border: 1px solid var(--z-borde); border-radius: 4px; font-size: 14px; background: #fff; color: var(--z-tinta); }
 .ini-vacio { padding: 18px 14px; font-size: 14px; color: var(--z-sec); }
 .ini-mas { display: block; margin: 0 auto; border: 0; background: none; font-size: 13px; color: var(--z-sec); padding: 12px 8px 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--z-borde); }
 /* el mes */
@@ -1529,6 +1534,11 @@ tr.fin-no-venta:hover td { opacity:1; }
   .ini-n .v { font-size: 18px; }
   .ini-seg { display: grid; grid-auto-flow: row; grid-template-columns: var(--cols); }
   .ini-seg button { padding: 0 4px; font-size: 13px; }
+  /* Con dos o tres botones no caben al lado del nombre: bajan a su propia línea. */
+  .ini-fila.varios { flex-wrap: wrap; }
+  .ini-fila.varios .ini-bts { width: 100%; padding-left: 48px; }
+  .ini-fila.varios .ini-bts .ini-acc { flex: 1; justify-content: center; padding: 0 8px; }
+  .ini-fecha { padding-left: 62px; }
 }
 
 
@@ -38516,30 +38526,94 @@ function _dashItems(){
   items.sort(function(a,b){return a.prio-b.prio||a.orden-b.orden||Number(a.num||0)-Number(b.num||0);});
   return items;
 }
+var dashFechaAbierta=null;   // pedido con el selector de «Cambiar fecha» abierto
 function _dashFila(it){
-  var nq='\''+esc(it.num)+'\'',acc;
+  var nq='\''+esc(it.num)+'\'',acc,varios=false,editor='';
   if(it.acc==='cobrar'){
     acc='<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button>';
   }else if(it.acc==='escribir'){
-    var cel=_celDePedido(it.num);
+    var cel=_celDePedido(it.num),aq='\''+esc(it.avisoId)+'\'';
     // Escribir abre WhatsApp con el mensaje listo y marca el aviso, igual que
     // «Abrir WhatsApp» en Seguimiento (marcarAviso → el mismo check).
-    acc=cel
-      ?'<a class="ini-acc pri" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(it.msg)+'" onclick="dashAvisado('+nq+',\''+esc(it.avisoId)+'\')">Escribir</a>'
-      :'<button type="button" class="ini-acc" onclick="irACargarCelular('+nq+')">Falta celular</button>';
+    // «Ya avisé» marca el mismo check sin abrir WhatsApp (le avisó por otro lado),
+    // y en un cambio de fecha se puede volver a mover el envío desde acá (05-12-2026).
+    var abierto=it.avisoId==='cambio'&&dashFechaAbierta===it.num;
+    acc='<div class="ini-bts">'+
+      '<button type="button" class="ini-acc" onclick="dashYaAvise('+nq+','+aq+')">Ya avisé</button>'+
+      (it.avisoId==='cambio'?'<button type="button" class="ini-acc'+(abierto?' on':'')+'" onclick="dashAbrirFecha('+nq+')">Cambiar fecha</button>':'')+
+      (cel
+        ?'<a class="ini-acc pri" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(it.msg)+'" onclick="dashAvisado('+nq+','+aq+')">Escribir</a>'
+        :'<button type="button" class="ini-acc" onclick="irACargarCelular('+nq+')">Falta celular</button>')+
+      '</div>';
+    varios=true;
+    if(abierto){
+      var o=orders.find(function(x){return String(x.num||'')===String(it.num);})||{};
+      editor='<div class="ini-fecha">Nuevo día de envío'+
+        '<input type="date" id="dash-fecha-in" value="'+esc(o.dia_envio||'')+'">'+
+        '<button type="button" class="ini-acc pri" id="dash-fecha-ok" onclick="dashGuardarFecha('+nq+')">Guardar</button>'+
+        '<button type="button" class="ini-acc" onclick="dashAbrirFecha(null)">Cancelar</button></div>';
+    }
   }else{
     acc='<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button>';
   }
-  return'<div class="ini-fila'+(it.rojo?' rojo':'')+'">'+
+  return'<div class="ini-fila'+(it.rojo?' rojo':'')+(varios?' varios':'')+'">'+
     '<div class="ini-ico">'+_ICO_INI[it.ic]+'</div>'+
     '<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+esc(_nomCorto(it.nombre))+'</div><div class="d">'+esc(it.desc)+'</div></div>'+
     (it.monto?'<div class="m">'+fmtCLP(it.monto)+'</div>':'')+
-    acc+'</div>';
+    acc+'</div>'+editor;
 }
 function dashAvisado(numStr,avisoId){
   marcarAviso(numStr,avisoId);
   // Después del clic: si la fila se borra durante el clic, el enlace puede no abrirse.
   setTimeout(renderDash,400);
+}
+async function dashYaAvise(numStr,avisoId){
+  var o=orders.find(function(x){return String(x.num||'')===String(numStr);});
+  if(!o||(o.checks&&o.checks[avisoId]))return;
+  await toggleCheck(numStr,avisoId);   // el mismo check de Seguimiento (PATCH + historial)
+  if(o.checks&&o.checks[avisoId])showToast('✓ Marcado como avisado · #'+numStr);
+  renderDash();
+}
+function dashAbrirFecha(numStr){
+  dashFechaAbierta=numStr&&dashFechaAbierta!==numStr?String(numStr):null;
+  renderPara();
+  var el=document.getElementById('dash-fecha-in');if(el)el.focus();
+}
+// Mover el envío desde «Para hoy»: lo mismo que el reporte de envíos (aplicarReporte),
+// con PATCH. Si el cliente todavía no sabía del cambio anterior, la fecha «de antes»
+// sigue siendo la que él conoce, no la intermedia que nunca se le contó.
+async function dashGuardarFecha(numStr){
+  var o=orders.find(function(x){return String(x.num||'')===String(numStr);});if(!o||!DB_URL)return;
+  var nuevo=(document.getElementById('dash-fecha-in')||{}).value||'';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(nuevo)){showToast('Elige el nuevo día de envío',true);return;}
+  var prev=o.dia_envio||'';
+  if(nuevo===prev){dashAbrirFecha(null);return;}
+  var ch0=o.checks||{},cf=o.cambio_fecha;
+  var conoce=cf&&cf.anterior&&!ch0.cambio?cf.anterior:prev;
+  var sem=semanaDeFecha(nuevo);
+  var checks=Object.assign({},ch0);
+  if(prev)avisosQueReabre(prev,nuevo).forEach(function(id){checks[id]=false;});
+  var patch={num:String(numStr),dia_envio:nuevo,semana:sem,checks:checks};
+  if(conoce&&conoce!==nuevo){checks.cambio=false;patch.cambio_fecha={anterior:conoce,nueva:nuevo,fecha:todayStr};}
+  else checks.cambio=true;   // volvió a la fecha que el cliente ya tenía: no hay nada que contarle
+  var btn=document.getElementById('dash-fecha-ok');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+  pendingOps++;setSyncState('syncing');
+  try{
+    await api('pedidos/'+numStr,'PATCH',patch);
+    Object.assign(o,patch);
+    // Producción es la fuente de verdad de la semana: se corrige ahí también.
+    var p=prodOrders.find(function(z){return String(z.pedido||'')===String(numStr);});
+    if(p&&normalizeSemana(p.envio)!==sem){p.envio=sem;await saveProdOrder(p);}
+    logHistorial(numStr,'Para hoy: envío movido del '+(prev||'—')+' al '+nuevo);
+    setSyncState('online');
+    showToast('✓ #'+numStr+' sale el '+fechaLarga(nuevo));
+    dashFechaAbierta=null;
+  }catch(e){
+    setSyncState('offline');showToast('No se guardó el cambio de fecha: '+e.message,true);
+    if(btn){btn.disabled=false;btn.textContent='Guardar';}
+    return;
+  }finally{pendingOps--;}
+  renderSeg();renderProd();renderDash();
 }
 function setDashFiltro(f){dashFiltro=f;dashVerTodo=false;renderPara();}
 function renderPara(){
