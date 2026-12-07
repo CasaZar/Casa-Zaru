@@ -1,6 +1,6 @@
 ---
 name: conciliacion
-description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza la cartola BCI 7175 y Mercado Pago contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué plata entró sin dueño; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
+description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza las cartolas del día (BCI 7175, Banco de Chile y Visa) y Mercado Pago contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué plata entró sin dueño; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
 ---
 
 # Conciliación semanal — pagos vs Finanzas vs documentos
@@ -15,10 +15,27 @@ cuenta** — ver "Límites".
 
 | Qué | De dónde | Notas |
 |---|---|---|
-| Cartola BCI cuenta 7175 (Muvale Diseño SpA) | `Descargas\*Movimientos_Detallado_Cuenta_7175*.xlsx` | la trae el usuario; si no está, pedirla |
-| Mercado Pago | export de actividad (csv/xlsx) o pantallazos | ver 0.1 |
+| Cartola BCI cuenta 7175 (Muvale Diseño SpA) | bajada **hoy** del banco en vivo (ver 0.0) → `Descargas\*Movimientos_Detallado_Cuenta_7175*.xlsx` | la de Descargas solo si es de hoy |
+| Banco de Chile (cuenta FAN, cuenta 42159, Visa empresa) | bajadas **hoy** del portal empresas (ver 0.0) → `cartola*.xls`, `MovimientosNoFacturados*.xls` | sobre todo gastos; van a la pestaña Banco (ver 1.1) |
+| Mercado Pago | actividad en vivo, export (csv/xlsx) o pantallazos | ver 0.1 |
 | Finanzas | en vivo desde Chrome (preferido) o respaldo de Drive | ver 0.2 |
-| Documentos emitidos | los campos `doc1_*`/`doc2_*` de Finanzas | Wasabil MCP solo para mirar un documento puntual |
+| Documentos emitidos | los campos `doc1_*`/`doc2_*`/`doc3_*` de Finanzas | Wasabil MCP solo para mirar un documento puntual |
+
+### 0.0 Cartolas del día, en vivo (lo pidió el usuario el 05-12-2026)
+El insumo son los movimientos **de hoy**. Si la cartola más nueva de Descargas es
+anterior a hoy, no conformarse con ella ni con los avisos de Gmail (sirven solo de
+apoyo): abrir de entrada, en Chrome, BCI empresas, Banco de Chile empresas y
+Mercado Pago, y pedir al usuario que inicie sesión (Claude nunca escribe claves).
+Si Mercado Pago abre en la cuenta de otro negocio, pedirle que la cambie a la de
+Casa Zaru; no cerrar sesión por él.
+- **BCI:** «Mis movimientos» no deja leer el texto con `get_page_text`. Usar
+  **Descargar → Excel detallado**.
+- **Banco de Chile:** son **tres** fuentes y hay que bajar las tres. Están la cuenta
+  FAN 75243-30 (la que se mueve), la cuenta 42159 (casi sin movimientos, pero se
+  revisa) y la tarjeta Visa empresa: «Saldos y movimientos no facturados» y, si el
+  periodo lo pide, «Movimientos facturados». En Saldos y Movimientos, el selector
+  de cuenta cambia la cuenta y el ícono de descarga abre el menú → **Excel**.
+- Al terminar, cerrar las pestañas de los bancos.
 
 ⚠️ En Descargas hay archivos de **otros negocios del usuario** (Chilenidad,
 Puerto Octay, Gastronómica Valenzuela, Chile Lindo, `mercadopago_settlement*.csv`,
@@ -75,6 +92,28 @@ $sk = "C:\Users\dell\Casa Zaru - Claude\.claude\skills\conciliacion\scripts"
 `-Desde`: el día siguiente a la última conciliación (o 1 del mes anterior la
 primera vez). Aun así revisar los pedidos con saldo de semanas anteriores.
 
+### 1.1 Gastos a la pestaña Banco de la planilla del mes (siempre)
+`C:\Users\dell\Casa Zaru Planillas\cargar-cartolas.ps1` manda los **pagos
+salientes** de BCI, Banco de Chile y Visa a la pestaña «Banco» de la planilla
+de gastos del mes, cruzados contra las facturas recibidas. Es idempotente:
+correrlo dos veces no duplica. Trampas:
+- Toma solo el `cartola*.xls` **más nuevo** del Banco de Chile. Si se bajó la
+  42159 después de la FAN, la FAN queda fuera. Copiar a una carpeta del
+  scratchpad solo la FAN, las BCI y la Visa, y correr con `-Descargas <carpeta>`.
+  En PowerShell las variables no distinguen mayúsculas: `$d` y `$D` son la
+  misma, así que hay que usar nombres distintos para origen y destino.
+- Correr primero con `-Simular` y revisar el conteo y el total; después sin
+  `-Simular`.
+- Las filas nuevas quedan **desde la fila ~1000**, debajo de las filas vacías
+  con casilla, no pegadas a las primeras. Verificar con `get_values` ese tramo y
+  avisarle al usuario que ordene por fecha.
+- **«Cargo Por Pago Tc»** es el pago de la Visa, no un gasto. Va «Sin factura
+  OK» para no contar dos veces los cargos de la tarjeta.
+- **Posibles duplicados:** dos pagos iguales en días seguidos que calzan con la
+  **misma** factura. Reportarlos: o falta una factura o el banco cobró dos veces.
+- Sueldos y honorarios salen «❌ Falta factura»: corresponde «Sin factura OK».
+- Mercado Pago todavía no lo lee: decirlo en la cobertura.
+
 ## 2. Reglas de cruce (aprendidas, no adivinar)
 
 > El repo es **público**: acá no van nombres de clientes ni montos reales. Los
@@ -108,6 +147,12 @@ primera vez). Aun así revisar los pedidos con saldo de semanas anteriores.
   Deducido = inferencia (ej. dentro de un depósito de Flow) — **decirlo así**.
 - **Pagos de más/menos chicos** (unos cientos o miles de pesos): reportar, no
   "arreglar" el total.
+- **Pagó menos porque desistió de algo** (una pieza, una pata, un accesorio):
+  no es un pago de menos ni un saldo por cobrar. Con el ok del usuario, se baja
+  el total **y todos los campos que dependen de él** en el mismo PATCH:
+  `total`, `val_prod`, `sin_com`, `sin_iva`, `neto_recibido`, `abono_monto`,
+  `saldo_monto`. Además `venta_total` en `costos/<num>` y una nota en el historial
+  explicando el motivo.
 - **Campos mal usados:** un pago escrito en *Envío* en vez de en un abono infla el
   total y crea un saldo fantasma. Si el total de un pedido cambió desde la última
   conciliación, revisar `val_envio`.
@@ -141,8 +186,9 @@ Documento emitido **sin pago visible** → reportarlo aparte.
 Números **siempre del script o de un cálculo** (PowerShell), nunca de cabeza.
 Formato, en este orden y corto:
 
-1. **Cobertura** — cartola desde/hasta, MP desde/hasta (y si son pantallazos),
-   Finanzas en vivo o respaldo de las HH:MM.
+1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP),
+   desde/hasta y si es del día; MP: si son pantallazos. Finanzas en vivo o
+   respaldo de las HH:MM.
 2. **Pagos por marcar** — `Pedido | Cliente | Pago (fecha, fuente) | Cómo dejarlo
    en Finanzas (abonoN = $X) | Saldo nuevo`, con ⚠️ donde hay que reordenar
    abonos (sección 3). Total al pie.
@@ -183,14 +229,21 @@ Reportar solo lo que no calza.
   `_guardarFinanzasFirme`, dejar nota con `logHistorial` y releer para confirmar.
 - **No emitir** boletas/facturas por iniciativa propia: el botón de Finanzas manda
   documentos REALES al SII. Si el usuario pide explícitamente que Claude emita
-  (pasó el 28-09), hacerlo desde su sesión en Chrome replicando `toggleFinDoc`
-  sin los `confirm()` (bloquean la extensión): releer del servidor → marcar
-  `docN_procesando` → `_tomarCandadoDocumento` → POST a `WASABIL_FN_URL` →
-  `_aplicarResultadoWasabil` + `_guardarFinanzasFirme` → cerrar/soltar candado
-  o `_seguirEmisionEnCola` si queda en cola. Monto con `_montoSugeridoDoc`,
-  glosa "Abono" (doc 1) / "Saldo final" (doc 2). Reglas:
+  (pasó el 28-09 y el 05-12), hacerlo desde su sesión en Chrome llamando a la
+  **propia** `toggleFinDoc`, con `window.confirm` devolviendo `true` solo durante
+  esa llamada, porque los `confirm()` bloquean la extensión. Así se usa el camino
+  real de la app (candado, cola y guardado) y no una copia a mano:
+  ```js
+  const _c=window.confirm;window.confirm=()=>true;
+  try{await toggleFinDoc('<num>',<docN>,{monto:<monto>,detalle:'Abono'|'Saldo final'});}
+  finally{window.confirm=_c;}
+  ```
+  Monto con `_montoSugeridoDoc`; glosa «Abono» para el doc 1 y «Saldo final»
+  para el último. Reglas:
   - **De a uno por llamada**: el extractor corta a los 45 s y cada emisión
-    tarda ~15–20 s. Dejar la pestaña abierta mientras haya documentos en cola.
+    tarda **40–80 s** (medido el 05-12). Queda en la cola del SII y la app la
+    sigue sola (`_seguirEmisionEnCola`). Dejar la pestaña abierta mientras haya
+    documentos en cola.
   - Si una llamada se corta o la extensión se desconecta, **no reintentar a
     ciegas**: mirar si el pedido quedó con `docN_procesando` o con fila en
     `gestion_documentos`. Sin candado = Wasabil nunca se llamó = seguro reintentar.
