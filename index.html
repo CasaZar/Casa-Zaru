@@ -944,6 +944,27 @@ body.rol-vendedor #page-cli tbody td:nth-child(6),
 body.rol-vendedor #page-cli tbody td:nth-child(9),
 body.rol-vendedor #cli-stats .stat-card:nth-child(3),
 body.rol-vendedor #cli-stats .stat-card:nth-child(4) { display:none !important; }
+/* ── FICHA DEL CLIENTE (07-12-2026): todo lo de un cliente y sus pedidos en una
+   tarjeta, con los botones que antes estaban repartidos en Producción y Finanzas. ── */
+#cli-cards { display:none; }
+@media (max-width: 700px) { #page-cli .table-card { display:none; } #cli-cards { display:block; } }
+.cli-card { background:var(--surface);border:1px solid var(--border-md);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer; }
+.cli-card .cn { font-weight:600;color:var(--text);font-size:14px; }
+.cli-card .cs { font-size:12px;color:var(--text-3);margin-top:2px; }
+.cli-nom { cursor:pointer; } .cli-nom:hover { text-decoration:underline; }
+.fc-sec { border-top:1px solid var(--border-md);margin-top:12px;padding-top:10px; }
+.fc-tit { font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px; }
+.fc-fila { display:flex;align-items:center;gap:8px;font-size:13.5px;padding:3px 0;color:var(--text); }
+.fc-fila .fc-t { flex:1;min-width:0;word-break:break-word; }
+.fc-mini { border:none;background:var(--surface2);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--text-2);cursor:pointer;white-space:nowrap;text-decoration:none; }
+.fc-ped { background:var(--surface2);border-radius:10px;padding:10px 12px;margin-top:8px; }
+.fc-ped-h { display:flex;justify-content:space-between;align-items:baseline;gap:8px; }
+.fc-plata { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px; }
+.fc-plata div { background:var(--surface);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--text-3); }
+.fc-plata b { display:block;font-size:13.5px;color:var(--text); }
+.fc-acc { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px; }
+.fc-acc button { margin:0;font-size:12.5px;padding:7px 8px; }
+body.rol-vendedor .fc-plata, body.rol-vendedor .fc-solo-admin, body.rol-taller .fc-plata, body.rol-taller .fc-solo-admin { display:none !important; }
 /* La caja son datos de Finanzas, que el vendedor no ve. */
 body.rol-vendedor #dash-caja { display:none !important; }
 /* Finanzas en solo lectura (vendedor): se ve todo, no se toca nada. */
@@ -27354,7 +27375,13 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     </table>
     <div class="empty-state" id="cli-empty" style="display:none"><span class="empty-icon">👥</span>No hay clientes. Los datos se generan desde Finanzas.</div>
   </div></div>
+  <div id="cli-cards"></div>
 </div></div>
+
+<!-- FICHA DEL CLIENTE (07-12-2026): se abre desde Clientes y desde el buscador de arriba -->
+<div class="modal-bg" id="modal-cli-ficha-bg" onclick="if(event.target===this)cerrarFichaCliente()">
+  <div class="modal" style="width:min(560px,100%)" id="cli-ficha"></div>
+</div>
 
 <!-- MODAL FICHA DE UN ÍTEM DE BODEGA -->
 <!-- Solo los campos descriptivos. El stock se corrige por «Ajuste de
@@ -38102,33 +38129,38 @@ function renderGlobalSearch(){
   var q=(document.getElementById('global-search').value||'').trim().toLowerCase();
   var box=document.getElementById('global-results');
   if(!q){box.style.display='none';return;}
-  var results=[];
-  // Pedidos (seguimiento)
-  orders.forEach(function(o){
-    var hay=(o.num||'').toLowerCase().includes(q)||(o.nombre||'').toLowerCase().includes(q)||(o.apellido||'').toLowerCase().includes(q)||(o.producto||'').toLowerCase().includes(q);
-    if(hay)results.push({icon:'📋',label:'#'+(o.num||'—')+' '+(o.nombre||'')+' '+(o.apellido||''),sub:'Avisos a clientes · '+(o.semana||''),page:'seg'});
-  });
-  // Finanzas
+  var results=[],porNum={};
+  // Un resultado por pedido (07-12-2026): abre la ficha del cliente, que junta
+  // Seguimiento, Finanzas y Producción. Antes salían hasta tres filas del mismo
+  // pedido y cada una llevaba a una sección donde había que buscarlo de nuevo.
+  var agregar=function(num,nom,sub){
+    num=String(num||'');if(!num)return;
+    if(!porNum[num]){porNum[num]={label:'#'+num+' '+nom,sub:sub,num:num};results.push(porNum[num]);}
+  };
+  var tiene=function(v){return String(v||'').toLowerCase().includes(q);};
   finRecords.forEach(function(r){
-    var hay=(r.num||'').toLowerCase().includes(q)||(r.nombre||'').toLowerCase().includes(q)||(r.apellido||'').toLowerCase().includes(q)||(r.email||'').toLowerCase().includes(q)||(r.celular||'').toLowerCase().includes(q);
-    if(hay)results.push({icon:'💰',label:'#'+(r.num||'—')+' '+(r.nombre||'')+' '+(r.apellido||''),sub:'Finanzas · '+fmtCLP(r.total),page:'fin'});
+    if(tiene(r.num)||tiene(r.nombre)||tiene(r.apellido)||tiene((r.nombre||'')+' '+(r.apellido||''))||tiene(r.email)||tiene(r.celular)||tiene(r.direccion)||tiene(r.comuna)||tiene(r.razon_social))
+      agregar(r.num,(r.nombre||'')+' '+(r.apellido||''),[r.semana?_titMay(String(r.semana).replace(/^SEMANA\s+/i,'')):'',r.comuna||''].filter(Boolean).join(' · ')||'Ficha del cliente');
   });
-  // Producción
+  orders.forEach(function(o){
+    if(tiene(o.num)||tiene(o.nombre)||tiene(o.apellido)||tiene(o.producto))agregar(o.num,(o.nombre||'')+' '+(o.apellido||''),o.producto||'Ficha del cliente');
+  });
   prodOrders.forEach(function(o){
-    var hay=(String(o.pedido||'')).includes(q)||(o.comprador||'').toLowerCase().includes(q)||(o.apellido||'').toLowerCase().includes(q);
-    if(hay)results.push({icon:'🪵',label:'#'+(o.pedido||'—')+' '+(o.comprador||'')+' '+(o.apellido||''),sub:'Producción · '+(o.envio||''),page:'prod'});
+    if(tiene(o.pedido)||tiene(o.comprador)||tiene(o.apellido))agregar(o.pedido,(o.comprador||'')+' '+(o.apellido||''),o.envio||'Ficha del cliente');
   });
+  results.sort(function(a,b){return Number(b.num)-Number(a.num);});
   // Pixel
   pixelRecords.forEach(function(r){
     var hay=(r.email||'').toLowerCase().includes(q)||(r.fn||'').toLowerCase().includes(q)||(r.ln||'').toLowerCase().includes(q)||(r.order_id||'').toLowerCase().includes(q);
-    if(hay)results.push({icon:'📊',label:(r.fn||'')+' '+(r.ln||'')+' '+(r.email||''),sub:'Pixel · '+(r.order_id||''),page:'pixel'});
+    if(hay&&!porNum[String(r.order_id||'').replace(/^WTSP/,'')])results.push({icon:'📊',label:(r.fn||'')+' '+(r.ln||'')+' '+(r.email||''),sub:'Pixel · '+(r.order_id||''),page:'pixel'});
   });
   if(!results.length){box.style.display='block';box.innerHTML='<div style="padding:12px 16px;font-size:13px;color:var(--z-sec)">Sin resultados para «'+esc(q)+'»</div>';return;}
   results=results.slice(0,12);
   box.style.display='block';
   // Sin emojis (06-11-2026): la sección ya va escrita en la segunda línea.
   box.innerHTML=results.map(function(r,i){
-    return'<div class="gsearch-item" onclick="goToPage(\''+r.page+'\');document.getElementById(\'global-search\').value=\'\';document.getElementById(\'global-results\').style.display=\'none\';" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--z-linea)" onmouseenter="this.style.background=\'var(--z-papel)\'" onmouseleave="this.style.background=\'\'">'+
+    var ir=r.num?'abrirFichaPedido(\''+esc(r.num)+'\')':'goToPage(\''+r.page+'\')';
+    return'<div class="gsearch-item" onclick="'+ir+';document.getElementById(\'global-search\').value=\'\';document.getElementById(\'global-results\').style.display=\'none\';" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--z-linea)" onmouseenter="this.style.background=\'var(--z-papel)\'" onmouseleave="this.style.background=\'\'">'+
       '<div style="font-size:13.5px;font-weight:600;color:var(--z-tinta)">'+esc(r.label)+'</div>'+
       '<div style="font-size:12px;color:var(--z-sec)">'+esc(r.sub)+'</div></div>';
   }).join('');
@@ -38214,12 +38246,18 @@ function renderClientes(){
   var statsEl=document.getElementById('cli-stats');
   if(statsEl)statsEl.innerHTML='<div class="stat-card"><div class="stat-label">Clientes únicos</div><div class="stat-val wood">'+tot+'</div></div><div class="stat-card"><div class="stat-label">Con 2+ pedidos</div><div class="stat-val green">'+multi+'</div></div><div class="stat-card"><div class="stat-label">Facturación total</div><div class="stat-val amber">'+fmtCLP(totalFac)+'</div></div><div class="stat-card"><div class="stat-label">Ticket promedio</div><div class="stat-val">'+fmtCLP(tot?Math.round(totalFac/tot):0)+'</div></div>';
   var tbody=document.getElementById('cli-tbody'),empty=document.getElementById('cli-empty');
-  if(!clientes.length){if(tbody)tbody.innerHTML='';if(empty)empty.style.display='block';return;}
+  var cards=document.getElementById('cli-cards');
+  if(!clientes.length){if(tbody)tbody.innerHTML='';if(cards)cards.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
+  // En el celular la tabla de 11 columnas no se lee: una tarjeta por cliente que abre su ficha.
+  if(cards)cards.innerHTML=clientes.slice(0,200).map(function(c){
+    var sub=[c.pedidos.length>1?c.pedidos.length+' pedidos':'Pedido '+c.ultimoNum,c.ultimaSemana?_titMay(String(c.ultimaSemana).replace(/^SEMANA\s+/i,'')):'',usuarioRol==='admin'?c.ultimoEstado:''].filter(Boolean).join(' · ');
+    return'<div class="cli-card" onclick="abrirFichaPedido(\''+esc(c.ultimoNum)+'\')"><div class="cn">'+esc(c.nombre)+' '+esc(c.apellido)+'</div><div class="cs">'+esc(sub)+'</div></div>';
+  }).join('');
   if(tbody)tbody.innerHTML=clientes.map(function(c){
     var ticket=c.pedidos.length?Math.round(c.total/c.pedidos.length):0;
     var isRecurrente=c.pedidos.length>1;
-    return'<tr><td><div style="font-weight:600;color:var(--text)">'+esc(c.nombre)+' '+esc(c.apellido)+(isRecurrente?'<span style="margin-left:6px;font-size:10px;background:var(--green-dim);color:var(--green);border-radius:4px;padding:2px 6px;font-weight:600">RECURRENTE</span>':'')+'</div></td>'+
+    return'<tr><td><div class="cli-nom" style="font-weight:600;color:var(--text)" onclick="abrirFichaPedido(\''+esc(c.ultimoNum)+'\')" title="Ver ficha">'+esc(c.nombre)+' '+esc(c.apellido)+(isRecurrente?'<span style="margin-left:6px;font-size:10px;background:var(--green-dim);color:var(--green);border-radius:4px;padding:2px 6px;font-weight:600">RECURRENTE</span>':'')+'</div></td>'+
       '<td style="font-size:12px;color:var(--text-3)">'+esc(c.email||'—')+'</td>'+
       '<td style="font-size:12px">'+esc(c.celular||'—')+'</td>'+
       '<td style="text-align:center;font-weight:700;color:var(--brand)">'+c.pedidos.length+'</td>'+
@@ -38231,6 +38269,118 @@ function renderClientes(){
       '<td style="max-width:220px">'+_pastillasDocs(c)+'</td>'+
       '<td style="text-align:center">'+(c.ultimoNum?'<button class="btn-ghost" style="padding:4px 8px;font-size:11px;margin:0;white-space:nowrap" onclick="generarEtiqueta(\''+c.ultimoNum+'\')" title="Etiqueta de envío del pedido '+c.ultimoNum+'">📦</button>':'—')+'</td></tr>';
   }).join('');
+}
+
+// ── FICHA DEL CLIENTE (07-12-2026) ────────────────────────────────────────────
+// Para sacar la dirección, el celular o una etiqueta había que pasar por
+// Producción, Finanzas y Seguimiento («quería la dirección de Pablo Achurra y
+// no está en ningún lado»: estaba en Finanzas, pero ninguna tabla la muestra).
+// La ficha junta al cliente y todos sus pedidos; los botones llaman a las mismas
+// funciones de siempre. No guarda nada propio: solo lee lo que ya existe.
+var fichaCliNum=null;
+function _cliClave(nombre,apellido){return((nombre||'')+(apellido||'')).toLowerCase().replace(/\s/g,'');}
+function abrirFichaPedido(numStr){
+  numStr=String(numStr||'');if(!numStr)return;
+  fichaCliNum=numStr;_cmdEstadoSiFalta();renderFichaCliente();
+  document.getElementById('modal-cli-ficha-bg').classList.add('open');
+}
+function cerrarFichaCliente(){fichaCliNum=null;document.getElementById('modal-cli-ficha-bg').classList.remove('open');}
+function _fcCopiar(txt){
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){showToast('✓ Copiado');},function(){showToast('No pude copiar: '+txt,true);});
+}
+// Los botones que abren otra ventana cierran la ficha primero: dos modales
+// abiertos a la vez se tapan entre sí.
+function fcIr(accion,numStr){
+  numStr=String(numStr);cerrarFichaCliente();
+  if(accion==='starken')abrirEnvioStarken(numStr);
+  else if(accion==='doc')prepararDocumento(numStr);
+  else if(accion==='editar'){var i=finRecords.findIndex(function(r){return String(r.num||'')===numStr;});if(i>=0)openFinModal(i);else showToast('El pedido '+numStr+' no está en Finanzas',true);}
+  else if(accion==='comanda'){
+    var o=prodOrders[_prodIdx(numStr)];
+    var refs=o?(o.lineas||[]).map(function(l,i){return l._vacia?null:{num:numStr,li:i};}).filter(Boolean):[];
+    if(refs.length)_cmdAbrir(refs,false);else showToast('El pedido '+numStr+' no tiene piezas en Producción',true);
+  }
+}
+var fcFechaAbierta=null;
+function fcAbrirFecha(numStr){fcFechaAbierta=fcFechaAbierta===String(numStr)?null:String(numStr);renderFichaCliente();var el=document.getElementById('fc-fecha-'+numStr);if(el)el.focus();}
+function _fcPedido(n,admin){
+  var f=finRecords.find(function(r){return String(r.num||'')===n;})||null;
+  var p=prodOrders.find(function(x){return String(x.pedido||'')===n;})||null;
+  var s=orders.find(function(x){return String(x.num||'')===n;})||null;
+  var tipo=(f&&f.tipo)||(p&&p.tipo)||'VENTA';
+  var sub=['Pedido '+n,(f&&f.orden_web)?'web #'+f.orden_web:'',(f&&f.vendedor)||'',tipo!=='VENTA'?_titMay(tipo):''].filter(Boolean).join(' · ');
+  var dia=(s&&s.dia_envio)||(p&&p.dia_envio)||'';
+  var sem=(p&&p.envio)||(s&&s.semana)||'';
+  // Los checks de Seguimiento: «comprobante» = salió con su comprobante, «recibido» = le llegó.
+  var ck=(s&&s.checks)||{},entregado=!!ck.recibido;
+  var chip=entregado?'<span class="zp ok">Recibido</span>':ck.comprobante?'<span class="zp ok">Despachado</span>':(dia?'<span class="zp pe">Envío '+esc(fechaLarga(dia))+'</span>':(sem?'<span class="zp pe">'+esc(_titMay(String(sem).replace(/^SEMANA\s+/i,'')))+'</span>':''));
+  var lineas=p?(p.lineas||[]).filter(function(l){return!l._vacia;}):[];
+  var piezas=lineas.length?lineas.map(function(l){
+    var cm=function(v){return String(Number(v)||0).replace('.',',');};
+    var med=(Number(l.largo)||Number(l.ancho))?' '+cm(l.largo)+'×'+cm(l.ancho):'';
+    return'<div class="fc-fila"><span class="fc-t">'+(Number(l.cantidad)||1)+' × '+esc(l.producto||'')+esc(med)+(l.madera?' · '+esc(_titMay(l.madera)):'')+'</span>'+_cmdBadge(p,l,false)+'</div>';
+  }).join(''):'<div class="fc-fila" style="color:var(--text-3)">'+esc((f&&f.producto)||(s&&s.producto)||'Sin piezas en Producción')+'</div>';
+  var plata='';
+  if(admin&&f){
+    var ep=estadoPagoFin(f),pag=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
+    var docs=_pastillasDocs({pedidos:[n]});
+    plata='<div class="fc-plata"><div>Total<b>'+fmtCLP(Number(f.total)||0)+'</b></div><div>Pagado<b>'+fmtCLP(pag)+'</b></div><div>Saldo<b style="color:'+ep.color+'">'+ep.txt+'</b></div></div>'+
+      '<div style="font-size:12px;color:var(--text-2);margin-top:6px">'+(Number(f.val_envio)?'Envío '+fmtCLP(Number(f.val_envio))+' · ':'')+esc(f.doc1_tipo==='FACTURA'?'Factura':'Boleta')+' '+docs+'</div>';
+  }
+  var fecha='';
+  if(fcFechaAbierta===n&&s){
+    fecha='<div style="display:flex;gap:6px;margin-top:8px"><input type="date" id="fc-fecha-'+n+'" value="'+esc(dia)+'" style="flex:1"><button class="btn-add" style="margin:0" onclick="dashGuardarFecha(\''+n+'\',\'fc-fecha-'+n+'\')">Guardar</button></div>';
+  }
+  var acc='<div class="fc-acc">'+
+    (p?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'starken\',\''+n+'\')">Etiqueta Starken</button>':'')+
+    (f?'<button class="btn-ghost" onclick="generarEtiqueta(\''+n+'\')">Etiqueta envío</button>':'')+
+    (lineas.length?'<button class="btn-ghost" onclick="fcIr(\'comanda\',\''+n+'\')">Comanda</button>':'')+
+    (f?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'doc\',\''+n+'\')">Documento</button>':'')+
+    (s&&!entregado&&!ck.comprobante?'<button class="btn-ghost" onclick="fcAbrirFecha(\''+n+'\')">Cambiar fecha</button>':'')+
+    (f?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'editar\',\''+n+'\')">Editar datos</button>':'')+
+  '</div>';
+  return'<div class="fc-ped"><div class="fc-ped-h"><div style="font-size:13px;font-weight:600;color:var(--text)">'+esc(sub)+'</div>'+chip+'</div>'+
+    piezas+plata+fecha+acc+'</div>';
+}
+function renderFichaCliente(){
+  var box=document.getElementById('cli-ficha');if(!box||!fichaCliNum)return;
+  var n=fichaCliNum,admin=usuarioRol==='admin';
+  var fin=finRecords.find(function(r){return String(r.num||'')===n;});
+  var prod=prodOrders.find(function(x){return String(x.pedido||'')===n;});
+  var seg=orders.find(function(x){return String(x.num||'')===n;});
+  var nom=fin?fin.nombre:(prod?prod.comprador:(seg?seg.nombre:'')),ape=fin?fin.apellido:(prod?prod.apellido:(seg?seg.apellido:''));
+  // Sus pedidos: el mismo nombre (como la tabla de Clientes) o el mismo celular.
+  var clave=_cliClave(nom,ape),cel=fin?fmtPhone(fin.celular):'';
+  var nums={};nums[n]=1;
+  finRecords.forEach(function(r){
+    if(!r.num)return;
+    if((clave&&_cliClave(r.nombre,r.apellido)===clave)||(/^\d{9}$/.test(cel)&&fmtPhone(r.celular)===cel))nums[String(r.num)]=1;
+  });
+  var lista=Object.keys(nums).sort(function(a,b){return Number(b)-Number(a);});
+  // Contacto: del pedido más reciente que lo tenga. La dirección vieja puede
+  // estar solo en lo que se leyó del pantallazo (Producción).
+  var regs=lista.map(function(x){return finRecords.find(function(r){return String(r.num||'')===x;});}).filter(Boolean);
+  var prim=function(c){for(var i=0;i<regs.length;i++){if(regs[i][c])return regs[i][c];}return'';};
+  var pc=(prod&&prod._cliente)||{};
+  var celular=fmtPhone(prim('celular')||pc.phone||'');
+  var email=prim('email')||pc.email||'';
+  var dirReg=regs.find(function(r){return r.direccion;});
+  var dir=dirReg?[dirReg.direccion,dirReg.comuna,dirReg.ciudad]:[pc.direccion,pc.ct,pc.st];
+  dir=dir.filter(Boolean).join(', ');
+  var rut=prim('rut'),razon=prim('razon_social');
+  var fila=function(ic,txt,extra){return'<div class="fc-fila"><span style="width:18px;text-align:center;color:var(--text-3)">'+ic+'</span><span class="fc-t">'+txt+'</span>'+(extra||'')+'</div>';};
+  var q=function(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
+  var contacto=
+    fila('☎',celular?esc(celular):'<span style="color:var(--text-3)">Sin celular</span>',
+      celular?'<a class="fc-mini" href="https://wa.me/56'+esc(celular)+'" target="_blank" rel="noopener">WhatsApp</a><button class="fc-mini" onclick="_fcCopiar(\''+q(celular)+'\')">Copiar</button>':'')+
+    fila('@',email?esc(email):'<span style="color:var(--text-3)">Sin correo</span>',email?'<button class="fc-mini" onclick="_fcCopiar(\''+q(email)+'\')">Copiar</button>':'')+
+    fila('⌂',dir?esc(dir):'<span style="color:var(--text-3)">Sin dirección</span>',dir?'<button class="fc-mini" onclick="_fcCopiar(\''+q(dir)+'\')">Copiar</button>':'')+
+    ((rut||razon)?fila('#',esc([razon,rut].filter(Boolean).join(' · '))):'');
+  box.innerHTML='<div class="modal-header"><div><div class="modal-title">'+esc((nom||'')+' '+(ape||''))+'</div>'+
+      '<div style="font-size:12px;color:var(--text-3)">'+(lista.length>1?lista.length+' pedidos':'1 pedido')+'</div></div>'+
+      '<button class="btn-close" onclick="cerrarFichaCliente()">×</button></div>'+
+    '<div class="fc-tit">Contacto y dirección</div>'+contacto+
+    '<div class="fc-sec"><div class="fc-tit">Pedidos</div>'+lista.map(function(x){return _fcPedido(x,admin);}).join('')+'</div>';
 }
 
 // ── EXPORTAR TODO A EXCEL ─────────────────────────────────────────────────────
@@ -38582,9 +38732,10 @@ function dashAbrirFecha(numStr){
 // Mover el envío desde «Para hoy»: lo mismo que el reporte de envíos (aplicarReporte),
 // con PATCH. Si el cliente todavía no sabía del cambio anterior, la fecha «de antes»
 // sigue siendo la que él conoce, no la intermedia que nunca se le contó.
-async function dashGuardarFecha(numStr){
+// inId: el campo de fecha que se lee (la ficha del cliente usa el suyo).
+async function dashGuardarFecha(numStr,inId){
   var o=orders.find(function(x){return String(x.num||'')===String(numStr);});if(!o||!DB_URL)return;
-  var nuevo=(document.getElementById('dash-fecha-in')||{}).value||'';
+  var nuevo=(document.getElementById(inId||'dash-fecha-in')||{}).value||'';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(nuevo)){showToast('Elige el nuevo día de envío',true);return;}
   var prev=o.dia_envio||'';
   if(nuevo===prev){dashAbrirFecha(null);return;}
@@ -38614,6 +38765,7 @@ async function dashGuardarFecha(numStr){
     return;
   }finally{pendingOps--;}
   renderSeg();renderProd();renderDash();
+  if(fichaCliNum){fcFechaAbierta=null;renderFichaCliente();}
 }
 function setDashFiltro(f){dashFiltro=f;dashVerTodo=false;renderPara();}
 function renderPara(){
