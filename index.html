@@ -38555,7 +38555,10 @@ function _cajaDatos(){
     r.total+=pend;r.nPend++;
     var numStr=String(f.num||'');
     var o=orders.find(function(x){return String(x.num||'')===numStr;});
-    var env=o?fechaEnvioPedido(o):null;
+    // Plazo acordado con el cliente (09-12-2026): «cobrar_desde» en finanzas
+    // reemplaza la fecha de envío como día desde el que el saldo es exigible.
+    var plazo=/^\d{4}-\d{2}-\d{2}$/.test(f.cobrar_desde||'')?new Date(f.cobrar_desde+'T12:00:00'):null;
+    var env=plazo||(o?fechaEnvioPedido(o):null);
     if(!env){r.despues+=pend;return;}
     // fechaEnvioPedido devuelve el día a las 12:00; sin normalizar, "hace 9
     // días" salía como 8.
@@ -38565,7 +38568,7 @@ function _cajaDatos(){
     // pasa igual y el saldo aparecía como vencido aunque la pieza nunca salió.
     // El check "comprobante enviado" es la señal de que el pedido de verdad se
     // despachó, así que separa un cobro exigible de un atraso de taller.
-    if(dias<0)r.vencidos.push({num:numStr,nombre:((f.nombre||'')+' '+(f.apellido||'')).trim(),monto:pend,dias:-dias,comp:!!(o&&o.checks&&o.checks.comprobante)});
+    if(dias<0)r.vencidos.push({num:numStr,nombre:((f.nombre||'')+' '+(f.apellido||'')).trim(),monto:pend,dias:-dias,comp:!!(o&&o.checks&&o.checks.comprobante),plazo:!!plazo});
     else if(dias<=7){r.estaSem+=pend;r.nEsta++;}
     else if(dias<=14){r.proxSem+=pend;r.nProx++;}
     else r.despues+=pend;
@@ -38623,7 +38626,7 @@ function _dashItems(){
     var c=_cajaDatos();
     c.exigibles.forEach(function(v){
       items.push({tipo:'cobrar',prio:0,orden:-v.dias,num:v.num,nombre:v.nombre,rojo:true,ic:'reloj',acc:'cobrar',monto:v.monto,
-        desc:'Saldo vencido · hace '+v.dias+(v.dias===1?' día':' días')});
+        desc:(v.plazo?'Venció el plazo':'Saldo vencido')+' · hace '+v.dias+(v.dias===1?' día':' días')});
     });
     c.enEspera.forEach(function(v){
       items.push({tipo:'cobrar',prio:5,orden:-v.dias,num:v.num,nombre:v.nombre,ic:'menos',acc:'ver',monto:v.monto,
@@ -38694,7 +38697,20 @@ function _dashFila(it){
       '<button type="button" class="ini-acc" onclick="dashAbrirFecha(null)">Cancelar</button></div>';
   }
   if(it.acc==='cobrar'){
-    acc='<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button>';
+    // «Cambiar plazo» (09-12-2026): el cliente pidió pagar más adelante. Se
+    // guarda el día desde el que se le cobra; hasta ese día no figura vencido.
+    var abP=dashPlazoAbierto===it.num;
+    acc='<div class="ini-bts">'+
+      '<button type="button" class="ini-acc'+(abP?' on':'')+'" onclick="dashAbrirPlazo('+nq+')">Cambiar plazo</button>'+
+      '<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button></div>';
+    varios=true;
+    if(abP){
+      var f0=finRecords.find(function(x){return String(x.num||'')===String(it.num);})||{};
+      editor='<div class="ini-fecha">Cobrar desde el'+
+        '<input type="date" id="dash-plazo-in" value="'+esc(f0.cobrar_desde||_isoLocal(_sumarDias(new Date(),7)))+'">'+
+        '<button type="button" class="ini-acc pri" id="dash-plazo-ok" onclick="dashGuardarPlazo('+nq+')">Guardar</button>'+
+        '<button type="button" class="ini-acc" onclick="dashAbrirPlazo(null)">Cancelar</button></div>';
+    }
   }else if(it.acc==='escribir'){
     var cel=_celDePedido(it.num),aq='\''+esc(it.avisoId)+'\'';
     // Escribir abre WhatsApp con el mensaje listo y marca el aviso, igual que
@@ -38775,6 +38791,35 @@ async function dashGuardarFecha(numStr,inId){
   }finally{pendingOps--;}
   renderSeg();renderProd();renderDash();
   if(fichaCliNum){fcFechaAbierta=null;renderFichaCliente();}
+}
+// Plazo de pago acordado (09-12-2026): finanzas.cobrar_desde, con PATCH.
+var dashPlazoAbierto=null;
+function dashAbrirPlazo(numStr){
+  dashPlazoAbierto=numStr&&dashPlazoAbierto!==numStr?String(numStr):null;
+  renderPara();
+  var el=document.getElementById('dash-plazo-in');if(el)el.focus();
+}
+async function dashGuardarPlazo(numStr){
+  var f=finRecords.find(function(x){return String(x.num||'')===String(numStr);});if(!f||!DB_URL)return;
+  var nuevo=(document.getElementById('dash-plazo-in')||{}).value||'';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(nuevo)){showToast('Elige desde qué día se cobra',true);return;}
+  var prev=f.cobrar_desde||'';
+  if(nuevo===prev){dashAbrirPlazo(null);return;}
+  var btn=document.getElementById('dash-plazo-ok');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+  pendingOps++;setSyncState('syncing');
+  try{
+    await api('finanzas/'+numStr,'PATCH',{num:String(numStr),cobrar_desde:nuevo});
+    f.cobrar_desde=nuevo;
+    logHistorial(numStr,'Para hoy: plazo de pago '+(prev?'movido del '+prev+' ':'')+'al '+nuevo);
+    setSyncState('online');
+    showToast('✓ #'+numStr+' se cobra desde el '+fechaLarga(nuevo));
+    dashPlazoAbierto=null;
+  }catch(e){
+    setSyncState('offline');showToast('No se guardó el plazo: '+e.message,true);
+    if(btn){btn.disabled=false;btn.textContent='Guardar';}
+    return;
+  }finally{pendingOps--;}
+  renderDash();
 }
 function setDashFiltro(f){dashFiltro=f;dashVerTodo=false;renderPara();}
 function renderPara(){
