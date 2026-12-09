@@ -38677,8 +38677,22 @@ function _dashItems(){
   return items;
 }
 var dashFechaAbierta=null;   // pedido con el selector de «Cambiar fecha» abierto
+// «Cambiar fecha» en toda fila de un pedido que todavía no sale (09-12-2026):
+// cambio de fecha, los tres avisos previos al envío y las de despacho. No en
+// «Enviar el comprobante» ni «envío listo»: esos ya salieron.
+var _DASH_AVISOS_FECHA={cambio:1,aviso_sem:1,aviso_lun:1,aviso_dia:1};
+function _dashPuedeFecha(it){return it.tipo==='despachar'||(it.acc==='escribir'&&!!_DASH_AVISOS_FECHA[it.avisoId]);}
 function _dashFila(it){
   var nq='\''+esc(it.num)+'\'',acc,varios=false,editor='';
+  var conFecha=_dashPuedeFecha(it),abierto=conFecha&&dashFechaAbierta===it.num;
+  var btnFecha=conFecha?'<button type="button" class="ini-acc'+(abierto?' on':'')+'" onclick="dashAbrirFecha('+nq+')">Cambiar fecha</button>':'';
+  if(abierto){
+    var o=orders.find(function(x){return String(x.num||'')===String(it.num);})||{};
+    editor='<div class="ini-fecha">Nuevo día de envío'+
+      '<input type="date" id="dash-fecha-in" value="'+esc(o.dia_envio||'')+'">'+
+      '<button type="button" class="ini-acc pri" id="dash-fecha-ok" onclick="dashGuardarFecha('+nq+')">Guardar</button>'+
+      '<button type="button" class="ini-acc" onclick="dashAbrirFecha(null)">Cancelar</button></div>';
+  }
   if(it.acc==='cobrar'){
     acc='<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button>';
   }else if(it.acc==='escribir'){
@@ -38687,22 +38701,17 @@ function _dashFila(it){
     // «Abrir WhatsApp» en Seguimiento (marcarAviso → el mismo check).
     // «Ya avisé» marca el mismo check sin abrir WhatsApp (le avisó por otro lado),
     // y en un cambio de fecha se puede volver a mover el envío desde acá (05-12-2026).
-    var abierto=it.avisoId==='cambio'&&dashFechaAbierta===it.num;
     acc='<div class="ini-bts">'+
       '<button type="button" class="ini-acc" onclick="dashYaAvise('+nq+','+aq+')">Ya avisé</button>'+
-      (it.avisoId==='cambio'?'<button type="button" class="ini-acc'+(abierto?' on':'')+'" onclick="dashAbrirFecha('+nq+')">Cambiar fecha</button>':'')+
+      btnFecha+
       (cel
         ?'<a class="ini-acc pri" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(it.msg)+'" onclick="dashAvisado('+nq+','+aq+')">Escribir</a>'
         :'<button type="button" class="ini-acc" onclick="irACargarCelular('+nq+')">Falta celular</button>')+
       '</div>';
     varios=true;
-    if(abierto){
-      var o=orders.find(function(x){return String(x.num||'')===String(it.num);})||{};
-      editor='<div class="ini-fecha">Nuevo día de envío'+
-        '<input type="date" id="dash-fecha-in" value="'+esc(o.dia_envio||'')+'">'+
-        '<button type="button" class="ini-acc pri" id="dash-fecha-ok" onclick="dashGuardarFecha('+nq+')">Guardar</button>'+
-        '<button type="button" class="ini-acc" onclick="dashAbrirFecha(null)">Cancelar</button></div>';
-    }
+  }else if(conFecha){
+    acc='<div class="ini-bts">'+btnFecha+'<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button></div>';
+    varios=true;
   }else{
     acc='<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button>';
   }
