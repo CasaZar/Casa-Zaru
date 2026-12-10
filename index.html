@@ -32884,6 +32884,10 @@ function savePixelRecord(){
 }
 function deletePixelRecord(){if(editingPixelIdx===null)return;if(!confirm('¿Eliminar?'))return;var numStr=String(pixelRecords[editingPixelIdx].order_id||'').replace(/^WTSP/,'');pixelRecords.splice(editingPixelIdx,1);if(DB_URL&&numStr)api('pixel/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Pixel del pedido '+numStr));renderPixel();closePixelModal();showToast('✓ Eliminado');}
 document.getElementById('modal-pixel-bg').addEventListener('click',e=>{if(e.target===document.getElementById('modal-pixel-bg'))closePixelModal();});
+// Meta cruza el teléfono SOLO con el código de país (56 + 9 dígitos): la columna
+// country no se le antepone. Sin eso los celulares del Excel no calzaban con
+// nadie (10-12-2026). Un número que no es celular chileno va vacío.
+function _telMeta(t){var f=fmtPhone(t||'');return telValido(f)&&/^\d{9}$/.test(f)?'56'+f:'';}
 function exportPixelCSV(){
   // Ley 21.719: quien se opuso a que compartamos sus datos con Meta queda fuera
   // en TODOS sus pedidos (mismo correo o teléfono), también en los que compre después.
@@ -32891,7 +32895,7 @@ function exportPixelCSV(){
   var excluidos=0;
   var list=getFilteredPixel().filter(function(r){if(r.status!=='nosubida')return false;var fr=finRecords.find(function(x){return 'WTSP'+String(x.num||'')===r.order_id;});if(fr&&!esVenta(fr))return false;var e=(r.email||'').toLowerCase().trim(),t=fmtPhone(r.phone||'');if((e&&opEmail[e])||(t&&opTel[t])){excluidos++;return false;}return true;});
   if(excluidos)showToast(excluidos+' pedido(s) fuera del Excel: la persona se opuso a compartir con Meta');
-  if(!list.length){if(!excluidos)showToast('No hay registros sin subir');return;}var dataRows=list.map(function(r){return{'email':(r.email||'').toLowerCase(),'phone':fmtPhone(r.phone),'fn':r.fn||'','ln':r.ln||'','ct':fmtLower(r.ct),'st':fmtLower(r.st),'country':'CL','event_name':'Purchase','order_id':r.order_id||'','event_time':eventTimeChile(r.event_time),'value':r.value||0,'currency':'CLP','estado':r.status||''};});var wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(dataRows);ws['!cols']=[{wch:26},{wch:14},{wch:14},{wch:14},{wch:14},{wch:16},{wch:8},{wch:10},{wch:12},{wch:22},{wch:12},{wch:6},{wch:10}];var range=XLSX.utils.decode_range(ws['!ref']);for(var C=range.s.c;C<=range.e.c;C++){var hc=XLSX.utils.encode_cell({r:0,c:C});if(ws[hc])ws[hc].s={font:{bold:true,color:{rgb:'FFFFFF'},sz:10},fill:{fgColor:{rgb:'5C3D20'}},alignment:{horizontal:'center'}};}var label=pixelMonthFilter==='todos'?'todos':pixelMonthFilter;XLSX.utils.book_append_sheet(wb,ws,'Pixel '+label);downloadXLSX(wb,'zaru_pixel_'+label+'_'+todayStr.replace(/\//g,'-')+'.xlsx');}
+  if(!list.length){if(!excluidos)showToast('No hay registros sin subir');return;}var dataRows=list.map(function(r){return{'email':(r.email||'').toLowerCase(),'phone':_telMeta(r.phone),'fn':r.fn||'','ln':r.ln||'','ct':fmtLower(r.ct),'st':fmtLower(r.st),'country':'CL','event_name':'Purchase','order_id':r.order_id||'','event_time':eventTimeChile(r.event_time),'value':r.value||0,'currency':'CLP','estado':r.status||''};});var wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(dataRows);ws['!cols']=[{wch:26},{wch:14},{wch:14},{wch:14},{wch:14},{wch:16},{wch:8},{wch:10},{wch:12},{wch:22},{wch:12},{wch:6},{wch:10}];var range=XLSX.utils.decode_range(ws['!ref']);for(var C=range.s.c;C<=range.e.c;C++){var hc=XLSX.utils.encode_cell({r:0,c:C});if(ws[hc])ws[hc].s={font:{bold:true,color:{rgb:'FFFFFF'},sz:10},fill:{fgColor:{rgb:'5C3D20'}},alignment:{horizontal:'center'}};}var label=pixelMonthFilter==='todos'?'todos':pixelMonthFilter;XLSX.utils.book_append_sheet(wb,ws,'Pixel '+label);downloadXLSX(wb,'zaru_pixel_'+label+'_'+todayStr.replace(/\//g,'-')+'.xlsx');}
 
 // ── COSTOS ──────────────────────────────────────────────────────────────────
 let costRecords=[];
