@@ -33325,11 +33325,22 @@ function _lineasEstandar(lineasProd,acabadoForzado){
   });
   // Extras por pieza según el tipo de producto (ej: base de fierro en mesas).
   // "condicional:'fierro'" busca en piezasFierroPorCat en vez de piezasPorCat.
+  // Valor por largo (10-12-2026): si el extra trae largo_desde y valor_largo,
+  // las piezas con largo >= largo_desde cm van a valor_largo (la base de fierro
+  // de una mesa de 239 cm o más cuesta más) y el resto a valor.
   (costoEstandar.extras||[]).forEach(function(ex){
     var pool=ex.condicional==='fierro'?piezasFierroPorCat:piezasPorCat;
     var n=pool[ex.prod]||0,val=Number(ex.valor)||0;
     if(!n||!val)return;
-    out.push({desc:ex.desc||('Extra '+ex.prod),categoria:ex.cat||'Otro',qty:n,unidad:'un',unit_val:val,total:Math.round(n*val)});
+    var desde=Number(ex.largo_desde)||0,valL=Number(ex.valor_largo)||0,nL=0;
+    if(desde&&valL)(lineasProd||[]).forEach(function(l){
+      if(categoriaProducto(l.producto)!==ex.prod)return;
+      if(ex.condicional==='fierro'&&!l.fierro)return;
+      if((Number(l.largo)||0)>=desde)nL+=Number(l.cantidad)||1;
+    });
+    var nC=n-nL,desc=ex.desc||('Extra '+ex.prod);
+    if(nC>0)out.push({desc:desc,categoria:ex.cat||'Otro',qty:nC,unidad:'un',unit_val:val,total:Math.round(nC*val)});
+    if(nL>0)out.push({desc:desc,categoria:ex.cat||'Otro',qty:nL,unidad:'un',unit_val:valL,total:Math.round(nL*valL)});
   });
   // Agrupadas por categoría siguiendo CATEGORIAS_COSTO: el kit caja y el
   // embalaje por m² son los dos "Embalaje" y tienen que salir juntos, no en
@@ -33393,7 +33404,7 @@ function abrirCostoEstandar(){
     '<div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px">Madera por m²</div>'+
     '<div style="max-height:30vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:14px"><table style="width:100%;border-collapse:collapse;font-size:12px">'+filas+'</table></div>'+
     '<div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:4px">Extras por pieza</div>'+
-    '<div style="font-size:11px;color:var(--text-3);margin-bottom:6px">Costos fijos que no dependen del tamaño: se cobran por unidad, según el tipo de producto. Ej: la base de fierro de una mesa vale lo mismo sea grande o chica.</div>'+
+    '<div style="font-size:11px;color:var(--text-3);margin-bottom:6px">Costos fijos por unidad, según el tipo de producto. Si la pieza sube desde cierto largo (ej: la base de fierro de una mesa de 239 cm o más), anota «desde cm» y el «valor largo».</div>'+
     '<div id="ce-extras"></div>'+
     '<button class="btn-ghost" style="font-size:11px;margin-top:6px" onclick="_ceAddExtra()">+ Agregar extra</button>'+
     '</div>'+
@@ -33417,18 +33428,25 @@ function _ceRenderExtras(lista){
         '<td style="padding:5px"><input class="ce-ex-desc" value="'+esc(ex.desc||'')+'" placeholder="Base de fierro" style="'+st+';width:100%"></td>'+
         '<td style="padding:5px"><select class="ce-ex-cat" style="'+st+'">'+cOpts(ex.cat)+'</select></td>'+
         '<td style="padding:5px"><input type="number" min="0" step="1000" class="ce-ex-val" value="'+(Number(ex.valor)||0)+'" style="'+st+';width:95px"></td>'+
+        '<td style="padding:5px" title="Desde este largo (cm) la pieza vale el «valor largo». Vacío = siempre el mismo valor"><input type="number" min="0" step="1" class="ce-ex-desde" placeholder="desde cm" value="'+(Number(ex.largo_desde)||'')+'" style="'+st+';width:72px"></td>'+
+        '<td style="padding:5px" title="Valor de la pieza desde ese largo"><input type="number" min="0" step="1000" class="ce-ex-vlargo" placeholder="valor largo" value="'+(Number(ex.valor_largo)||'')+'" style="'+st+';width:95px"></td>'+
         '<td style="padding:5px;text-align:center" title="Solo cobrar si la línea de Producción tiene el check de fierro marcado"><input type="checkbox" class="ce-ex-cond"'+condChk+'></td>'+
         '<td style="padding:5px"><button class="btn-del-row" onclick="_ceDelExtra('+i+')">🗑</button></td></tr>';
     }).join('')+'</table></div>';
 }
+function _ceLeerFilaExtra(tr){
+  var ex={prod:tr.querySelector('.ce-ex-prod').value,
+          desc:tr.querySelector('.ce-ex-desc').value.trim(),
+          cat:tr.querySelector('.ce-ex-cat').value,
+          valor:Number(tr.querySelector('.ce-ex-val').value)||0,
+          condicional:tr.querySelector('.ce-ex-cond').checked?'fierro':''};
+  var d=Number(tr.querySelector('.ce-ex-desde').value)||0,vl=Number(tr.querySelector('.ce-ex-vlargo').value)||0;
+  if(d&&vl){ex.largo_desde=d;ex.valor_largo=vl;}
+  return ex;
+}
 function _ceLeerExtras(){
-  return Array.prototype.map.call(document.querySelectorAll('.ce-extra-row'),function(tr){
-    return{prod:tr.querySelector('.ce-ex-prod').value,
-           desc:tr.querySelector('.ce-ex-desc').value.trim(),
-           cat:tr.querySelector('.ce-ex-cat').value,
-           valor:Number(tr.querySelector('.ce-ex-val').value)||0,
-           condicional:tr.querySelector('.ce-ex-cond').checked?'fierro':''};
-  }).filter(function(e){return e.valor>0;});
+  return Array.prototype.map.call(document.querySelectorAll('.ce-extra-row'),_ceLeerFilaExtra)
+    .filter(function(e){return e.valor>0;});
 }
 function _ceAddExtra(){
   var l=_ceLeerExtras();
@@ -33436,11 +33454,7 @@ function _ceAddExtra(){
   _ceRenderExtras(l);
 }
 function _ceDelExtra(i){
-  var l=Array.prototype.map.call(document.querySelectorAll('.ce-extra-row'),function(tr){
-    return{prod:tr.querySelector('.ce-ex-prod').value,desc:tr.querySelector('.ce-ex-desc').value.trim(),
-           cat:tr.querySelector('.ce-ex-cat').value,valor:Number(tr.querySelector('.ce-ex-val').value)||0,
-           condicional:tr.querySelector('.ce-ex-cond').checked?'fierro':''};
-  });
+  var l=Array.prototype.map.call(document.querySelectorAll('.ce-extra-row'),_ceLeerFilaExtra);
   l.splice(i,1);_ceRenderExtras(l);
 }
 // Recalcula el $/m² de cada ítem y el total, en vivo mientras se escribe.
