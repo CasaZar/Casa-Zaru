@@ -1540,6 +1540,36 @@ async function quienEs(req: Request): Promise<{ email: string } | null> {
   return (v ?? []).some((x: any) => String(x.email ?? '').trim().toLowerCase() === email) ? { email } : null;
 }
 
+// POST /foto {mensaje_id}: la foto que mandó el cliente, para verla en la bandeja (10-12-2026, pedido del
+// dueño: «dale que se vean las fotos»). Solo el equipo (quienEs). La función pide la media a Meta con
+// WA_TOKEN y devuelve los bytes: el token y la url de Meta nunca llegan al navegador. Meta guarda la media
+// unos 30 días; después responde 410 y el panel dice que ya no está. No guarda nada.
+async function fotoRuta(req: Request) {
+  const yo = await quienEs(req);
+  if (!yo) return jsonP({ error: 'Tu sesión venció o tu cuenta no tiene acceso. Vuelve a entrar.' }, 401);
+  const token = (Deno.env.get('WA_TOKEN') ?? '').trim();
+  if (!token) return jsonP({ error: 'Sin configurar.' }, 500);
+  const b = await req.json().catch(() => null);
+  const id = Number(b?.mensaje_id);
+  if (!Number.isInteger(id) || id <= 0) return jsonP({ error: 'mensaje_id inválido' }, 400);
+  const [m] = await db(`mensajes?select=tipo,payload&id=eq.${id}`);
+  if (!m) return jsonP({ error: 'No existe ese mensaje.' }, 404);
+  const p = m.payload ?? {};
+  const media = p.image ?? p.sticker ?? (String(p.document?.mime_type ?? '').startsWith('image/') ? p.document : null);
+  const mediaId = String(media?.id ?? '');
+  if (!/^\d{5,30}$/.test(mediaId)) return jsonP({ error: 'El mensaje no trae foto.' }, 404);
+  const r1 = await fetch(`https://graph.facebook.com/v25.0/${mediaId}`, { headers: { Authorization: 'Bearer ' + token } });
+  const info = await r1.json().catch(() => null);
+  if (!r1.ok || !info?.url) return jsonP({ error: 'La foto ya no está en WhatsApp.' }, 410);
+  const tipo = String(info.mime_type ?? media.mime_type ?? '');
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(tipo)) return jsonP({ error: 'No es una imagen.' }, 415);
+  if (Number(info.file_size ?? 0) > 16 * 1024 * 1024) return jsonP({ error: 'La foto es demasiado grande.' }, 413);
+  const r2 = await fetch(String(info.url), { headers: { Authorization: 'Bearer ' + token } });
+  if (!r2.ok) return jsonP({ error: 'No se pudo bajar la foto.' }, 502);
+  return new Response(r2.body, { status: 200, headers: {
+    'Content-Type': tipo, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', ...cors() } });
+}
+
 // Candado de envío: cerrado por defecto. Ver el encabezado (ENVIO_SOLO_CHATS / ENVIO_ABIERTO).
 function sePuedeEnviarA(chatId: number): boolean {
   if ((Deno.env.get('ENVIO_ABIERTO') ?? '').trim().toLowerCase() === 'si') return true;
@@ -2503,10 +2533,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
   if (url.pathname.endsWith('/enviar') || url.pathname.endsWith('/tomar') || url.pathname.endsWith('/push')
       || url.pathname.endsWith('/soltar') || url.pathname.endsWith('/frases') || url.pathname.endsWith('/simular')
-      || url.pathname.endsWith('/simular2')
+      || url.pathname.endsWith('/simular2') || url.pathname.endsWith('/foto')
       || url.pathname.endsWith('/seguimiento')) {
     if (req.method !== 'POST') return jsonP({ error: 'solo POST' }, 405);
     try {
+      if (url.pathname.endsWith('/foto')) return await fotoRuta(req);
       if (url.pathname.endsWith('/seguimiento')) return await seguimientoRuta(req);
       if (url.pathname.endsWith('/push')) return await push(req);
       if (url.pathname.endsWith('/soltar')) return await soltar(req);
