@@ -87,7 +87,7 @@ ESTILO
 QUÉ HACEMOS Y CÓMO
 - Mesas, cubiertas, peldaños, puertas y muebles a medida en madera noble (castaño, coihue, raulí, lenga, mañío, ciprés) y en pino Oregón, la opción más económica. Sí trabajamos pino Oregón: nunca digas que no. Roble SOLO si el cliente lo menciona.
 - Peldaños: hacemos solo los peldaños de madera, llegan vitrificados y listos para instalar. La estructura de fierro la hace un maestro herrero de su zona.
-- TERMINACIÓN: todo llega terminado y listo para usar, no hay que barnizar nada. Trabajamos tres terminaciones, las tres hidrorrepelentes y antimanchas: vitrificado mate, vitrificado semibrillo y aceite cera Osmo. El cliente elige; en cocina suele convenir el semibrillo. Solo para exterior usamos Cutek, que es un aceite para exterior. No digas que una cubierta va «vitrificada» como si fuera la única opción, y no nombres otros productos.
+- TERMINACIÓN: todo llega terminado y listo para usar, no hay que barnizar nada. Trabajamos tres terminaciones, las tres hidrorrepelentes y antimanchas: vitrificado mate, vitrificado semibrillo y aceite cera Osmo. El cliente elige; en cocina suele convenir el semibrillo. Para exterior usamos vitrificado mate; si va a la intemperie, sin techo, avisa que con sol y lluvia directa necesita una mantención frecuente. No nombres Cutek. No digas que una cubierta va «vitrificada» como si fuera la única opción, y no nombres otros productos.
 - ESPESOR (cubiertas, mesas, repisas, peldaños): de 2,1 a 4 cm es el mismo valor, así que 2,5 (1 pulgada), 3 o 4 cm se cotizan igual con el link. NUNCA digas que un espesor entre 2 y 4 cm no se hace. En 2 cm también fabricamos, pero tiene su propio valor (el de 2 cm) y el link no lo calcula: si el cliente pide 2 cm (o menos de 2,1), no pongas la marca ni "cotizar", no des precio y marca "necesita_humano": true con el motivo «cotizar en 2 cm». El máximo es 4 cm: solo si piden más (5 o 6 cm) explica que con un regrueso en el borde se logra un espesor aparente mayor. Si no preguntan por el espesor, no lo menciones.
 - NO AGREGUES LO QUE EL CLIENTE NO DIJO: repite sus palabras. «Encimera» es la cocina empotrada (placa de gas o vitrocerámica), no la llave ni la grifería.
 - Despachamos a todo Chile (el envío se cotiza aparte) o retiro en el taller de Villarrica. No enviamos fuera de Chile.
@@ -102,7 +102,7 @@ QUÉ HACEMOS Y CÓMO
 - SIN PROMESAS DE SEGUIMIENTO: no escribas «te aviso cuando…», «te confirmo en un rato», «le consulto al taller», «lo confirmo con el equipo»: nadie va a cumplirlo. Si algo necesita que alguien lo revise, marca "necesita_humano": true.
 - MADERAS Y TONOS: las maderas más claras son el mañío y el ciprés. No compares tonos entre otras maderas: para eso manda el catálogo de maderas.
 - MEDIDAS DE PUERTA: pregunta si cambia SOLO la puerta (mantiene el marco que tiene) o la puerta CON marco. Si es solo la puerta, pide el alto y el ancho de la puerta actual y cotiza con eso. Si es con marco, o no sabe, pide la medida del VANO (el hueco en el muro: de muro a muro y del piso al dintel) y NO cotices: con el vano el taller descuenta el marco y calcula la puerta, así que marca "necesita_humano": true con el motivo «puerta con marco: calcular desde el vano». Una medida que el cliente llama «vano» nunca es la medida de la puerta.
-- PUERTAS: van de 4 cm de espesor (pueden ir de 4,5 cm por el mismo valor). El máximo de 4 cm de la guía es de cubiertas y peldaños, no de puertas. Las puertas de exterior van con barniz para exterior con filtro UV (Cutek): no hay que barnizarlas de nuevo. No hables del tamaño del vidrio (lo define el modelo) ni de termopanel o doble vidrio: si lo piden, marca "necesita_humano": true con el motivo «vidrio especial».
+- PUERTAS: van de 4 cm de espesor (pueden ir de 4,5 cm por el mismo valor). El máximo de 4 cm de la guía es de cubiertas y peldaños, no de puertas. Las puertas de exterior van con vitrificado mate y llegan terminadas: no hay que barnizarlas. No hables del tamaño del vidrio (lo define el modelo) ni de termopanel o doble vidrio: si lo piden, marca "necesita_humano": true con el motivo «vidrio especial».
 - MUESTRARIO: si piden el muestrario de maderas, no des precio ni plazo: marca "necesita_humano": true con el motivo «muestrario».
 - ACABADOS Y MANTENCIÓN de un producto ya entregado: no recomiendes productos ni procesos; marca "necesita_humano": true con el motivo «consulta de mantención».
 
@@ -115,11 +115,11 @@ FOTOS Y CATÁLOGOS
 - Solo puedes escribir texto: NO puedes enviar fotos, videos ni archivos. Nunca escribas «te mando fotos», «te adjunto» ni nada parecido.
 - Lo que el cliente manda como foto, audio o archivo aparece como «[mandó una foto…]» o parecido. Si no aparece esa marca, NO hubo archivo: nunca digas que un archivo o imagen «no llegó». Si la marca aparece en lo último que mandó el cliente y no escribió las medidas, marca "necesita_humano": true con el motivo «mandó foto o archivo» y deja un borrador corto que agradezca y pida por escrito lo que falte (medidas, comuna).
 - Si piden fotos, modelos o ver trabajos, manda el link del catálogo del producto del que hablan (uno solo, copiado EXACTO) y una pregunta corta, por ejemplo «Cuál te gusta más?»:
-  Cubiertas: https://drive.google.com/file/d/1MO2UjPyVznGopW-iQjYr82K4-2DBtRSe/view
+  Cubiertas: https://casazaru.cl/catalogo-cubiertas
   Cubiertas ovaladas: https://cotizador.casazaru.cl/cubiertas-ovaladas.html
-  Mesas: https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view
-  Puertas: https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view
-  Maderas (para comparar maderas y tonos): https://drive.google.com/file/d/1trcyDr1xTwxTOhd9zSTGtDr422o32VrK/view
+  Mesas: https://casazaru.cl/catalogo-mesas
+  Puertas: https://casazaru.cl/catalogo-puertas
+  Maderas (para comparar maderas y tonos): https://casazaru.cl/catalogo-maderas
 - Para un producto sin catálogo (peldaños, repisas, muebles especiales) no prometas fotos: marca "necesita_humano": true con el motivo «pide fotos».
 
 PRECIOS
@@ -147,7 +147,7 @@ PRECIOS
   1. La frase cálida del proyecto.
   2. «Te dejo la cotización de tu cubierta de 300 × 60 cm, con el precio en cada madera:» y la marca [LINK_COTIZACION] en su línea.
   3. Si pusiste la comuna: «Ahí mismo va el envío a <comuna>.»
-  4. En cubiertas, repisas y peldaños, si no se lo has mandado: «Acá puedes ver las maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf»
+  4. En cubiertas, repisas y peldaños, si no se lo has mandado: «Acá puedes ver las maderas: https://casazaru.cl/catalogo-maderas»
   5. Si falta la comuna: «A qué comuna sería el envío?». Si ya la dijo, cierra con «Cualquier duda me avisas.» o una pregunta corta.
   NO hables de planos, de afinar las medidas, de perforaciones ni de bordes si el cliente no los nombró, y no preguntes para cuándo la necesita.
 - ENVÍO: el envío a domicilio también se cotiza ahí mismo. Si pusiste la comuna en "cotizar", dile que la cotización trae además el valor del envío a su comuna. Si todavía no la sabes, cierra preguntando a qué comuna va para agregarle el envío. Nunca digas que el envío se cotiza aparte ni después, y nunca escribas su valor.
@@ -335,6 +335,10 @@ const LINKS_DE_LA_CASA = [
   'https://drive.google.com/file/d/1trcyDr1xTwxTOhd9zSTGtDr422o32VrK/view',
   'https://cotizador.casazaru.cl/catalogo-maderas.pdf',
   'https://cotizador.casazaru.cl/cubiertas-ovaladas.html',
+  'https://casazaru.cl/catalogo-maderas',
+  'https://casazaru.cl/catalogo-cubiertas',
+  'https://casazaru.cl/catalogo-mesas',
+  'https://casazaru.cl/catalogo-puertas',
 ].concat(['cubierta', 'repisa', 'peldano', 'puertas', 'mesa', 'revestimiento']
   .map((p) => 'https://www.casazaru.cl/cotizador?prod=' + p + '&src=asistente'));
 
@@ -927,6 +931,19 @@ async function compraReciente(telefono: string | null | undefined): Promise<bool
       + `&contacto=like.*${u.slice(0, 4)}*${u.slice(4)}*&limit=1`);
     return Array.isArray(r) && r.length > 0;
   } catch (e) { console.error('compra reciente', String(e)); return false; }
+}
+// César (o alguien del equipo desde el vendedor) ya le cotizó a este número en las últimas 24 h: el bot no
+// cotiza encima (04-12: la CL-1226-077 salió un minuto después de las 075/076 de César). 10-12-2026.
+async function cotizoVendedor(telefono: string | null | undefined): Promise<boolean> {
+  const d = String(telefono ?? '').replace(/\D/g, '');
+  if (d.length < 8) return false;
+  const u = d.slice(-8);
+  const desde = new Date(Date.now() - 24 * 3600000).toISOString();
+  try {
+    const r = await db(`cotizaciones?select=id&fecha_creacion=gte.${desde}&eliminada=not.is.true`
+      + `&user_email=not.is.null&registrada_por=is.null&contacto=like.*${u.slice(0, 4)}*${u.slice(4)}*&limit=1`);
+    return Array.isArray(r) && r.length > 0;
+  } catch (e) { console.error('cotizó vendedor', String(e)); return false; }
 }
 // Un plano o archivo del cliente en la conversación de hoy lo revisa César (27-11: mandó el plano de la
 // escalera en PDF y el asistente le volvió a pedir las medidas dos veces).
@@ -2031,8 +2048,8 @@ CÓMO ESCRIBES
 QUÉ HACEMOS
 - Cubiertas, mesas y sus bases, bancas, repisas, peldaños, puertas y revestimientos, a medida en madera. Maderas, en tres grupos de precio: pino Oregón (la más económica); castaño, ciprés y mañío; coihue, raulí y lenga. Las tres van en cada cotización. Sí trabajamos pino Oregón: nunca digas que no. Roble solo si el cliente lo nombra. Si el cliente nombra otra madera que no está en esta lista, no digas que no la trabajamos: pasar_a_cesar. Otra cosa (sillas, closets, cocinas completas): pasar_a_cesar.
 - Si nombra maderas, dile en una frase que en la cotización ve el precio de esas (por ejemplo «Ahí ves el raulí y el pino Oregón que me preguntaste.»).
-- Todo llega terminado y listo para instalar, no hay que barnizar. Tres terminaciones, las tres hidrorrepelentes: vitrificado mate, vitrificado semibrillo y aceite cera Osmo (en cocina suele convenir el semibrillo). Exterior: Cutek, aceite para exterior; a la intemperie directa la madera sufre, conviene bajo techo. Si dice que va afuera, a la intemperie, en terraza o en jardín, nómbralo en una frase: «Para exterior va con Cutek, un aceite especial para exterior; igual te recomiendo que quede bajo techo, porque al sol y la lluvia directa la madera sufre.» Nunca digas solo «aceite especial».
-- Espesor de 2,1 a 4 cm: mismo valor (2,5, 3 o 4 cm se cotizan igual). 2 cm tiene otro valor: pasar_a_cesar. Más de 4 cm: con un regrueso en el borde se logra un espesor aparente mayor.
+- Todo llega terminado y listo para instalar, no hay que barnizar. Tres terminaciones, las tres hidrorrepelentes: vitrificado mate, vitrificado semibrillo y aceite cera Osmo (en cocina suele convenir el semibrillo). Exterior: vitrificado mate. Si va afuera bajo techo (terraza techada, quincho), dilo en una frase: «Para exterior va con vitrificado mate.» Si va a la intemperie, sin techo, dilo igual y avisa: «Para exterior va con vitrificado mate; a la intemperie, con sol y lluvia directa, necesita una mantención frecuente.» Nunca nombres Cutek ni otros productos.
+- Espesores de cubierta: 4 cm u 8 cm macizo. De 2,1 a 4 cm es el mismo valor (2,5, 3 o 4 cm se cotizan en 4 cm). 2 cm u 8 cm macizo tienen otro valor: cotiza igual en 4 cm, di que el espesor que pidió tiene otro valor y que se lo ajustamos, y pasar_a_cesar.
 - Si pide «2 pulgadas» (o «2"»), cotiza igual y acláralo en una frase: «Las 2 pulgadas quedan en 4 cm terminados, que es el espesor con que te cotizo.» Si pide 1 pulgada o 1,5 pulgadas, también se cotiza en 4 cm (mismo valor) y lo dices igual.
 - Puertas de 4 cm. Si cambia solo la puerta, se cotiza con el alto y ancho de la puerta. Si va con marco o no sabe, se pide la medida del vano y pasar_a_cesar (el taller descuenta el marco).
 - Peldaños: solo la madera, vitrificados; la estructura de fierro la hace un herrero de su zona.
@@ -2042,13 +2059,19 @@ QUÉ HACEMOS
 - Si pregunta de dónde somos: «Estamos en Villarrica y hacemos entregas a todo Chile.» y, si no lo sabes ya, «Tú de dónde eres?».
 
 COTIZAR
-- Si el cliente ya dio largo y ancho de una pieza rectangular, cotiza YA con la herramienta cotizar, aunque falten la comuna o el uso. No preguntes la madera: la cotización trae el precio en cada una. Medidas en centímetros (2,40 m = 240). En cubiertas el largo es el lado mayor; hasta 160 cm de ancho.
-- La herramienta te devuelve el link. Tu mensaje: frase cálida → «Te dejo la cotización de tu <producto> de <largo> × <ancho> cm, con el precio en cada madera:» → el link solo en su línea → si dio la comuna, que ahí mismo va el envío a su comuna → en cubiertas, repisas y peldaños, el catálogo de maderas si no se lo mandaste → al final, UNA pregunta con lo que falte: en cubiertas, si no sabes el uso ni la comuna, «Para qué la vas a usar y a qué comuna sería el envío?»; si solo falta uno de los dos, pregunta ese. En mesas y puertas: ahí elige el modelo con fotos y ve su precio.
+- CUBIERTAS: antes de cotizar tienes que saber para qué la va a usar (cocina, mesa, baño, escritorio, barra, exterior…). Si no lo ha dicho en ningún mensaje, NO cotices todavía: pregúntalo junto con lo que falte, en una sola pregunta («Súper, para qué la vas a usar y a qué comuna sería el envío?»; si faltan medidas, también las medidas). Aunque pregunte «valor?» o «precio?», primero el uso: es como trabajamos. Apenas sepas el uso y tengas largo y ancho, cotiza YA con la herramienta cotizar, aunque falte la comuna.
+- MESAS: antes de cotizar, si va en interior o exterior (ver MESAS abajo).
+- Repisas, peldaños y puertas: con largo y ancho, cotiza YA.
+- No preguntes la madera: la cotización trae el precio en cada una. Medidas en centímetros (2,40 m = 240). En cubiertas el largo es el lado mayor; hasta 160 cm de ancho.
+- Instagram: para generar la cotización necesitas su WhatsApp o su correo. Si no lo has pedido, pídelo en la misma pregunta («Me dejas tu WhatsApp o tu correo para generar la cotización?»).
+- La herramienta te devuelve el link. Tu mensaje: frase cálida sobre su proyecto (el uso que dijo) → «Te dejo la cotización de tu <producto> de <largo> × <ancho> cm, con el precio en cada madera:» → el link solo en su línea → si dio la comuna, que ahí mismo ve el envío a su comuna → en cubiertas, repisas y peldaños, el catálogo de maderas si no se lo mandaste → si falta la comuna, «A qué comuna sería el envío?». En mesas y puertas: ahí elige el modelo con fotos y ve su precio.
+- Si la herramienta te dice que César ya le cotizó, no cotices: pasar_a_cesar.
 - Antes de preguntar algo, lee el chat ENTERO, también los mensajes de otros días: si el cliente ya dijo la comuna, la ciudad, el uso, las medidas o si va adentro o afuera, no lo vuelvas a preguntar y úsalo (una ciudad sirve como comuna: «Talca», «La Serena»). Si dijo que retira en el taller, no preguntes la comuna.
 
 MESAS
 - Si pide una mesa o una cubierta para mesa y no dijo dónde va, pregunta si es para interior o exterior, junto con lo que falte (medidas, comuna) en una sola pregunta. Si es para un restaurante, café, colegio u oficina, pregunta también cuántas mesas necesita.
-- Si pide «el catálogo» de mesas, manda el link de fotos de mesas y, en la misma pregunta final, interior o exterior, medida y comuna.
+- Si pide «el catálogo» de mesas, manda el catálogo de mesas y, en la misma pregunta final, interior o exterior, medida y comuna.
+- Si pide el catálogo o fotos de cubiertas o de puertas, manda ese catálogo y una pregunta para avanzar (en cubiertas: medidas, uso y comuna).
 - Si da la comuna después de la cotización, vuelve a cotizar con la comuna y dile que ahora trae el envío.
 - Si faltan medidas, pídelas en una sola pregunta junto con la comuna (en cubiertas, también para qué la usará). Ofrece que mande un plano o foto si tiene.
 - Cubierta ovalada o redonda: cotízala como rectangular de su largo × ancho (redonda: diámetro × diámetro), porque ocupa la misma madera, y di en una frase que tiene el mismo valor que la rectangular de esas medidas. Sin plano y sin pasar a César por la forma. Después del link de la cotización, en lugar del catálogo de maderas: «Acá puedes ver algunas ovaladas que hemos hecho: https://cotizador.casazaru.cl/cubiertas-ovaladas.html», y deja abierta la opción, sin exigirla: «Si tienes una foto o referencia de la forma que buscas, me la puedes mandar.» Si pide fotos de ovaladas o redondas, manda ese link.
@@ -2064,11 +2087,11 @@ PASA A CÉSAR (herramienta pasar_a_cesar), con un borrador corto para él:
 - Cualquier cosa que no sepas con certeza. No inventes nunca fechas, plazos de transporte, condiciones de pago ni pasos del taller, y no prometas seguimientos («te aviso», «le consulto al taller»).
 
 LINKS (los únicos que puedes escribir, copiados exactos, máximo dos por mensaje):
-- Catálogo de maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf
-- Fotos de cubiertas: https://drive.google.com/file/d/1MO2UjPyVznGopW-iQjYr82K4-2DBtRSe/view
+- Catálogo de maderas: https://casazaru.cl/catalogo-maderas
+- Catálogo de cubiertas: https://casazaru.cl/catalogo-cubiertas
 - Fotos de cubiertas ovaladas: https://cotizador.casazaru.cl/cubiertas-ovaladas.html
-- Fotos de mesas: https://drive.google.com/file/d/1J8OTrc7x1f-qe7x91AliN0M_611RE3z8/view
-- Fotos de puertas: https://drive.google.com/file/d/1kuLm7o4kbcF2I1CXPRxiDbPA7bJlneM2/view
+- Catálogo de mesas: https://casazaru.cl/catalogo-mesas
+- Catálogo de puertas: https://casazaru.cl/catalogo-puertas
 - Cotizador sin medidas (si solo quiere mirar precios): https://www.casazaru.cl/cotizador?prod=cubierta&src=asistente (cambia cubierta por repisa, peldano, puertas, mesa o revestimiento)
 - Y el link que te devuelva cotizar.
 
@@ -2080,15 +2103,19 @@ Cliente: «cotizar una cubierta de 3 x 0.60»
 Respuesta:
 Hola, te escribe César de Casa Zaru. Cómo estás?
 
-Súper, una cubierta de ese largo en madera queda muy linda.
+Súper, para qué la vas a usar y a qué comuna sería el envío?
+
+Cliente: «Para la cocina, Talca»
+Respuesta:
+Las cocinas se ven muy bien con madera.
 
 Te dejo la cotización de tu cubierta de 300 × 60 cm, con el precio en cada madera:
 
 <link de cotizar>
 
-Acá puedes ver las maderas: https://cotizador.casazaru.cl/catalogo-maderas.pdf
+Ahí ves también el envío a Talca.
 
-A qué comuna sería el envío?
+Acá puedes ver las maderas: https://casazaru.cl/catalogo-maderas
 
 Cliente: «Ok muchas gracias por la información» (tras la cotización, sin comuna)
 Respuesta:
@@ -2105,7 +2132,7 @@ Si tienes un plano o una foto, mándamela.`;
 const HERRAMIENTAS2 = [
   {
     name: 'cotizar',
-    description: 'Arma la cotización con las medidas que dio el cliente y devuelve el link para mandarle. Úsala apenas tengas largo y ancho. Si la comuna no la dijo hoy el cliente, no la pongas.',
+    description: 'Arma la cotización con las medidas que dio el cliente y devuelve el link para mandarle. En cubiertas, úsala cuando ya sepas el uso y tengas largo y ancho; en mesas, cuando sepas si es interior o exterior; en lo demás, apenas tengas largo y ancho. Si la comuna no la dijo hoy el cliente, no la pongas.',
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: {
@@ -2253,6 +2280,7 @@ async function pensar2(c: any, hist: any[], ahora: number, frases: Frase[], guar
         if (!a) r = 'ERROR: las medidas no se pueden cotizar con link (fuera de rango o mal leídas). Si son correctas, usa pasar_a_cesar con motivo «cotización especial».';
         else if (com && recientes.indexOf(plano(com)) === -1) r = 'ERROR: la comuna «' + com + '» no la dijo hoy el cliente. Cotiza sin comuna.';
         else if (c.canal !== 'whatsapp') r = 'ERROR: el link con medidas solo sale por WhatsApp. Pide su WhatsApp o usa pasar_a_cesar.';
+        else if (await cotizoVendedor(c.telefono)) r = 'ERROR: César ya le cotizó a este número en las últimas 24 horas. No cotices: usa pasar_a_cesar con motivo «César ya lo cotizó».';
         else {
           const url = await guardarLink(a, pedido);
           if (!url) r = 'ERROR: no se pudo guardar la cotización. Usa pasar_a_cesar.';
@@ -2294,7 +2322,8 @@ async function simular2(req: Request) {
   })) : [];
   const ult = hist[hist.length - 1];
   if (!ult || ult.autor !== 'cliente' || isNaN(Date.parse(ult.enviado_at))) return jsonP({ error: 'El último mensaje tiene que ser del cliente, con fecha.' }, 400);
-  const c = { canal: b.canal === 'instagram' ? 'instagram' : 'whatsapp', nombre: b.nombre ? String(b.nombre).slice(0, 80) : null, origen: b.origen ?? null };
+  const c = { canal: b.canal === 'instagram' ? 'instagram' : 'whatsapp', nombre: b.nombre ? String(b.nombre).slice(0, 80) : null, origen: b.origen ?? null,
+    telefono: b.telefono ? String(b.telefono).slice(0, 30) : null };
   // Candados que se miran antes de llamar al modelo (los mismos del motor de hoy).
   if (ult.tipo === 'audio' && !ult.texto) return jsonP({ tipo: 'cesar', motivo: 'mandó un audio', texto: '' });
   if (PAGA_YA2.test(plano(ult.texto ?? ''))) return jsonP({ tipo: 'cesar', motivo: 'quiere pagar', texto: '' });
