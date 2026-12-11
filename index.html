@@ -26780,7 +26780,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
       <input type="hidden" id="pp-como-ubi" value="">
       <input type="hidden" id="pp-como-camp" value="">
       <input type="hidden" id="pp-como-anun" value="">
-      <div style="font-size:11px;color:var(--text-3);width:100%;margin-top:2px">El mensaje termina en (G), (GB) o (GS) → Google anuncio. Trae (M) o el chat muestra el anuncio arriba → Meta anuncio. «Los vi en Google / Maps» sin código → Google orgánico.</div>
+      <div style="font-size:11px;color:var(--text-3);width:100%;margin-top:2px">El mensaje termina en (G), (GB) o (GS) → Google anuncio. Trae (M) o el chat muestra el anuncio arriba → Meta anuncio. «Los vi en Google / Maps» sin código → Google orgánico. «Le pregunté a ChatGPT» (o a Gemini, Claude…) → ChatGPT u otra IA.</div>
       <div id="pp-como-falta" style="display:none;width:100%;background:var(--red-dim);color:var(--red-text);border-radius:var(--radius);padding:8px 10px;font-size:12.5px;font-weight:600">Falta «¿Cómo nos conoció?». Sin eso no se puede medir qué anuncio vende.</div>
     </div>
 
@@ -30022,7 +30022,11 @@ const VENDEDOR_DEFAULT='César';
 // cz-origen del tema): (GB) Búsqueda, (GS) Shopping, (G) Google sin saber cuál,
 // (M) Meta. «Instagram» queda para lo orgánico. Dos grupos en pantalla.
 const CANALES_ANUNCIO=['Google anuncio','Meta anuncio','Landing','Landing B2B','Many Chat'];
-const CANALES_SIN_ANUNCIO=['Google orgánico / Maps','Instagram','Web','WhatsApp antiguo','Correo','Referido','Cliente antiguo','Canje influencer','Otro'];
+// 11-12-2026: «ChatGPT u otra IA» — el cliente nos encontró preguntándole a un
+// asistente (ChatGPT, Gemini, Claude, Perplexity…). Mismo nombre en
+// origen_clasificar (migración 0041), que lo reconoce por utm_source o sitio previo.
+const CANAL_IA='ChatGPT u otra IA';
+const CANALES_SIN_ANUNCIO=['Google orgánico / Maps',CANAL_IA,'Instagram','Web','WhatsApp antiguo','Correo','Referido','Cliente antiguo','Canje influencer','Otro'];
 // 02-12-2026: «Cotizador» salió de la lista: dice por dónde cotizó, no cómo llegó.
 // Lo ya guardado así se sigue leyendo y mostrando (canalCanonico, _opcionesCanal).
 const CANAL_COTIZADOR_VIEJO='Cotizador';
@@ -30048,6 +30052,9 @@ function canalCanonico(txt){
   // adquisición; el número viejo es orgánico. "WHATSAPP" a secas (sin
   // "antiguo") es Many Chat, que responde por ese mismo canal.
   if(/^LANDING/.test(s))return 'Landing';
+  // Asistentes de IA: el canal de la lista o lo escrito a mano ("CHAT GPT",
+  // "GEMINI", "IA" como palabra suelta). Al 11-12-2026 no había ningún registro así.
+  if(/CHAT ?GPT|GEMINI|PERPLEXITY|CLAUDE|COPILOT|INTELIGENCIA ARTIFICIAL|(^|[^A-Z])IA([^A-Z]|$)/.test(s))return CANAL_IA;
   // "WHATAPP ANTGUO" y "WHATSAP ANTIGUO" son errores de tipeo reales que hay
   // en la base: se aceptan con las letras que sea.
   if(/W?HAT?S?A?PP?.*ANT/.test(s)||/CEL.*ANTIGUO/.test(s))return 'WhatsApp antiguo';

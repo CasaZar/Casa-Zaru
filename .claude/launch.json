@@ -14,6 +14,12 @@
       "port": 5501
     },
     {
+      "name": "Casa Zaru 3",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", ".claude/static-server.ps1", "-Port", "5503"],
+      "port": 5503
+    },
+    {
       "name": "Informes Gestion",
       "runtimeExecutable": "powershell",
       "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", ".claude/static-server.ps1", "-Port", "5650", "-Root", "G:\\Mi unidad\\Casa Zaru\\Finanzas"],
