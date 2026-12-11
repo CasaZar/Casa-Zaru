@@ -38706,10 +38706,17 @@ function _dashItems(){
 }
 var dashFechaAbierta=null;   // pedido con el selector de «Cambiar fecha» abierto
 // «Cambiar fecha» en toda fila de un pedido que todavía no sale (09-12-2026):
-// cambio de fecha, los tres avisos previos al envío y las de despacho. No en
-// «Enviar el comprobante» ni «envío listo»: esos ya salieron.
+// cambio de fecha, los tres avisos previos al envío y las de despacho. «Enviar
+// el comprobante» también, pero solo sin OF (11-12-2026): aparece porque llegó
+// el día de envío, no porque haya salido, y si el pedido se corrió hay que poder
+// moverlo desde acá. Con OF («envío listo») ya salió: ahí no.
 var _DASH_AVISOS_FECHA={cambio:1,aviso_sem:1,aviso_lun:1,aviso_dia:1};
-function _dashPuedeFecha(it){return it.tipo==='despachar'||(it.acc==='escribir'&&!!_DASH_AVISOS_FECHA[it.avisoId]);}
+function _dashPuedeFecha(it){
+  if(it.tipo==='despachar')return true;
+  if(it.acc!=='escribir')return false;
+  if(it.avisoId==='comprobante')return !_ofStarken(it.num);
+  return !!_DASH_AVISOS_FECHA[it.avisoId];
+}
 function _dashFila(it){
   var nq='\''+esc(it.num)+'\'',acc,varios=false,editor='';
   var conFecha=_dashPuedeFecha(it),abierto=conFecha&&dashFechaAbierta===it.num;
