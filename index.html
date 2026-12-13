@@ -28253,6 +28253,12 @@ const API_REINTENTOS=3;
 function _esperar(ms){return new Promise(function(r){setTimeout(r,ms);});}
 async function api(path,method,data){
   var m=(method||'GET').toUpperCase();
+  // Todo lo que escribe en pedidos refresca la lista apenas termina (ver _pollPronto).
+  if(m==='GET'||!/^\/?pedidos(\/|$)/.test(String(path)))return _apiReintenta(path,m,data);
+  _escrPedidos++;
+  try{return await _apiReintenta(path,m,data);}finally{_escrPedidos++;_pollPronto();}
+}
+async function _apiReintenta(path,m,data){
   if(m!=='PUT'&&m!=='DELETE')return apiSupabase(path,m,data);
   var ultimo;
   for(var i=0;i<API_REINTENTOS;i++){
@@ -28471,15 +28477,35 @@ function parseOrders(raw){
     return obj;
   }).sort((a,b)=>parseInt(a.num||0)-parseInt(b.num||0));
 }
+// Refresco (13-12-2026): cada lectura se descarga de Supabase y el plan tiene tope mensual. Antes
+// eran los pedidos cada 5 s y Finanzas + Producción cada 30 s, también con la pestaña oculta.
+// Ahora: 30 s y 2 min, nada con la pestaña oculta, y al volver a ella o al guardar se lee al tiro.
+var POLL_MS=30000,DASH_MS=120000,_escrPedidos=0,_prontoT=null;
+function _pollPronto(){
+  if(!pollInterval)return;
+  clearTimeout(_prontoT);
+  _prontoT=setTimeout(function(){if(pendingOps>0)_pollPronto();else poll();},1200);
+}
 async function poll(){
   if(pendingOps>0)return;
-  try{var raw=await api('pedidos');orders=parseOrders(raw);renderSeg();setSyncState('online');
+  if(document.hidden&&poll._t)return;
+  var v=_escrPedidos;
+  try{var raw=await api('pedidos');
+    poll._t=Date.now();
+    // Si se guardó algo mientras bajaba, esta lectura ya es vieja: la reemplaza la de _pollPronto.
+    if(v!==_escrPedidos)return;
+    orders=parseOrders(raw);renderSeg();setSyncState('online');
     // Los N° de OF emitidos antes del 06-11 viven solo en Producción (ver _ofStarken).
     if(DB_URL&&!prodOrders.length&&!poll._prod){poll._prod=true;loadProd().then(renderSeg);}
     if(document.getElementById('page-dash')&&document.getElementById('page-dash').classList.contains('active'))renderDash();
   }catch(e){setSyncState('offline');}
 }
-function startPolling(){poll();if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(poll,5000);}
+function startPolling(){poll();if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(poll,POLL_MS);}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden||!pollInterval)return;
+  if(Date.now()-(poll._t||0)>5000)poll();
+  _refrescarDash();
+});
 async function init(){
   try{document.getElementById('loading-text').textContent='Cargando datos...';await api('pedidos');hideLoading();startPolling();}
   catch(err){hideLoading();setSyncState('offline');console.error('init',err);}
@@ -38911,10 +38937,17 @@ function renderDash(){
 }
 function initDash(){
   renderDash();checkAvisoSinMovimiento();
-  setInterval(function(){
-    if(!document.getElementById('page-dash').classList.contains('active'))return;
-    if(DB_URL)Promise.all([loadFin(),loadProd()]).then(renderDash);else renderDash();
-  },30000);
+  _refrescarDash._t=Date.now();
+  setInterval(_refrescarDash,30000);
+}
+// Se revisa cada 30 s, pero Finanzas y Producción se bajan a lo más cada DASH_MS (ver poll).
+function _refrescarDash(){
+  if(document.hidden||!_refrescarDash._t)return;
+  if(!document.getElementById('page-dash').classList.contains('active'))return;
+  if(!DB_URL){renderDash();return;}
+  if(Date.now()-_refrescarDash._t<DASH_MS)return;
+  _refrescarDash._t=Date.now();
+  Promise.all([loadFin(),loadProd()]).then(renderDash);
 }
 function downloadXLSX(wb,filename){try{var wbout=XLSX.write(wb,{bookType:'xlsx',type:'array'}),blob=new Blob([wbout],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);document.body.removeChild(a);},200);showToast('✓ Excel descargado');}catch(e){console.error('Excel error:',e);showToast('Error al generar Excel: '+e.message,true);}}
 
