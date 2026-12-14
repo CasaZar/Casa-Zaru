@@ -352,7 +352,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   `p_revision` es la hora real en que terminó la lectura: una hora futura la rechaza la base.
   Solo el admin puede cargar. Mostrar al usuario el resumen que devuelve
   (`nuevos / actualizados / ya_resueltos / cerrados` y `cerrados_quienes`).
-- **Va la lista COMPLETA de lo pendiente** (con sus filas `aviso-…` de 6d), no solo lo nuevo: el chat que no viene se da por
+- **Va la lista COMPLETA de lo pendiente** (con sus filas `aviso-…` de 6d y sus `caliente-…`), no solo lo nuevo: el chat que no viene se da por
   cerrado. Si César lo marcó respondido después de `p_revision`, se respeta su marca.
 - **Freno** (`supabase-cotizador/whatsapp-al-dia-historial.sql`, 08-11): si la carga cerraría
   más de la mitad de lo pendiente (y más de 3), falla con «FRENO…», dice cuáles y no aplica
@@ -376,6 +376,27 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   - `promesa` 40-59: algo que prometimos y vence (sin pregunta pendiente del cliente).
   - `plata` 60-79: «Esperando al cliente» en el panel: el cliente dijo que pagaba o volvía; no hay que escribirle, solo mirar si
     llegó (sin `mensaje`).
+- **Ventas calientes (desde el 14-12-2026, pedido del usuario: «que queden en un panel como ventas calientes»):**
+  una venta cercana no puede desaparecer porque César ya contestó. Además de la fila normal del chat (si
+  tiene algo pendiente), va una **fila aparte** con `chat_id` = `caliente-<id del chat>`, `tipo: 'plata'` y
+  `prioridad` 60-79 (menor = más cerca de cerrar), y sin `mensaje`.
+  - **Quién entra:** pidió o ya tiene los datos de pago, cerró por chat y falta el comprobante, pidió agendar
+    o visita, eligió madera después de cotizar, o dijo «quiero avanzar». Haber cotizado o preguntar el precio
+    no basta. Son pocas: si pasan de 10, dejar las de mayor valor.
+  - **`cliente`**: nombre, coma, qué compra («Antonio, mesa 300 × 120»). **`contexto`**: en qué quedó, en una o dos frases, y al final
+    `Siguiente paso: …` (el panel lo muestra en su propia línea). Si el valor depende de la madera, el
+    contexto parte con «Entre $X y $Y según la madera.» y `monto` = X; si hay un valor cerrado, ese.
+    `cotizacion` y `cotizacion_link` si se conocen. **`espera_desde`** = el día en que toca el siguiente paso
+    (12:00, -03:00): ese día sale «hoy» y después «atrasado».
+  - **Se manda en TODAS las cargas, aunque el chat no se haya movido y aunque ya esté respondido.** Para no
+    perder ninguna: antes de cargar, leer las vivas con el MCP (`select * from whatsapp_pendientes where canal =
+    '5558' and chat_id like 'caliente-%' and estado = 'pendiente' and deleted_at is null`) y volver a
+    mandarlas con el contexto al día. La que no se manda se cierra.
+  - **Sale** solo si pagó el abono (comprobante visto con captura), dijo que no, o pasaron 14 días sin
+    respuesta. Decirlo en el resumen. Si César o Tomás la marcó «Compró» (`respondido`) o «Ya no sigue»
+    (`no_corresponde`), **no volver a mandarla** salvo que el cliente escriba de nuevo para comprar.
+  - Los que cotizaron solos en la web NO se suben: el panel los saca solo de las cotizaciones («Cotizaron solos»).
+  - En el resumen a la sesión del usuario va una línea «Ventas calientes»: cuántas hay y qué cambió.
 - **No se suben**: chats con NO CONTACTAR, los que ya tienen 2 mensajes nuestros sin
   respuesta (tope), chats internos ni proveedores.
 - **Teléfono: obligatorio en toda fila** (regla del usuario, 18-11-2026: «siempre debe tener
