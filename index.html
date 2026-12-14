@@ -33366,6 +33366,71 @@ async function loadCost(){
     renderCost();
   }catch(e){console.error('Error cargando costos',e);}
 }
+// ── Base de madera según el modelo (14-12-2026) ───────────────────────────
+// Antes TODA mesa llevaba la base de fierro en el costo, también las que la
+// llevan de madera. La receta (pulgadas fijas, pulgadas por metro de largo,
+// horas e insumos) es la de MESA_MODELOS del Cotizador, clave «mesaModelos» del
+// Manual: si allá cambia, hay que cambiarla acá. Son estimaciones por confirmar.
+// Sin «pf» = modelo de madera que todavía no tiene receta.
+const BASES_MADERA=[
+  {re:/VALDIVIA/,        n:'Río Valdivia',         pf:3,pxm:1.5,hh:10,ins:8000},
+  {re:/RIO F[UA]Y/,      n:'Río Fuy',              pf:4,pxm:0.5,hh:6, ins:5000},
+  {re:/COCHRANE/,        n:'Río Cochrane',         pf:5,pxm:0,  hh:8, ins:5000},
+  {re:/TODOS LOS SANTOS/,n:'Lago Todos los Santos',pf:3,pxm:0.5,hh:6, ins:5000},
+  {re:/TRANCURA/,        n:'Río Trancura',         pf:3,pxm:1.5,hh:10,ins:8000},
+  {re:/RIO BUENO/,       n:'Río Bueno',            pf:2,pxm:1.2,hh:5, ins:4000},
+  {re:/LLANQUIHUE/,      n:'Lago Llanquihue',      pf:2,pxm:1.2,hh:5, ins:4000},
+  {re:/B[AE]C?KER/,      n:'Río Backer',           pf:3,pxm:0,  hh:7, ins:5000},
+  {re:/PUELO/,           n:'Río Puelo',            pf:3,pxm:0,  hh:7, ins:5000},
+  {re:/RIO CRUCES/,      n:'Río Cruces',           pf:2,pxm:1.2,hh:5, ins:4000},
+  {re:/MAIHUE/,          n:'Lago Maihue'},
+  {re:/RINIHUE/,         n:'Lago Riñihue'},
+  {re:/CABURGUA/,        n:'Lago Caburgua'}
+];
+// Devuelve null si la mesa va con base de fierro (o no se sabe: queda como
+// siempre) y {n, r} si va de madera; r es la receta, o null si no hay.
+function _baseMadera(l){
+  if(!l||categoriaProducto(l.producto)!=='Mesa'||l.fierro===true)return null;
+  var p=_normMad(l.producto),t=p+' '+_normMad(l.observaciones);
+  if(/BASE (DE )?(FIERRO|METAL|ACERO|CORCHETE)/.test(t))return null;
+  var m=BASES_MADERA.find(function(b){return b.re.test(p);})||null;
+  var centro=/CENTRO/.test(p);
+  // La de centro «Río Maullín» es la Río Fuy baja: se llamó así hasta el 30-11-2026.
+  if(!m&&centro&&/MAULLIN/.test(p))m={n:'Río Fuy'};
+  if(!m&&!/BASE (DE )?MADERA/.test(t))return null;
+  // Las recetas son de mesas de comedor: una de centro gasta menos.
+  return {n:m?m.n+(centro?' de centro':''):'',r:(m&&m.pf&&!centro)?m:null};
+}
+// ¿Las patas vienen como línea propia en Producción? («Cubiertas patas»,
+// «Cubiertas base mesa»). Entonces ya se costean por m² y no se suman otra vez.
+function _patasAparte(lineasProd){
+  return (lineasProd||[]).some(function(l){return /^CUBIERTAS? (DE )?(PATAS?|BASES?)\b/.test(_normMad(l.producto));});
+}
+function _esExtraDeBase(ex){
+  return ex.prod==='Mesa'&&ex.condicional!=='fierro'&&(ex.cat==='Base/Estructura'||/\bBASE\b/i.test(ex.desc||''));
+}
+function _valorExtra(ex,largo){
+  var d=Number(ex.largo_desde)||0,vl=Number(ex.valor_largo)||0;
+  return d&&vl&&(Number(largo)||0)>=d?vl:(Number(ex.valor)||0);
+}
+function _lineasBaseMadera(l,b){
+  var cant=Number(l.cantidad)||1,esp=_especiesEn(l.madera),mad=esp.length===1?esp[0]:'';
+  var pulg=mad?costoMaderaM2(mad)/pulgadasPorM2(mad):0,nom=b.n?' '+b.n:'';
+  if(!b.r||!pulg){
+    // Sin receta (o sin precio de la madera) se deja el mismo monto de antes,
+    // con el nombre a la vista: en $0 el margen saldría mejor de lo que es.
+    var v=(costoEstandar.extras||[]).filter(_esExtraDeBase).reduce(function(s,ex){return s+_valorExtra(ex,l.largo);},0);
+    return v?[{desc:'Base de madera'+nom+' (valor provisorio, falta la receta)',categoria:'Base/Estructura',
+               qty:cant,unidad:'un',unit_val:v,total:Math.round(cant*v)}]:[];
+  }
+  var q=_f3((b.r.pf+b.r.pxm*(Number(l.largo)||0)/100)*cant),hh=_f3(b.r.hh*cant);
+  var uh=_f2(_itemUnit(INVENTARIO_ITEMS.find(function(it){return it.k==='mano_obra';})));
+  return [
+    {desc:'Base de madera'+nom+' ('+mad+')',categoria:'Base/Estructura',qty:q,unidad:'pulg',unit_val:_f2(pulg),total:Math.round(q*pulg)},
+    {desc:'Mano de obra de la base',categoria:'Mano de obra',qty:hh,unidad:'hh',unit_val:uh,total:Math.round(hh*uh)},
+    {desc:'Insumos de la base',categoria:'Insumos',qty:cant,unidad:'un',unit_val:b.r.ins,total:Math.round(cant*b.r.ins)}
+  ];
+}
 // Arma las líneas de costo estándar a partir de las líneas de Producción.
 // Se usa al confirmar un pedido nuevo y desde el botón "Precargar estándar".
 function _lineasEstandar(lineasProd,acabadoForzado){
@@ -33454,19 +33519,26 @@ function _lineasEstandar(lineasProd,acabadoForzado){
   // Valor por largo (10-12-2026): si el extra trae largo_desde y valor_largo,
   // las piezas con largo >= largo_desde cm van a valor_largo (la base de fierro
   // de una mesa de 239 cm o más cuesta más) y el resto a valor.
+  // Las mesas con base de madera van por _lineasBaseMadera, no por el fierro.
+  var deMadera=(lineasProd||[]).filter(_baseMadera);
   (costoEstandar.extras||[]).forEach(function(ex){
     var pool=ex.condicional==='fierro'?piezasFierroPorCat:piezasPorCat;
-    var n=pool[ex.prod]||0,val=Number(ex.valor)||0;
+    var sinFierro=_esExtraDeBase(ex)?deMadera:[];
+    var n=(pool[ex.prod]||0)-sinFierro.reduce(function(s,l){return s+(Number(l.cantidad)||1);},0),val=Number(ex.valor)||0;
     if(!n||!val)return;
     var desde=Number(ex.largo_desde)||0,valL=Number(ex.valor_largo)||0,nL=0;
     if(desde&&valL)(lineasProd||[]).forEach(function(l){
       if(categoriaProducto(l.producto)!==ex.prod)return;
       if(ex.condicional==='fierro'&&!l.fierro)return;
+      if(sinFierro.indexOf(l)>=0)return;
       if((Number(l.largo)||0)>=desde)nL+=Number(l.cantidad)||1;
     });
     var nC=n-nL,desc=ex.desc||('Extra '+ex.prod);
     if(nC>0)out.push({desc:desc,categoria:ex.cat||'Otro',qty:nC,unidad:'un',unit_val:val,total:Math.round(nC*val)});
     if(nL>0)out.push({desc:desc,categoria:ex.cat||'Otro',qty:nL,unidad:'un',unit_val:valL,total:Math.round(nL*valL)});
+  });
+  if(!_patasAparte(lineasProd))deMadera.forEach(function(l){
+    _lineasBaseMadera(l,_baseMadera(l)).forEach(function(x){out.push(x);});
   });
   // Agrupadas por categoría siguiendo CATEGORIAS_COSTO: el kit caja y el
   // embalaje por m² son los dos "Embalaje" y tienen que salir juntos, no en
