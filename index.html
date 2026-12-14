@@ -965,6 +965,60 @@ body.rol-vendedor #cli-stats .stat-card:nth-child(4) { display:none !important; 
 .fc-acc { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px; }
 .fc-acc button { margin:0;font-size:12.5px;padding:7px 8px; }
 body.rol-vendedor .fc-plata, body.rol-vendedor .fc-solo-admin, body.rol-taller .fc-plata, body.rol-taller .fc-solo-admin { display:none !important; }
+/* ── FICHA NUEVA DEL CLIENTE (14-12-2026): solo admin y con el interruptor
+   encendido. Va sobre la sección abierta y bajo las ventanas (Starken, documento,
+   comanda, editar), que se abren encima sin cerrarla. ── */
+.f2 { position:fixed;top:0;right:0;bottom:0;left:232px;z-index:220;overflow-y:auto;background:var(--z-papel);color:var(--z-tinta); }
+.f2[hidden] { display:none; }
+body.f2-on { overflow:hidden; }
+body.f2-on .app-header { z-index:221; }
+body.f2-on .modal-bg { z-index:230; }
+.f2-in { max-width:1100px;margin:0 auto;padding:16px 28px 48px; }
+.f2-volver { border:0;background:none;padding:4px 0;margin-bottom:6px;font:12.5px 'Poppins',sans-serif;color:var(--z-sec);cursor:pointer; }
+.f2-cab { display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px; }
+.f2-ini { width:48px;height:48px;border-radius:50%;background:var(--z-verde);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;flex:none; }
+.f2-quien { flex:1;min-width:0; }
+.f2-cab h3 { font:600 25px 'Playfair Display',Georgia,serif;margin:0;overflow-wrap:anywhere; }
+.f2-cab small { display:block;font-size:12.5px;color:var(--z-sec); }
+.f2-cab small b { color:var(--z-terra); }
+.f2-b { display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--z-tinta);padding:7px 14px;font:500 12.5px 'Poppins',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer; }
+.f2-dos { display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:18px;align-items:start; }
+.f2-ped { background:#fff;border:1px solid var(--z-linea);border-radius:12px;overflow:hidden; }
+.f2-ped + .f2-ped { margin-top:10px; }
+.f2-ph { display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:11px 16px;border-bottom:1px solid var(--z-linea); }
+.f2-ph b { font-size:15px;font-weight:600; }
+.f2-ph > span { font-size:12.5px;color:var(--z-sec);min-width:0; }
+.f2-ph > .f2-chip { margin-left:auto;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:#E2E9DC;color:#38482F;white-space:nowrap; }
+.f2-ph > .f2-chip.am { background:#F6E3D5;color:var(--z-terra); }
+.f2-sec { display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 14px;padding:10px 16px;border-bottom:1px solid var(--z-linea); }
+.f2-sec > b { font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--z-sec);padding-top:5px; }
+.f2-fal > b { color:var(--z-terra); }
+.f2-ln { display:flex;align-items:center;gap:10px;padding:3px 0;font-size:13px; }
+.f2-ln .d { flex:1;min-width:0;overflow-wrap:anywhere; }
+.f2-ln .d b { font-weight:600; }
+.f2-ya .f2-ln { font-size:12.5px;color:var(--z-sec);padding:2px 0; }
+.f2-ya .f2-ln .d b { color:var(--z-tinta); }
+.f2-link { border:0;background:none;padding:0;font:12px 'Poppins',sans-serif;color:var(--z-verde);text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap; }
+.f2-pie { display:flex;flex-wrap:wrap;gap:20px;padding:8px 16px 9px 126px;background:#FAF7F1; }
+.f2-lat { background:#fff;border:1px solid var(--z-linea);border-radius:12px;padding:10px 14px;margin-bottom:9px;font-size:13px; }
+.f2-lat h5 { display:flex;justify-content:space-between;align-items:center;margin:0 0 5px;font:600 10.5px 'Poppins',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--z-sec); }
+.f2-lat h5 .f2-link { text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:500; }
+.f2-dato { display:block;width:100%;text-align:left;border:0;background:none;padding:3px 0;font:13px 'Poppins',sans-serif;color:var(--z-tinta);overflow-wrap:anywhere;cursor:pointer; }
+.f2-tip { font-size:11.5px;color:var(--z-sec);margin-top:3px; }
+@media (max-width:900px) { .f2-dos { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:768px) {
+  .f2 { left:0; }
+  body.f2-on .app-header { z-index:200; }
+  .f2-in { padding:10px 12px 48px; }
+  .f2-volver { font-size:14px;padding:8px 0; }
+  .f2-cab h3 { font-size:21px; }
+  .f2-cab .f2-b { width:100%;padding:11px; }
+  .f2-sec { grid-template-columns:minmax(0,1fr); }
+  .f2-sec > b { padding:0 0 3px; }
+  .f2-pie { padding-left:16px; }
+  .f2-link { font-size:13px;padding:5px 0; }
+  .f2-dato { padding:7px 0; }
+}
 /* La caja son datos de Finanzas, que el vendedor no ve. */
 body.rol-vendedor #dash-caja { display:none !important; }
 /* Finanzas en solo lectura (vendedor): se ve todo, no se toca nada. */
@@ -26689,6 +26743,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <div class="sync-row"><span class="sync-dot" id="sync-dot"></span><span class="sync-label" id="sync-label">Conectando...</span></div>
     <div class="sb-rol" id="sb-rol"></div>
     <div class="sb-correo" id="sb-correo"></div>
+    <button class="sb-export" type="button" id="sb-ficha" onclick="f2Interruptor()" title="La ficha nueva del cliente, solo en este equipo" hidden>Ficha nueva: apagada</button>
     <button class="sb-export" type="button" onclick="exportTodoXLSX()">Exportar todo a Excel</button>
     <button class="sb-export" type="button" onclick="if(confirm('¿Cerrar la sesión en este equipo?'))cerrarSesion()">Cerrar sesión</button>
     <div class="sb-version">v2.8 · 6 nov 2026</div>
@@ -27396,6 +27451,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
 <div class="modal-bg" id="modal-cli-ficha-bg" onclick="if(event.target===this)cerrarFichaCliente()">
   <div class="modal" style="width:min(560px,100%)" id="cli-ficha"></div>
 </div>
+<div id="f2" class="f2" role="dialog" aria-label="Ficha del cliente" hidden></div>
 
 <!-- MODAL FICHA DE UN ÍTEM DE BODEGA -->
 <!-- Solo los campos descriptivos. El stock se corrige por «Ajuste de
@@ -28007,6 +28063,7 @@ function showPage(p,btn){
   // dashboard (restaurarPagina). En localStorage y no en la URL para no
   // ensuciar los links que se comparten.
   try{localStorage.setItem('zaru_pagina',p);}catch(e){}
+  if(window.F2&&F2.num)f2Cerrar();   // cambiar de sección cierra la ficha nueva
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-'+p).classList.add('active');
@@ -28067,6 +28124,7 @@ function armarNavMovil(){
   var rol=document.getElementById('sb-rol');
   if(rol){rol.textContent=ROL_TXT[usuarioRol]||'';rol.title=usuarioEmail||'';}
   var sbc=document.getElementById('sb-correo');if(sbc)sbc.textContent=usuarioEmail||'';
+  _f2Boton();
   // Aunque no sobren secciones, "Más" queda: ahí están buscar, Excel y salir.
   window._navExtra=extra;
   actualizarNavMovil();
@@ -28090,6 +28148,7 @@ function abrirMasMovil(){
   var volverCel=(usuarioRol==='admin'&&_celPref()==='off')?'<button type="button" class="m-mas-fila" onclick="celEncender()"><span class="m-mas-ic">'+_IC_LINEA.dia+'</span>Modo celular</button>':'';
   document.getElementById('m-mas').innerHTML='<div class="m-mas-asa"></div>'+volverCel+filas+(filas?'<div class="m-mas-sep"></div>':'')+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();abrirBusquedaMovil()"><span class="m-mas-ic">'+_IC_LINEA.buscar+'</span>Buscar en todo</button>'+
+    _f2FilaMas()+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();exportTodoXLSX()"><span class="m-mas-ic">'+_IC_LINEA.excel+'</span>Exportar todo a Excel</button>'+
     '<button type="button" class="m-mas-fila salir" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()"><span class="m-mas-ic">'+_IC_LINEA.salir+'</span>Cerrar sesión</button>'+
     '<div class="m-mas-pie">'+esc(usuarioEmail||'')+(ver?' · '+esc(ver.textContent):'')+'</div>';
@@ -38350,6 +38409,7 @@ var fichaCliNum=null;
 function _cliClave(nombre,apellido){return((nombre||'')+(apellido||'')).toLowerCase().replace(/\s/g,'');}
 function abrirFichaPedido(numStr){
   numStr=String(numStr||'');if(!numStr)return;
+  if(_f2Puede()){f2Abrir(numStr);return;}
   fichaCliNum=numStr;_cmdEstadoSiFalta();renderFichaCliente();
   document.getElementById('modal-cli-ficha-bg').classList.add('open');
 }
@@ -38411,9 +38471,9 @@ function _fcPedido(n,admin){
   return'<div class="fc-ped"><div class="fc-ped-h"><div style="font-size:13px;font-weight:600;color:var(--text)">'+esc(sub)+'</div>'+chip+'</div>'+
     piezas+plata+fecha+acc+'</div>';
 }
-function renderFichaCliente(){
-  var box=document.getElementById('cli-ficha');if(!box||!fichaCliNum)return;
-  var n=fichaCliNum,admin=usuarioRol==='admin';
+// El cliente de un pedido: nombre, todos sus pedidos y sus datos de contacto.
+// Lo usan las dos fichas, la de siempre y la nueva.
+function _fcDatosCliente(n){
   var fin=finRecords.find(function(r){return String(r.num||'')===n;});
   var prod=prodOrders.find(function(x){return String(x.pedido||'')===n;});
   var seg=orders.find(function(x){return String(x.num||'')===n;});
@@ -38436,7 +38496,15 @@ function renderFichaCliente(){
   var dirReg=regs.find(function(r){return r.direccion;});
   var dir=dirReg?[dirReg.direccion,dirReg.comuna,dirReg.ciudad]:[pc.direccion,pc.ct,pc.st];
   dir=dir.filter(Boolean).join(', ');
-  var rut=prim('rut'),razon=prim('razon_social');
+  var comuna=dirReg?(dirReg.comuna||dirReg.ciudad||''):(pc.ct||'');
+  var conFin=regs.length?String(regs[0].num):'';
+  return{nom:nom,ape:ape,lista:lista,celular:celular,email:email,dir:dir,comuna:comuna,
+    rut:prim('rut'),razon:prim('razon_social'),conFin:conFin};
+}
+function renderFichaCliente(){
+  var box=document.getElementById('cli-ficha');if(!box||!fichaCliNum)return;
+  var admin=usuarioRol==='admin',c=_fcDatosCliente(fichaCliNum);
+  var nom=c.nom,ape=c.ape,lista=c.lista,celular=c.celular,email=c.email,dir=c.dir,rut=c.rut,razon=c.razon;
   var fila=function(ic,txt,extra){return'<div class="fc-fila"><span style="width:18px;text-align:center;color:var(--text-3)">'+ic+'</span><span class="fc-t">'+txt+'</span>'+(extra||'')+'</div>';};
   var q=function(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
   var contacto=
@@ -38450,6 +38518,243 @@ function renderFichaCliente(){
       '<button class="btn-close" onclick="cerrarFichaCliente()">×</button></div>'+
     '<div class="fc-tit">Contacto y dirección</div>'+contacto+
     '<div class="fc-sec"><div class="fc-tit">Pedidos</div>'+lista.map(function(x){return _fcPedido(x,admin);}).join('')+'</div>';
+}
+
+// ── FICHA NUEVA DEL CLIENTE (14-12-2026) ──────────────────────────────────────
+// Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido con
+// lo que falta y lo que ya está. Solo admin y con el interruptor encendido en
+// este equipo (localStorage zaru_ficha); apagado, todo sigue con la de siempre.
+var F2={num:null,ver:{}};
+var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+function _f2Pref(){try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
+function _f2Puede(){return usuarioRol==='admin'&&_f2Pref();}
+function _f2Boton(){
+  var b=document.getElementById('sb-ficha');if(!b)return;
+  b.hidden=usuarioRol!=='admin';
+  b.textContent='Ficha nueva: '+(_f2Pref()?'encendida':'apagada');
+}
+function _f2FilaMas(){
+  if(usuarioRol!=='admin')return'';
+  var t=_tabDe('cli'),ic=t&&t.querySelector('.tab-icon');
+  return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();f2Interruptor()"><span class="m-mas-ic">'+(ic?ic.innerHTML:'')+'</span>Ficha nueva: '+(_f2Pref()?'encendida':'apagada')+'</button>';
+}
+function f2Interruptor(){
+  if(usuarioRol!=='admin')return;
+  var on=!_f2Pref();
+  try{localStorage.setItem('zaru_ficha',on?'1':'');}
+  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
+  if(!on)f2Cerrar();
+  _f2Boton();
+  showToast(on?'Ficha nueva encendida en este equipo':'Ficha nueva apagada');
+}
+function f2Abrir(numStr){
+  numStr=String(numStr);
+  cerrarFichaCliente();
+  if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
+  _cmdEstadoSiFalta();
+  F2.num=numStr;F2.ver={};
+  // Si se abrió desde un pedido ya terminado, ese se muestra desplegado.
+  if(_f2Datos(numStr).anterior)F2.ver[numStr]=true;
+  var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
+  f2Render();el.scrollTop=0;
+  // Los documentos emitidos y los casos de post venta no siempre están cargados.
+  var tareas=[loadDocumentos()];
+  if(!pvCargado)tareas.push(loadPostventa());
+  Promise.all(tareas).then(function(){if(F2.num===numStr)f2Render();});
+}
+function f2Cerrar(){
+  if(!F2||!F2.num)return;
+  F2.num=null;
+  document.getElementById('f2').hidden=true;document.body.classList.remove('f2-on');
+}
+// En captura: si hay una ventana encima, Escape es de ella y la ficha se queda.
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&F2.num&&!document.querySelector('.modal-bg.open'))f2Cerrar();
+},true);
+function f2Ver(numStr){numStr=String(numStr);F2.ver[numStr]=!F2.ver[numStr];f2Render();}
+function f2Editar(numStr){
+  numStr=String(numStr);
+  var i=finRecords.findIndex(function(r){return String(r.num||'')===numStr;});
+  if(i>=0)openFinModal(i);else showToast('El pedido '+numStr+' no está en Finanzas',true);
+}
+function f2Comanda(numStr){
+  numStr=String(numStr);
+  var o=_prodDe(numStr);
+  var refs=o?(o.lineas||[]).map(function(l,i){return l._vacia?null:{num:numStr,li:i};}).filter(Boolean):[];
+  if(refs.length)_cmdAbrir(refs,false);else showToast('El pedido '+numStr+' no tiene piezas en Producción',true);
+}
+function _f2Casos(numStr){return pvCasos.filter(function(c){return String(c.pedido_origen||'')===String(numStr);});}
+function f2PostVenta(numStr){
+  numStr=String(numStr);
+  var abierto=_f2Casos(numStr).find(function(c){return c.estado!=='cerrado';});
+  if(abierto){abrirCasoPV(abierto.id);return;}
+  abrirCasoPV(null);
+  document.getElementById('pv-origen').value=numStr;
+  autocompletarPV();
+}
+// Documentos que faltan: un abono cobrado sin el suyo (doc N = abono N). Las
+// boletas de las ventas web las emite Shopify.
+function _f2DocsPend(f){
+  if(!f||_esVentaWeb(f))return[];
+  return[1,2,3].filter(function(dn){
+    if(f['doc'+dn+'_emitida'])return false;
+    if(dn===3&&!_doc3Requerido(f))return false;
+    return(Number(f['abono'+dn])||0)>0||!!f['doc'+dn+'_procesando'];
+  });
+}
+function _f2Datos(n){
+  var f=finRecords.find(function(r){return String(r.num||'')===n;})||null;
+  var p=_prodDe(n)||null;
+  var s=orders.find(function(x){return String(x.num||'')===n;})||null;
+  var tipo=(f&&f.tipo)||(p&&p.tipo)||'VENTA';
+  var ck=(s&&s.checks)||{};
+  var recibido=!!(s&&yaRecibio(s));
+  // Sin fila en Seguimiento es un pedido antiguo: cuenta como salido salvo que
+  // el taller lo tenga en curso.
+  var despachado=recibido||!!ck.comprobante||(!s&&(!p||p.estado==='Entregado'));
+  var saldo=(f&&tipo==='VENTA')?Math.max(0,saldoFin(f)):0;
+  var docs=_f2DocsPend(f);
+  return{n:n,f:f,p:p,s:s,tipo:tipo,ck:ck,recibido:recibido,despachado:despachado,saldo:saldo,docs:docs,
+    anterior:despachado&&!saldo&&!docs.length};
+}
+function _f2Producto(d){
+  var cm=function(v){return String(Number(v)||0).replace('.',',');};
+  var ls=d.p?(d.p.lineas||[]).filter(function(l){return!l._vacia&&l.producto;}):[];
+  if(ls.length)return ls.map(function(l){
+    var c=Number(l.cantidad)||1;
+    var med=(Number(l.largo)&&Number(l.ancho))?' '+cm(l.largo)+'×'+cm(l.ancho):'';
+    return(c>1?c+' × ':'')+l.producto+(l.madera?' '+String(l.madera).toLowerCase():'')+med;
+  }).join(' · ');
+  return(d.f&&d.f.producto)||(d.s&&d.s.producto)||'Sin piezas en Producción';
+}
+function _f2Fecha(d){
+  var corta=function(x){return x.getDate()+'-'+(x.getMonth()+1);};
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  var dia=(d.s&&d.s.dia_envio)||(d.p&&d.p.dia_envio)||'';
+  if(dia){
+    var x=new Date(dia+'T12:00:00');
+    if(!isNaN(x))return(x<hoy?'salía el ':'sale el ')+F2_DIAS[x.getDay()]+' '+corta(x);
+  }
+  var sem=(d.p&&d.p.envio)||(d.s&&d.s.semana)||'';
+  var l=sem?fechaEnvioDeSemana(sem):null;
+  return l?'sale la semana del '+corta(l):'';
+}
+function _f2Chip(d){
+  var am=false,txt;
+  if(d.recibido)txt='Recibido';
+  else if(d.despachado)txt='Despachado';
+  else{
+    var taller=d.p?(d.p.estado||'En taller'):'';
+    txt=[taller,_f2Fecha(d)].filter(Boolean).join(' · ')||'Sin fecha';
+    am=taller!=='Listo';
+  }
+  return'<span class="f2-chip'+(am?' am':'')+'">'+esc(txt)+'</span>';
+}
+function _f2DocNombre(f,dn){
+  var tipo=_celTipoDoc(f,dn);
+  var total=Number(f.total)||0,pagado=0;
+  for(var i=1;i<=dn;i++)pagado+=Number(f['abono'+i])||0;
+  var cual=(dn>1&&total&&pagado>=total)?'del saldo':(dn===1?'del abono':'del abono '+dn);
+  return tipo+' '+cual;
+}
+function _f2Ln(txt,extra){return'<div class="f2-ln"><span class="d">'+txt+'</span>'+(extra||'')+'</div>';}
+function _f2Falta(d){
+  var filas=d.docs.map(function(dn){
+    var proc=d.f['doc'+dn+'_procesando']?' · en proceso en Wasabil':'';
+    return _f2Ln('<b>'+_f2DocNombre(d.f,dn)+'</b> · '+fmtCLP(_montoSugeridoDoc(d.f,dn))+proc);
+  });
+  if(d.saldo)filas.push(_f2Ln('<b>Saldo por cobrar</b> · '+fmtCLP(d.saldo)));
+  return filas;
+}
+function _f2YaEsta(d){
+  var f=d.f,p=d.p,filas=[];
+  if(f){
+    var total=Number(f.total)||0,pagado=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
+    var cuando=f.fecha_abono3||f.fecha_abono2||f.fecha_abono1||'';
+    if(pagado>0){
+      var txt=pagado>=total?'<b>Pagado completo</b> · '+fmtCLP(total):'<b>Abonado</b> · '+fmtCLP(pagado)+' de '+fmtCLP(total);
+      if(pagado>total)txt+=' · '+fmtCLP(pagado-total)+' de más';
+      if(cuando)txt+=' · '+esc(cuando);
+      filas.push(_f2Ln(txt));
+    }
+    var vistos={},puestos=0;
+    [1,2,3].forEach(function(dn){
+      if(!f['doc'+dn+'_emitida'])return;
+      var reg=docRecords.find(function(x){return String(x.num||'')===d.n&&Number(x.doc_num)===dn;})||{};
+      var folio=String(f['doc'+dn+'_num']||reg.folio||''),clave=_celTipoDoc(f,dn)+'|'+folio;
+      // Un abono «incluido en la boleta» anterior no tiene folio propio.
+      if((folio&&vistos[clave])||(!folio&&puestos))return;
+      vistos[clave]=1;puestos++;
+      var pdf=f['doc'+dn+'_pdf_url']||reg.pdf_url||'';
+      var nombre='<b>'+_celTipoDoc(f,dn)+'</b>'+(folio?' N° '+esc(folio):' emitida')+(reg.anulada?' · anulada':'');
+      filas.push(_f2Ln(nombre,pdf?'<a class="f2-link" href="'+esc(pdf)+'" target="_blank" rel="noopener">Ver</a>':''));
+    });
+  }
+  if(p){
+    var piezas=(p.lineas||[]).filter(function(l){return!l._vacia;});
+    var marca=piezas.length===1?_cmdBadge(p,piezas[0],false):'';
+    filas.push(_f2Ln('<b>Taller</b> · '+esc(p.estado||'En taller')+(p.envio?' · '+esc(_titMay(String(p.envio).replace(/^SEMANA\s+/i,'semana '))):'')+marca,
+      piezas.length?'<button type="button" class="f2-link" onclick="f2Comanda(\''+d.n+'\')">Comanda</button>':''));
+  }
+  var avisos=[['aviso_sem','semana previa'],['aviso_lun','lunes'],['aviso_dia','día previo'],['comprobante','comprobante'],['recibido','recibido']]
+    .filter(function(a){return d.ck[a[0]];}).map(function(a){return a[1];});
+  if(avisos.length)filas.push(_f2Ln('<b>Avisos</b> · '+avisos.join(', ')));
+  var of=_ofStarken(d.n),envio=[];
+  if(d.despachado)envio.push(d.recibido?'recibido por el cliente':'despachado');
+  if(of)envio.push('OF Starken '+esc(of));
+  if(f&&Number(f.val_envio))envio.push('envío cobrado '+fmtCLP(Number(f.val_envio)));
+  if(envio.length)filas.push(_f2Ln('<b>Envío</b> · '+envio.join(' · ')));
+  _f2Casos(d.n).forEach(function(c){
+    filas.push(_f2Ln('<b>Post venta</b> · caso '+esc(c.id)+' · '+esc(_pvEstadoTxt(c.estado))));
+  });
+  return filas;
+}
+function _f2Tarjeta(d){
+  var falta=_f2Falta(d),ya=_f2YaEsta(d);
+  var cab='<div class="f2-ph"><b>#'+esc(d.n)+'</b><span>'+esc(_f2Producto(d))+(d.tipo!=='VENTA'?' · '+esc(_titMay(d.tipo)):'')+'</span>'+_f2Chip(d)+'</div>';
+  var secFalta='<div class="f2-sec f2-fal"><b>Falta</b><div>'+(falta.length?falta.join(''):_f2Ln('Nada pendiente'))+'</div></div>';
+  var secYa=ya.length?'<div class="f2-sec f2-ya"><b>Ya está</b><div>'+ya.join('')+'</div></div>':'';
+  var abierto=_f2Casos(d.n).some(function(c){return c.estado!=='cerrado';});
+  var pie='<div class="f2-pie">'+
+    (d.f?'<button type="button" class="f2-link" onclick="f2Editar(\''+d.n+'\')">Corregir el pedido</button>':'')+
+    '<button type="button" class="f2-link" onclick="f2PostVenta(\''+d.n+'\')">'+(abierto?'Ver post venta':'Abrir post venta')+'</button></div>';
+  return'<div class="f2-ped">'+cab+secFalta+secYa+pie+'</div>';
+}
+function f2Render(){
+  var box=document.getElementById('f2');if(!box||!F2.num)return;
+  var c=_fcDatosCliente(F2.num);
+  var datos=c.lista.map(_f2Datos);
+  // Primero lo que tiene algo pendiente; dentro de eso, el pedido más nuevo.
+  var curso=datos.filter(function(d){return!d.anterior;}).sort(function(a,b){
+    var pa=(a.saldo||a.docs.length)?1:0,pb=(b.saldo||b.docs.length)?1:0;
+    return pb-pa||Number(b.n)-Number(a.n);
+  });
+  var antes=datos.filter(function(d){return d.anterior;});
+  var cobrar=curso.reduce(function(t,d){return t+d.saldo;},0);
+  var nombre=((c.nom||'')+' '+(c.ape||'')).trim()||'Pedido '+F2.num;
+  var iniciales=nombre.split(/\s+/).slice(0,2).map(function(x){return x.charAt(0);}).join('').toUpperCase();
+  var cuenta=curso.length?curso.length+(curso.length>1?' pedidos en curso':' pedido en curso'):antes.length+(antes.length>1?' pedidos terminados':' pedido terminado');
+  var resumen=[c.comuna?esc(c.comuna):'',cuenta,cobrar?'por cobrar <b>'+fmtCLP(cobrar)+'</b>':''].filter(Boolean).join(' · ');
+  var cel=/^\d{9}$/.test(c.celular)?c.celular:'';
+  var cabecera='<button type="button" class="f2-volver" onclick="f2Cerrar()">‹ Volver</button>'+
+    '<div class="f2-cab"><div class="f2-ini">'+esc(iniciales)+'</div>'+
+    '<div class="f2-quien"><h3>'+esc(nombre)+'</h3><small>'+resumen+'</small></div>'+
+    (cel?'<a class="f2-b" href="https://wa.me/56'+cel+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+'</div>';
+  var tarjetas=curso.concat(antes.filter(function(d){return F2.ver[d.n];})).map(_f2Tarjeta).join('');
+  if(!tarjetas)tarjetas='<div class="f2-lat">No tiene pedidos en curso.</div>';
+  // El valor viaja en data-v: así no hay que escaparlo dentro del onclick.
+  var dato=function(v,vacio){
+    return v?'<button type="button" class="f2-dato" data-v="'+esc(v)+'" onclick="_fcCopiar(this.dataset.v)">'+esc(v)+'</button>':'<div class="f2-tip">'+vacio+'</div>';
+  };
+  var contacto='<div class="f2-lat"><h5>Contacto'+(c.conFin?'<button type="button" class="f2-link" onclick="f2Editar(\''+c.conFin+'\')">Corregir</button>':'')+'</h5>'+
+    dato(c.celular,'Sin celular')+dato(c.email,'Sin correo')+dato(c.dir,'Sin dirección')+
+    (c.razon?dato(c.razon,''):'')+(c.rut?dato(c.rut,''):'')+
+    '<div class="f2-tip">Se copia al tocar el dato</div></div>';
+  var anteriores=antes.length?'<div class="f2-lat"><h5>Pedidos anteriores</h5>'+antes.map(function(d){
+    return _f2Ln(esc(d.n)+' · '+esc(_f2Producto(d))+' · '+(d.recibido?'recibido':'despachado'),
+      '<button type="button" class="f2-link" onclick="f2Ver(\''+d.n+'\')">'+(F2.ver[d.n]?'Ocultar':'Ver')+'</button>');
+  }).join('')+'</div>':'';
+  box.innerHTML='<div class="f2-in">'+cabecera+'<div class="f2-dos"><div>'+tarjetas+'</div><div>'+contacto+anteriores+'</div></div></div>';
 }
 
 // ── EXPORTAR TODO A EXCEL ─────────────────────────────────────────────────────
