@@ -395,7 +395,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   - **Sale** solo si pagó el abono (comprobante visto con captura), dijo que no, o pasaron 14 días sin
     respuesta. Decirlo en el resumen. Si César o Tomás la marcó «Compró» (`respondido`) o «Ya no sigue»
     (`no_corresponde`), **no volver a mandarla** salvo que el cliente escriba de nuevo para comprar.
-  - Los que cotizaron solos en la web NO se suben: el panel los saca solo de las cotizaciones («Cotizaron solos»).
+  - Los que cotizaron solos en la web NO se suben: van solo en «Seguimiento» (decisión del usuario, 14-12-2026).
   - En el resumen a la sesión del usuario va una línea «Ventas calientes»: cuántas hay y qué cambió.
 - **No se suben**: chats con NO CONTACTAR, los que ya tienen 2 mensajes nuestros sin
   respuesta (tope), chats internos ni proveedores.
