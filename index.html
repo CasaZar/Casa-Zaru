@@ -1645,7 +1645,7 @@ tr.fin-no-venta:hover td { opacity:1; }
 /* ── App nueva (14-12-2026): menú y «Hoy» del administrador en el computador.
    Todo cuelga de body.app2; sin esa clase nada de esto se ve. En el teléfono
    no aplica. */
-.nav-tabs .nav-tab.app2-x, .app2-n { display: none; }
+.nav-tabs .nav-tab.app2-x, .app2-n, .a2-ped { display: none; }
 @media (min-width: 769px) {
   body.app2 .nav-sep { display: none; }
   body.app2 .nav-tabs .nav-tab.app2-x { display: flex; text-decoration: none; }
@@ -1688,6 +1688,29 @@ tr.fin-no-venta:hover td { opacity:1; }
   .app2-equipo { font-size: 13px; color: var(--z-sec); margin: 14px 2px 0; }
   .app2-equipo button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 }
+@media (min-width: 769px) {
+  /* «Pedidos» por semana: tapa la tabla de Producción, que queda en «Lista completa». */
+  body.app2 .a2-ped { display: block; }
+  body.app2.a2-sem #page-prod .main > *:not(#a2-ped):not(#vpc-banda):not(#proc):not(#prev) { display: none !important; }
+  .a2-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 28px 0 14px; }
+  .a2-barra { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .a2-barra .ini-seg { margin: 0; }
+  .a2-sem-g { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: start; padding-bottom: 24px; }
+  .a2-cl { background: #EFEAE1; border-radius: 6px; padding: 10px; min-width: 0; }
+  .a2-cl h4 { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+  .a2-cl h4 i { font-style: normal; color: var(--z-sec); }
+  .a2-cl.rojo h4 { color: var(--z-rojo); }
+  .a2-sub { font-size: 12px; color: var(--z-sec); margin: 1px 0 8px; }
+  .a2-tj { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--z-linea); border-radius: 4px; padding: 9px 10px; margin-top: 7px; color: inherit; cursor: pointer; font: inherit; }
+  .a2-tj:hover { border-color: var(--z-borde); }
+  .a2-tj b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .a2-tj span { display: block; font-size: 12px; color: var(--z-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .a2-tj em { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: #8A4A20; margin-top: 5px; }
+  .a2-tj em.ok { color: var(--z-verde); font-weight: 500; }
+  .a2-cl .ini-mas { padding: 8px 0 0; }
+  .a2-nada { font-size: 12.5px; color: var(--z-sec); padding: 6px 0 2px; }
+}
+@media (min-width: 769px) and (max-width: 1240px) { .a2-sem-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 990px) and (max-width: 1240px) { .app2-tp { display: none; } }
 
 
@@ -26865,6 +26888,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
 <!-- P2 PRODUCCIÓN -->
 <div class="page" id="page-prod">
 <div class="main">
+  <div class="a2-ped" id="a2-ped"></div>
   <div class="api-banner" id="api-banner">
     <label>🔑 API Key Anthropic:</label>
     <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." />
@@ -29031,6 +29055,7 @@ var segVerAnteriores=false;
 function _isoLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function _sumarDias(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function renderSeg(){
+  if(_app2On()&&_paginaActiva()==='prod')_a2Ped();
   _f2Refrescar();
   var list=getFilteredOrders(),cont=document.getElementById('seg-lista'),empty=document.getElementById('seg-empty');
   renderAlertaSemana();
@@ -29630,7 +29655,7 @@ dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');}
 dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
 dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)handleFile(f);});
 document.addEventListener('paste',e=>{const items=e.clipboardData?.items;if(!items)return;for(let it of items){if(it.type.startsWith('image/')){handleFile(it.getAsFile());break;}}});
-function handleFile(file){if(!file)return;const apiKey=localStorage.getItem('zaru_api_key');if(!apiKey){alert('Primero ingresa tu API Key arriba.');return;}const r=new FileReader();r.onload=e=>analyzeImage(e.target.result,file,apiKey);r.readAsDataURL(file);}
+function handleFile(file){if(!file)return;const apiKey=localStorage.getItem('zaru_api_key');if(!apiKey){if(_app2On())a2PedVer('lista');alert('Primero ingresa tu API Key arriba.');return;}const r=new FileReader();r.onload=e=>analyzeImage(e.target.result,file,apiKey);r.readAsDataURL(file);}
 async function analyzeImage(dataUrl,file,apiKey){
   document.getElementById('proc').classList.add('on');document.getElementById('prev').classList.remove('on');
   const base64=dataUrl.split(',')[1],mt=file.type||'image/png';
@@ -30825,6 +30850,7 @@ function renderProdEditorial(list){
 function renderProd(){
   celRefrescar();
   _f2Refrescar();
+  _app2Repintar();
   const tbody=document.getElementById('prod-tbody');
   renderMonthBar('prod-month-bar',prodOrders,prodMonthFilter,'setProdMonth',function(o){return mesDeProduccion(o);},'prod');
   renderProdCards();
@@ -36511,7 +36537,7 @@ async function _cmdLlamar(accion,extra){
 async function cargarEstadoComandas(){
   if(!COMANDAS_URL||_cmdLeyendo)return;
   _cmdLeyendo=true;
-  try{comandasEnDoc=(await _cmdLlamar('estado')).claves||{};_cmdPintarBadges();}
+  try{comandasEnDoc=(await _cmdLlamar('estado')).claves||{};_cmdPintarBadges();_app2Repintar();}
   catch(e){console.warn('Estado de comandas:',e.message);}
   finally{_cmdLeyendo=false;}
 }
@@ -39763,6 +39789,7 @@ function _app2Menu(){
 function _app2Abrir(){
   if(!_app2On())return;
   if(APP2_MAS.indexOf(_paginaActiva())>=0)document.body.classList.add('app2-abre');
+  if(_paginaActiva()==='prod')_a2Ped();
 }
 function _app2Rotulo(p,texto){
   var b=_tabDe(p);if(!b)return;
@@ -39777,7 +39804,10 @@ function app2Aplicar(){
   var on=_app2On(),estaba=document.body.classList.contains('app2');
   if(on)_app2Menu();
   document.body.classList.toggle('app2',on);
-  if(!on)document.body.classList.remove('app2-abre','app2-vermeta');
+  if(!on){
+    document.body.classList.remove('app2-abre','app2-vermeta','a2-sem');
+    var ped=document.getElementById('a2-ped');if(ped)ped.innerHTML='';
+  }
   _app2Rotulo('dash',on?'Hoy':'Inicio');
   _app2Rotulo('prod',on?'Pedidos':'Producción');
   var badge=document.getElementById('app2-nfin');
@@ -39805,6 +39835,7 @@ function _app2Repintar(){
   if(!_app2On())return;
   _app2Badge();
   if(_paginaActiva()==='dash')renderPara();
+  else if(_paginaActiva()==='prod')_a2Ped();
 }
 // Lo que alimenta «Decidir» no lo carga el Inicio de siempre.
 function _app2Datos(){
@@ -39922,6 +39953,106 @@ function _app2Para(el){
     ' · <button type="button" onclick="goToPage(\'seg\')">Ver</button></p>';
   el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas+equipo;
   _app2Badge();
+}
+// ── «Pedidos» por semana de envío (14-12-2026, pantalla 3 del boceto) ──────
+// Qué le falta a cada pedido sale de las mismas reglas de la ficha (_f2Datos,
+// _f2AvisoSiguiente): acá no se decide nada nuevo, solo se ordena por semana.
+var a2PedVista='sem',a2PedMas={},A2_CARDS=5;
+function a2PedVer(v){a2PedVista=v;_a2Ped();}
+function a2PedCargar(){
+  a2PedVer('lista');
+  var z=document.getElementById('dz');if(z)z.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function a2PedAbrir(i){a2PedMas[i]=!a2PedMas[i];_a2Ped();}
+function _a2Comanda(p){
+  if(!comandasEnDoc)return true;   // todavía no se sabe: no se acusa
+  var ls=(p.lineas||[]).filter(function(l){return!l._vacia&&l.producto;});
+  if(!ls.length)return true;
+  return ls.some(function(l){return!!_cmdBuscar(_cmdClave(_cmdPieza(p,l,false)));});
+}
+function _a2Columnas(){
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  var hoyIso=_isoLocal(new Date());
+  var lun=_lunesDe(new Date(hoy)),prox=_sumarDias(lun,7),luego=_sumarDias(lun,14);
+  var cols=[[],[],[],[],[]],vistos={};
+  var corta=function(x){return x.getDate()+'-'+(x.getMonth()+1);};
+  _f2Av=avisosPendientes().lista;
+  prodOrders.forEach(function(p){
+    var n=String(p.pedido||'');
+    if(!/^\d+$/.test(n)||vistos[n])return;
+    vistos[n]=true;
+    var d=_f2Datos(n);
+    var dia=(d.s&&d.s.dia_envio)||p.dia_envio||'';
+    var sem=p.envio||(d.s&&d.s.semana)||'';
+    var env=dia?new Date(dia+'T12:00:00'):(sem?fechaEnvioDeSemana(sem):null);
+    if(env&&isNaN(env))env=null;
+    if(env)env.setHours(0,0,0,0);
+    var doc=d.docs.length?_celTipoDoc(d.f,d.docs[0]):'';
+    var faltas=[],col,cuando;
+    if(d.despachado){
+      if(d.saldo)faltas.push(d.f.cobrar_desde&&d.f.cobrar_desde>hoyIso?'Saldo el '+corta(new Date(d.f.cobrar_desde+'T12:00:00')):'Cobrar saldo');
+      if(doc)faltas.push(doc);
+      if(d.s&&!d.recibido&&env&&(hoy-env)/86400000<=14)faltas.push('¿Llegó bien?');
+      if(!faltas.length)return;          // entregado y sin nada pendiente: fuera
+      col=4;cuando=env&&env<=hoy?'salió el '+corta(env):'salió';
+    }else{
+      if(!env){col=3;cuando='sin fecha';}
+      else if(env<hoy){col=0;cuando='era el '+corta(env);faltas.push('Cambiar fecha');}
+      else{
+        col=env<prox?1:env<luego?2:3;
+        cuando=col===3?corta(env):!dia?'sin día':env.getTime()===hoy.getTime()?'hoy':F2_DIAS[env.getDay()]+' '+env.getDate();
+      }
+      var av=_f2AvisoSiguiente(d);
+      if(av)faltas.push(F2_AVISO[av.avisoId][0]);
+      if(doc)faltas.push(doc);
+      var cerca=p.estado==='Listo'||(!!env&&(env-hoy)/86400000<=2);
+      if(cerca&&col&&!_ofStarken(n))faltas.push('Etiqueta');
+      if(col<3&&!_a2Comanda(p))faltas.push('Sin comanda');
+    }
+    var ls=(p.lineas||[]).filter(function(l){return!l._vacia&&l.producto;});
+    var prod=_prodCortoIni((ls[0]&&ls[0].producto)||(d.f&&d.f.producto)||(d.s&&d.s.producto))+(ls.length>1?' +'+(ls.length-1):'');
+    var nombre=d.f?((d.f.nombre||'')+' '+(d.f.apellido||'')):((p.comprador||'')+' '+(p.apellido||''));
+    cols[col].push({n:n,nombre:_nomCorto(nombre.trim()),linea:[prod,cuando].filter(Boolean).join(' · '),faltas:faltas,orden:env?env.getTime():Infinity});
+  });
+  cols.forEach(function(c){c.sort(function(a,b){return a.orden-b.orden||Number(a.n)-Number(b.n);});});
+  return{cols:cols,lun:lun,prox:prox,luego:luego};
+}
+function _a2Tarjeta(x){
+  var f=x.faltas.slice(0,2).join(' · ')+(x.faltas.length>2?' · +'+(x.faltas.length-2):'');
+  return'<button type="button" class="a2-tj" onclick="abrirFichaPedido('+_celQ(x.n)+')" title="'+esc(x.faltas.join(' · '))+'">'+
+    '<b>'+esc(x.n)+' · '+esc(x.nombre)+'</b><span>'+esc(x.linea)+'</span>'+
+    (f?'<em>'+esc(f)+'</em>':'<em class="ok">Al día</em>')+'</button>';
+}
+function _a2Ped(){
+  var el=document.getElementById('a2-ped');if(!el||!_app2On())return;
+  var porSemana=a2PedVista==='sem';
+  document.body.classList.toggle('a2-sem',porSemana);
+  var seg='<div class="ini-seg" role="group" aria-label="Cómo ver los pedidos">'+
+    [['sem','Por semana'],['lista','Lista completa']].map(function(v){
+      return'<button type="button" class="'+(a2PedVista===v[0]?'on':'')+'" aria-pressed="'+(a2PedVista===v[0])+'" onclick="a2PedVer(\''+v[0]+'\')">'+v[1]+'</button>';
+    }).join('')+'</div>';
+  var r=porSemana?_a2Columnas():null;
+  var total=r?r.cols.reduce(function(s,c){return s+c.length;},0):0;
+  var cab='<div class="a2-cab"><div>'+(porSemana?'<div class="ini-k">'+total+(total===1?' pedido en curso':' pedidos en curso')+'</div>':'')+
+    '<h1 class="ini-h1">Pedidos</h1></div><div class="a2-barra">'+
+    (porSemana?'<button type="button" class="ini-acc" onclick="a2PedCargar()">Cargar una venta</button>':'')+seg+'</div></div>';
+  if(!porSemana){el.innerHTML=cab;return;}
+  var dm=function(x){return x.getDate()+'-'+(x.getMonth()+1);};
+  var titulos=[
+    ['Atrasados','ya debieron salir'],
+    ['Esta semana',dm(r.lun)+' al '+dm(_sumarDias(r.lun,4))],
+    ['La próxima',dm(r.prox)+' al '+dm(_sumarDias(r.prox,4))],
+    ['Más adelante','desde el '+dm(r.luego)],
+    ['Ya salió','con algo pendiente']
+  ];
+  el.innerHTML=cab+'<div class="a2-sem-g">'+r.cols.map(function(c,i){
+    var vista=a2PedMas[i]?c:c.slice(0,A2_CARDS),resto=c.length-vista.length;
+    return'<section class="a2-cl'+(i===0&&c.length?' rojo':'')+'"><h4>'+titulos[i][0]+'<i>'+c.length+'</i></h4><div class="a2-sub">'+titulos[i][1]+'</div>'+
+      (vista.map(_a2Tarjeta).join('')||'<div class="a2-nada">Nada</div>')+
+      (resto>0?'<button type="button" class="ini-mas" onclick="a2PedAbrir('+i+')">'+resto+' más</button>'
+        :(a2PedMas[i]&&c.length>A2_CARDS?'<button type="button" class="ini-mas" onclick="a2PedAbrir('+i+')">Ver menos</button>':''))+
+      '</section>';
+  }).join('')+'</div>';
 }
 function downloadXLSX(wb,filename){try{var wbout=XLSX.write(wb,{bookType:'xlsx',type:'array'}),blob=new Blob([wbout],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);document.body.removeChild(a);},200);showToast('✓ Excel descargado');}catch(e){console.error('Excel error:',e);showToast('Error al generar Excel: '+e.message,true);}}
 
