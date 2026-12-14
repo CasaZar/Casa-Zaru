@@ -18,6 +18,8 @@ $candado$;
 -- ═════════════════════════════════════════════════════════════════════════
 -- COTIZADOR · Borra las copias idénticas del historial de ejemplos (13-12-2026)
 --
+-- CORRIDO el 14-12-2026 con ok explícito del usuario: borró 21.437 y quedaron 754. No volver a correr.
+--
 -- BORRADO FÍSICO: correr solo con el ok explícito del usuario.
 --
 -- Solo mira mensajes_historial con tabla = 'mensajes_ejemplos' y hasta el id

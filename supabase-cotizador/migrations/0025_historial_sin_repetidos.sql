@@ -31,6 +31,8 @@ $candado$;
 -- tablas que usan esta función (chats, mensajes, borradores, envíos, links,
 -- ejemplos, guía, frases, push, sombra y campanas).
 --
+-- APLICADA y registrada el 14-12-2026 (con ok del usuario).
+--
 -- No borra ni cambia ninguna fila existente: eso va aparte, en
 -- supabase-cotizador/limpiar-historial-repetido.sql.
 --
