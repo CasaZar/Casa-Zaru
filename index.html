@@ -982,6 +982,12 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-cab small { display:block;font-size:12.5px;color:var(--z-sec); }
 .f2-cab small b { color:var(--z-terra); }
 .f2-b { display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--z-tinta);padding:7px 14px;font:500 12.5px 'Poppins',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer; }
+.f2-b.ch { padding:5px 11px;font-size:12px; }
+.f2-b.p { background:#B5652E;border-color:#B5652E;color:#fff; }
+.f2-b:disabled { opacity:.6;cursor:default; }
+.f2-ed { display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:4px 0 8px;padding:8px 10px;background:#FAF7F1;border:1px solid var(--z-linea);border-radius:9px; }
+.f2-ed label { display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--z-sec); }
+.f2-ed input { width:140px;padding:5px 8px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--z-tinta);font:13px 'Poppins',sans-serif; }
 .f2-dos { display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:18px;align-items:start; }
 .f2-ped { background:#fff;border:1px solid var(--z-linea);border-radius:12px;overflow:hidden; }
 .f2-ped + .f2-ped { margin-top:10px; }
@@ -1016,6 +1022,11 @@ body.f2-on .modal-bg { z-index:230; }
   .f2-sec { grid-template-columns:minmax(0,1fr); }
   .f2-sec > b { padding:0 0 3px; }
   .f2-pie { padding-left:16px; }
+  .f2-ln { flex-wrap:wrap; }
+  .f2-ln .d { flex:1 1 170px; }
+  .f2-b.ch { padding:9px 12px;font-size:13px; }
+  .f2-ed label { flex:1 1 130px; }
+  .f2-ed input { width:100%;font-size:16px; }
   .f2-link { font-size:13px;padding:5px 0; }
   .f2-dato { padding:7px 0; }
 }
@@ -32575,6 +32586,7 @@ function _docTarjeta(numStr,docNum,titulo){
 }
 function renderFin(){
   celRefrescar();
+  _f2Refrescar();
   renderUltimas();   // el Inicio puede estar a la vista al emitir desde ahí
   renderFinStats();renderMonthBar('fin-month-bar',finRecords,finMonthFilter,'setFinMonth',function(r){return extractMonthFromDate(r.fecha_creacion||r.fecha);},'fin');renderFinCards();
   const list=getFilteredFin(),tbody=document.getElementById('fin-tbody'),empty=document.getElementById('fin-empty');
@@ -34141,26 +34153,31 @@ function _mdCruceCargar(it){
 // Marca en Finanzas un pago que ya entró al banco. Es plata: un solo camino, y se
 // puede apretar dos veces sin duplicar. Relee el pedido del servidor, usa el primer
 // abono libre, escribe SOLO ese abono y su fecha (PATCH) y vuelve a leer para confirmar.
-async function _mdCruceMarcar(it){
+// La ficha del cliente usa este mismo camino (14-12-2026) con «op»: toast para
+// avisar, desde para el historial y repetible cuando quien anota es una persona:
+// dos abonos iguales son posibles, así que pregunta en vez de saltárselo.
+async function _mdCruceMarcar(it,op){
+  var avisar=(op&&op.toast)||_mdToast,desde=(op&&op.desde)||'Mi día';
   var p=it.pago||{},num=String(p.num||''),monto=Math.round(Number(p.monto)||0);
-  if(!num||!(monto>0)){_mdToast('Este aviso no trae el pedido o el monto.');return null;}
+  if(!num||!(monto>0)){avisar('Este aviso no trae el pedido o el monto.');return null;}
   var r=await _releerFinanzas(num);
-  if(!r||!r.num){_mdToast('No pude leer el pedido '+esc(num)+' desde la base. No se marcó nada.');return null;}
+  if(!r||!r.num){avisar('No pude leer el pedido '+esc(num)+' desde la base. No se marcó nada.');return null;}
   var ab=[1,2,3].map(function(k){return Number(r['abono'+k])||0;});
   var ya=ab.indexOf(monto);
-  if(ya>=0)return{num:num,abono:ya+1,ya:true};   // ya estaba: no se escribe de nuevo
+  if(ya>=0&&!(op&&op.repetible))return{num:num,abono:ya+1,ya:true};   // ya estaba: no se escribe de nuevo
   var libre=ab.indexOf(0);
-  if(libre<0){_mdToast('El pedido '+esc(num)+' ya tiene los tres abonos usados. Hay que revisarlo en Finanzas.');return null;}
+  if(libre<0){avisar('El pedido '+esc(num)+' ya tiene los tres abonos usados. Hay que revisarlo en Finanzas.');return null;}
   var k=libre+1,saldo=(Number(r.total)||0)-ab[0]-ab[1]-ab[2];
   var aviso=monto>saldo?'\n\nOjo: el saldo es '+_mdPlata(saldo)+'. Quedarían '+_mdPlata(monto-saldo)+' a favor del cliente.':'';
+  if(ya>=0)aviso+='\n\nOjo: ya hay un abono por ese mismo monto (abono '+(ya+1)+'). Sigue solo si es otro pago.';
   if(!confirm('¿Marcar abono '+k+' = '+_mdPlata(monto)+' en el pedido '+num+' ('+((r.nombre||'')+' '+(r.apellido||'')).trim()+')?'+aviso))return null;
   var f=String(p.fecha||'').split('-'),cambio={};
   cambio['abono'+k]=monto;
   if(f.length===3)cambio['fecha_abono'+k]=parseInt(f[2],10)+'/'+parseInt(f[1],10)+'/'+f[0];
   await api('finanzas/'+num,'PATCH',cambio);
   var v=await _releerFinanzas(num);
-  if(!v||(Number(v['abono'+k])||0)!==monto){_mdToast('El pedido '+esc(num)+' no quedó con el abono. Revísalo en Finanzas.');return null;}
-  logHistorial(num,'Abono '+k+' marcado desde Mi día: '+_mdPlata(monto)+(p.banco?' ('+p.banco+(p.fecha?', '+p.fecha:'')+')':''));
+  if(!v||(Number(v['abono'+k])||0)!==monto){avisar('El pedido '+esc(num)+' no quedó con el abono. Revísalo en Finanzas.');return null;}
+  logHistorial(num,'Abono '+k+' marcado desde '+desde+': '+_mdPlata(monto)+(p.banco?' ('+p.banco+(p.fecha?', '+p.fecha:'')+')':''));
   var i=finRecords.findIndex(function(x){return String(x.num||'')===num;});
   if(i>=0)finRecords[i]=Object.assign({},finRecords[i],v);
   return{num:num,abono:k,ya:false};
@@ -38524,7 +38541,8 @@ function renderFichaCliente(){
 // Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido con
 // lo que falta y lo que ya está. Solo admin y con el interruptor encendido en
 // este equipo (localStorage zaru_ficha); apagado, todo sigue con la de siempre.
-var F2={num:null,ver:{}};
+var F2={num:null,ver:{},pago:null};
+var _f2Pend=null;
 var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 function _f2Pref(){try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
 function _f2Puede(){return usuarioRol==='admin'&&_f2Pref();}
@@ -38552,7 +38570,7 @@ function f2Abrir(numStr){
   cerrarFichaCliente();
   if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
   _cmdEstadoSiFalta();
-  F2.num=numStr;F2.ver={};
+  F2.num=numStr;F2.ver={};F2.pago=null;
   // Si se abrió desde un pedido ya terminado, ese se muestra desplegado.
   if(_f2Datos(numStr).anterior)F2.ver[numStr]=true;
   var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
@@ -38658,13 +38676,97 @@ function _f2DocNombre(f,dn){
   return tipo+' '+cual;
 }
 function _f2Ln(txt,extra){return'<div class="f2-ln"><span class="d">'+txt+'</span>'+(extra||'')+'</div>';}
+// ¿El saldo ya se puede cobrar hoy? Si ya salió o sale hoy, y sin un plazo
+// acordado más adelante (cobrar_desde).
+function _f2SaldoHoy(d){
+  var hoy=_isoLocal(new Date());
+  if(d.f.cobrar_desde&&d.f.cobrar_desde>hoy)return false;
+  if(d.despachado)return true;
+  var env=d.s?fechaEnvioPedido(d.s):(d.p?fechaEnvioPedido({dia_envio:d.p.dia_envio,semana:d.p.envio}):null);
+  return!!env&&_isoLocal(env)<=hoy;
+}
+// Lo pendiente de un pedido. Cada fila: texto, si toca hoy, sus botones y lo que
+// se despliega debajo.
 function _f2Falta(d){
+  var q="'"+d.n+"'";
   var filas=d.docs.map(function(dn){
+    var clave=d.n+'_'+dn,boton;
+    var tipo=_celTipoDoc(d.f,dn).toLowerCase();
+    if(d.f['doc'+dn+'_procesando'])boton={l:'Verificar',on:'verificarFinDoc('+q+','+dn+')'};
+    else if(finEmitiendo[clave])boton={l:'Emitiendo…',on:'',off:true};
+    else boton={l:'Emitir '+tipo,on:'emitirConRevision('+q+','+dn+')'};
     var proc=d.f['doc'+dn+'_procesando']?' · en proceso en Wasabil':'';
-    return _f2Ln('<b>'+_f2DocNombre(d.f,dn)+'</b> · '+fmtCLP(_montoSugeridoDoc(d.f,dn))+proc);
+    return{t:'<b>'+_f2DocNombre(d.f,dn)+'</b> · '+fmtCLP(_montoSugeridoDoc(d.f,dn))+proc,hoy:true,b:[boton]};
   });
-  if(d.saldo)filas.push(_f2Ln('<b>Saldo por cobrar</b> · '+fmtCLP(d.saldo)));
+  if(d.saldo){
+    var cuando=d.f.cobrar_desde&&d.f.cobrar_desde>_isoLocal(new Date())?' · se cobra desde el '+esc(fechaLarga(d.f.cobrar_desde)):(d.despachado?'':' · se cobra al despachar');
+    var editando=F2.pago&&F2.pago.num===d.n;
+    filas.push({t:'<b>Saldo por cobrar</b> · '+fmtCLP(d.saldo)+cuando,hoy:_f2SaldoHoy(d),
+      b:editando?[]:[{l:'Anotar pago',on:'f2AbrirPago('+q+')'}],bajo:editando?_f2EditorPago(d):''});
+  }
   return filas;
+}
+// La primera fila que toca hoy lleva el botón destacado.
+function _f2Filas(filas){
+  var puesto=false;
+  return filas.map(function(x){
+    var primero=!puesto&&x.hoy&&(x.b||[]).length;if(primero)puesto=true;
+    var bots=(x.b||[]).map(function(b,i){
+      return'<button type="button" class="f2-b ch'+(primero&&i===0?' p':'')+'"'+(b.off?' disabled':'')+' onclick="'+b.on+'">'+b.l+'</button>';
+    }).join('');
+    return _f2Ln(x.t,bots)+(x.bajo||'');
+  }).join('');
+}
+function _f2EditorPago(d){
+  var p=F2.pago;
+  return'<div class="f2-ed">'+
+    '<label>Monto del pago<input type="text" inputmode="numeric" id="f2-pago-monto" value="'+esc(p.monto)+'" onfocus="this.select()"></label>'+
+    '<label>Fecha<input type="date" id="f2-pago-fecha" value="'+esc(p.fecha)+'"></label>'+
+    '<button type="button" class="f2-b ch p"'+(p.guardando?' disabled':'')+' onclick="f2GuardarPago(\''+d.n+'\')">'+(p.guardando?'Guardando…':'Guardar pago')+'</button>'+
+    '<button type="button" class="f2-b ch"'+(p.guardando?' disabled':'')+' onclick="f2AbrirPago(null)">Cancelar</button></div>';
+}
+function f2AbrirPago(numStr){
+  if(F2.pago&&F2.pago.guardando)return;
+  var d=numStr?_f2Datos(String(numStr)):null;
+  F2.pago=d?{num:d.n,monto:fmtCLP(d.saldo),fecha:_isoLocal(new Date()),guardando:false}:null;
+  f2Render();
+}
+// Es plata: va por el mismo camino que «Mi día» (relee, primer abono libre,
+// PATCH de ese abono y su fecha, vuelve a leer). Siempre pide confirmar.
+async function f2GuardarPago(numStr){
+  numStr=String(numStr);
+  var p=F2.pago;if(!p||p.num!==numStr||p.guardando)return;
+  var monto=_pesosDe(document.getElementById('f2-pago-monto').value);
+  var fecha=document.getElementById('f2-pago-fecha').value;
+  if(!(monto>0)){showToast('Escribe el monto del pago',true);return;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)){showToast('Falta la fecha del pago',true);return;}
+  if(!DB_URL){showToast('Sin conexión: no se anotó nada',true);return;}
+  p.guardando=true;f2Render();
+  try{
+    var res=await _mdCruceMarcar({pago:{num:numStr,monto:monto,fecha:fecha}},
+      {desde:'la ficha',repetible:true,toast:function(h){showToast(h.replace(/<[^>]+>/g,''),true);}});
+    if(res){
+      if(F2.pago===p)F2.pago=null;
+      renderFin();
+      if(_paginaActiva()==='dash')renderDash();
+      showToast('✓ Abono '+res.abono+' anotado en el pedido '+numStr);
+    }
+  }catch(e){
+    console.error('ficha: anotar pago',e);
+    showToast('No se pudo anotar el pago. Revisa el pedido en Finanzas antes de reintentar.',true);
+  }
+  p.guardando=false;f2Render();
+}
+// Vuelve a pintar la ficha cuando cambia algo por fuera, salvo que se esté
+// escribiendo en ella.
+function _f2Refrescar(){
+  if(!window.F2||!F2.num||_f2Pend)return;
+  _f2Pend=setTimeout(function(){
+    _f2Pend=null;
+    var el=document.getElementById('f2'),a=document.activeElement;
+    if(!F2.num||(a&&a.tagName==='INPUT'&&el.contains(a)))return;
+    f2Render();
+  },60);
 }
 function _f2YaEsta(d){
   var f=d.f,p=d.p,filas=[];
@@ -38712,7 +38814,7 @@ function _f2YaEsta(d){
 function _f2Tarjeta(d){
   var falta=_f2Falta(d),ya=_f2YaEsta(d);
   var cab='<div class="f2-ph"><b>#'+esc(d.n)+'</b><span>'+esc(_f2Producto(d))+(d.tipo!=='VENTA'?' · '+esc(_titMay(d.tipo)):'')+'</span>'+_f2Chip(d)+'</div>';
-  var secFalta='<div class="f2-sec f2-fal"><b>Falta</b><div>'+(falta.length?falta.join(''):_f2Ln('Nada pendiente'))+'</div></div>';
+  var secFalta='<div class="f2-sec f2-fal"><b>Falta</b><div>'+(falta.length?_f2Filas(falta):_f2Ln('Nada pendiente'))+'</div></div>';
   var secYa=ya.length?'<div class="f2-sec f2-ya"><b>Ya está</b><div>'+ya.join('')+'</div></div>':'';
   var abierto=_f2Casos(d.n).some(function(c){return c.estado!=='cerrado';});
   var pie='<div class="f2-pie">'+
@@ -38724,10 +38826,13 @@ function f2Render(){
   var box=document.getElementById('f2');if(!box||!F2.num)return;
   var c=_fcDatosCliente(F2.num);
   var datos=c.lista.map(_f2Datos);
-  // Primero lo que tiene algo pendiente; dentro de eso, el pedido más nuevo.
+  // Lo que ya está escrito en el editor de pago no se pierde al repintar.
+  var mIn=document.getElementById('f2-pago-monto'),fIn=document.getElementById('f2-pago-fecha');
+  if(F2.pago&&mIn&&fIn){F2.pago.monto=mIn.value;F2.pago.fecha=fIn.value;}
+  // Primero lo que toca hoy, después lo pendiente; dentro de eso, el más nuevo.
+  var peso=function(d){var f=_f2Falta(d);return f.some(function(x){return x.hoy;})?2:(f.length?1:0);};
   var curso=datos.filter(function(d){return!d.anterior;}).sort(function(a,b){
-    var pa=(a.saldo||a.docs.length)?1:0,pb=(b.saldo||b.docs.length)?1:0;
-    return pb-pa||Number(b.n)-Number(a.n);
+    return peso(b)-peso(a)||Number(b.n)-Number(a.n);
   });
   var antes=datos.filter(function(d){return d.anterior;});
   var cobrar=curso.reduce(function(t,d){return t+d.saldo;},0);
