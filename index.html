@@ -1645,7 +1645,7 @@ tr.fin-no-venta:hover td { opacity:1; }
 /* ── App nueva (14-12-2026): menú y «Hoy» del administrador en el computador.
    Todo cuelga de body.app2; sin esa clase nada de esto se ve. En el teléfono
    no aplica. */
-.nav-tabs .nav-tab.app2-x, .app2-n, .a2-ped, .a2-av { display: none; }
+.nav-tabs .nav-tab.app2-x, .app2-n, .a2-ped { display: none; }
 @media (min-width: 769px) {
   body.app2 .nav-sep { display: none; }
   body.app2 .nav-tabs .nav-tab.app2-x { display: flex; text-decoration: none; }
@@ -1719,41 +1719,7 @@ tr.fin-no-venta:hover td { opacity:1; }
   body.app2.app2-v .app2-o-pv { order: 11; }
   body.app2.app2-v .app2-o-fin { order: 12; }
   body.app2 .nav-tabs .app2-o-seg { white-space: nowrap; padding-right: 8px; }
-  /* «Avisos de pedidos»: tapa la tabla de avisos, que queda en «Por semana». */
-  body.app2 .a2-av { display: block; }
-  body.app2.a2-avisar #page-seg .main > *:not(#a2-av):not(#seg-menu) { display: none !important; }
-  .a2-av-g { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; padding-bottom: 24px; }
-  .a2-lst { background: #fff; border: 1px solid var(--z-linea); border-radius: 6px; overflow: hidden; }
-  .a2-gh { padding: 9px 14px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--z-sec); background: #FBF9F5; border-bottom: 1px solid var(--z-linea); }
-  .a2-gh.u { color: var(--z-rojo); }
-  .a2-rw { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--z-linea); cursor: pointer; }
-  .a2-lst > :last-child { border-bottom: 0; }
-  .a2-rw.sel { background: #F6F2EA; box-shadow: inset 3px 0 0 var(--z-verde); }
-  .a2-rw .tx { flex: 1; min-width: 0; font-size: 13.5px; }
-  .a2-rw .tx b { font-weight: 600; }
-  .a2-rw .tx span { color: var(--z-sec); font-size: 12.5px; }
-  .a2-rw .tx p { margin: 1px 0 0; font-size: 12.5px; color: var(--z-sec); }
-  .a2-rw .tx p em { font-style: normal; font-weight: 600; color: var(--z-rojo); }
-  .a2-dos { display: flex; gap: 6px; flex-wrap: wrap; }
-  .a2-av a.ini-acc, .a2-av .ini-acc { text-decoration: none; justify-content: center; white-space: nowrap; }
-  .a2-pie { font-size: 13px; color: var(--z-sec); margin: 12px 2px 0; }
-  .a2-pie button, .a2-pan u { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--z-tinta); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .a2-pan { background: #fff; border: 1px solid var(--z-linea); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
-  .a2-top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; }
-  .a2-pasos { display: flex; }
-  .a2-pasos div { flex: 1; text-align: center; font-size: 10.5px; color: var(--z-sec); position: relative; padding-top: 18px; }
-  .a2-pasos div::before { content: ''; position: absolute; top: 5px; left: 0; right: 0; height: 2px; background: var(--z-linea); }
-  .a2-pasos div::after { content: ''; position: absolute; top: 0; left: 50%; margin-left: -6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--z-borde); box-sizing: border-box; }
-  .a2-pasos div.ok::after { background: var(--z-verde); border-color: var(--z-verde); }
-  .a2-pasos div.ya { color: var(--z-terra); font-weight: 600; }
-  .a2-pasos div.ya::after { background: var(--z-terra); border-color: var(--z-terra); }
-  .a2-msj { background: var(--z-papel); border-radius: 6px; padding: 12px 14px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .a2-msj small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--z-sec); margin-bottom: 6px; }
-  .a2-ed { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; font-size: 12.5px; color: var(--z-sec); }
-  .a2-ed input { display: block; height: 38px; margin-top: 3px; border: 1px solid var(--z-borde); border-radius: 4px; padding: 0 8px; font: inherit; color: var(--z-tinta); }
-  .a2-links { display: flex; gap: 16px; justify-content: flex-end; }
 }
-@media (min-width: 769px) and (max-width: 1150px) { .a2-av-g { grid-template-columns: minmax(0, 1fr) 290px; } }
 @media (min-width: 990px) and (max-width: 1240px) { .app2-tp { display: none; } }
 
 
@@ -26910,7 +26876,6 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
 <!-- P1 SEGUIMIENTO -->
 <div class="page" id="page-seg">
 <div class="main">
-  <div class="a2-av" id="a2-av"></div>
   <div class="seg-top">
     <div class="search-wrap"><span class="search-icon">⌕</span>
       <input type="text" id="seg-search" placeholder="Buscar cliente o N° de pedido" oninput="renderSeg()">
@@ -29099,7 +29064,7 @@ var segVerAnteriores=false;
 function _isoLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function _sumarDias(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function renderSeg(){
-  _a2SegCambio();
+  if(_a2Activa()&&_paginaActiva()==='prod')_a2Ped();
   _f2Refrescar();
   var list=getFilteredOrders(),cont=document.getElementById('seg-lista'),empty=document.getElementById('seg-empty');
   renderAlertaSemana();
@@ -39337,7 +39302,6 @@ function irAFinanzas(numStr){
 // están sus checks, el comprobante y «Sale esta semana». La búsqueda por N°
 // salta el filtro de mes y las semanas anteriores escondidas.
 function irASeg(numStr){
-  a2AvVista='semana';   // el pedido buscado se ve en la tabla
   showPage('seg',_tabDe('seg'));
   var b=document.getElementById('seg-search');
   if(b){b.value=String(numStr);renderSeg();}
@@ -39837,10 +39801,8 @@ function _app2Menu(){
     m.setAttribute('aria-expanded',String(abre));
   });
   nav.appendChild(m);
-  [['fin','app2-nfin'],['seg','app2-nseg']].forEach(function(x){
-    var b=_tabDe(x[0]);
-    if(b){var n=document.createElement('span');n.id=x[1];n.className='app2-n';b.appendChild(n);}
-  });
+  var fin=_tabDe('fin');
+  if(fin){var n=document.createElement('span');n.id='app2-nfin';n.className='app2-n';fin.appendChild(n);}
 }
 // Parado en una sección de «Más», el grupo queda abierto para que se vea cuál es.
 function _app2Abrir(){
@@ -39848,7 +39810,6 @@ function _app2Abrir(){
   var tab=_tabDe(_paginaActiva());
   if(tab&&tab.classList.contains('app2-2'))document.body.classList.add('app2-abre');
   if(_paginaActiva()==='prod')_a2Ped();
-  if(_paginaActiva()==='seg')_a2Av();
 }
 function _app2Rotulo(p,texto){
   var b=_tabDe(p);if(!b)return;
@@ -39865,16 +39826,14 @@ function app2Aplicar(){
   document.body.classList.toggle('app2',on);
   document.body.classList.toggle('app2-v',on&&usuarioRol==='vendedor');
   if(!on){
-    document.body.classList.remove('app2-abre','app2-vermeta','a2-sem','a2-avisar');
-    ['a2-ped','a2-av'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML='';});
+    document.body.classList.remove('app2-abre','app2-vermeta','a2-sem');
+    var ped=document.getElementById('a2-ped');if(ped)ped.innerHTML='';
   }
   _app2Rotulo('dash',on?'Hoy':'Inicio');
   _app2Rotulo('prod',on?'Pedidos':'Producción');
-  _a2RotuloSeg(on);
-  if(!on)['app2-nfin','app2-nseg'].forEach(function(id){
-    var badge=document.getElementById(id);if(badge)badge.textContent='';   // si no, sale pegado al título en el teléfono
-  });
-  if(on){_app2Badge();_a2AvBadge();_app2Abrir();_app2Datos();}
+  var badge=document.getElementById('app2-nfin');
+  if(badge&&!on)badge.textContent='';   // si no, sale pegado al título en el teléfono
+  if(on){_app2Badge();_app2Abrir();_app2Datos();}
   if(estaba!==on&&_paginaActiva()==='dash')renderDash();
 }
 function app2Interruptor(){
@@ -39898,7 +39857,6 @@ function _app2Repintar(){
   if(_app2On())_app2Badge();
   if(_paginaActiva()==='dash'){if(_app2On())renderPara();}
   else if(_paginaActiva()==='prod')_a2Ped();
-  else if(_paginaActiva()==='seg')_a2Av();
 }
 // Lo que alimenta «Decidir» no lo carga el Inicio de siempre.
 function _app2Datos(){
@@ -40012,9 +39970,8 @@ function _app2Para(el){
   var mas=resto>0
     ?'<button type="button" class="ini-mas" onclick="dashVerTodo=true;renderPara()">Ver '+(resto===1?'la que falta':'las '+resto+' que faltan')+'</button>'
     :(dashVerTodo&&lista.length>APP2_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
-  var porAvisar=_a2AvFilas().filter(function(x){return!x.despues;}).length;
-  var equipo='<p class="app2-equipo">Avisos de pedidos: '+(porAvisar?porAvisar+' por avisar':'al día')+
-    ' · <button type="button" onclick="a2AvIr()">Ver</button></p>';
+  var equipo='<p class="app2-equipo">Avisos a clientes: '+(r.avisar?r.avisar+(r.avisar===1?' pedido por avisar':' pedidos por avisar'):'al día')+
+    ' · <button type="button" onclick="goToPage(\'seg\')">Ver</button></p>';
   el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas+equipo;
   _app2Badge();
 }
@@ -40118,162 +40075,6 @@ function _a2Ped(){
         :(a2PedMas[i]&&c.length>A2_CARDS?'<button type="button" class="ini-mas" onclick="a2PedAbrir('+i+')">Ver menos</button>':''))+
       '</section>';
   }).join('')+'</div>';
-}
-// ── «Avisos de pedidos» (14-12-2026, pantalla 1b del boceto) ───────────────
-// Un aviso por pedido: el que sigue en la cadena, con la misma regla de la ficha
-// (_f2AvisoSiguiente). Marcar es el mismo check de la tabla (dashYaAvise).
-var a2AvVista='avisar',a2AvSel=null,a2AvPreg={},a2AvPost=false,a2AvFecha=null,a2AvOcupado=false;
-var A2_AV_GRUPOS=[['cambio','Cambió la fecha · va primero'],['comprobante','Avisar que ya salió'],['aviso_dia','Día previo · confirmar la dirección'],
-  ['aviso_lun','Confirmar el día de envío'],['aviso_sem','Avisar la semana de entrega'],['recibido','Preguntar si lo recibió'],['resena','Pedir reseña en Google']];
-function _a2AvFilas(){
-  var lista=avisosPendientes().lista,vistos={},filas=[];
-  _f2Av=lista;
-  lista.forEach(function(p){
-    var n=p.numStr;if(!n||vistos[n])return;vistos[n]=true;
-    var d=_f2Datos(n);
-    var a=_f2AvisoSiguiente(d)||lista.find(function(x){return x.numStr===n&&x.avisoId==='resena';});
-    if(a)filas.push({n:n,d:d,a:a,despues:a.avisoId==='recibido'||a.avisoId==='resena'});
-  });
-  return filas;
-}
-function _a2AvBadge(){
-  var n=document.getElementById('app2-nseg');if(!n)return;
-  var c=_a2AvFilas().filter(function(x){return!x.despues;}).length;
-  n.textContent=c?String(c):'';
-}
-// Lo llama renderSeg: cambió algo de los pedidos.
-function _a2SegCambio(){
-  if(!_a2Activa())return;
-  _a2AvBadge();
-  if(_paginaActiva()==='prod')_a2Ped();
-  else if(_paginaActiva()==='seg')_a2Av();
-}
-function _a2RotuloSeg(on){
-  var b=_tabDe('seg'),s=b&&b.querySelector('span:not(.tab-icon)');
-  if(s)s.innerHTML='Avisos<span class="nav-largo"> '+(on?'de pedidos':'a clientes')+'</span>';
-}
-function a2AvIr(){a2AvVista='avisar';goToPage('seg');}
-function a2AvVer(v){a2AvVista=v;_a2Av();}
-function a2AvDespues(){a2AvPost=!a2AvPost;_a2Av();}
-function a2AvElegir(n){a2AvSel=n;a2AvFecha=null;_a2Av();}
-// El aviso nunca se marca solo: el botón abre WhatsApp y la fila pregunta.
-function a2AvAvise(n,id){
-  a2AvSel=n;a2AvPreg[n]=id;
-  // Después del clic: si el enlace se borra durante el clic, puede no abrirse.
-  setTimeout(_a2Av,400);
-}
-function a2AvNo(n){delete a2AvPreg[n];_a2Av();}
-async function a2AvMarcar(n,id){
-  if(a2AvOcupado)return;
-  if(!DB_URL){showToast('Sin conexión: no se marcó nada',true);return;}
-  a2AvOcupado=true;
-  try{await dashYaAvise(n,id);}
-  finally{a2AvOcupado=false;}
-  var o=orders.find(function(x){return String(x.num||'')===String(n);});
-  if(o&&o.checks&&o.checks[id])delete a2AvPreg[n];
-  _a2Av();
-}
-async function a2AvExcusa(n,id){await anotarExcusa(n,id);_a2Av();}
-function a2AvCambiar(n){
-  var s=orders.find(function(x){return String(x.num||'')===String(n);});
-  a2AvFecha=a2AvFecha&&a2AvFecha.n===n?null:{n:n,val:(s&&s.dia_envio)||'',guardando:false};
-  _a2Av();
-}
-async function a2AvGuardarFecha(n){
-  var x=a2AvFecha;if(!x||x.guardando)return;
-  x.guardando=true;
-  try{await dashGuardarFecha(n,'a2-fecha-in');}   // PATCH, semana en Producción e historial
-  finally{x.guardando=false;}
-  var s=orders.find(function(z){return String(z.num||'')===String(n);});
-  if(s&&s.dia_envio===x.val)a2AvFecha=null;
-  _a2Av();
-}
-function _a2AvDia(x){return F2_DIAS[x.getDay()]+' '+x.getDate()+'-'+(x.getMonth()+1);}
-function _a2AvSub(f){
-  var s=f.d.s,id=f.a.avisoId,env=s?fechaEnvioPedido(s):null,txt='';
-  var cf=s&&s.cambio_fecha;
-  var iso=function(v){return _a2AvDia(new Date(v+'T12:00:00'));};
-  if(id==='cambio'&&cf)txt='Era el '+iso(cf.anterior)+' → ahora el '+iso(cf.nueva);
-  else if(id==='comprobante'&&_ofStarken(f.n))txt='OF '+_ofStarken(f.n)+' emitida';
-  else if(id==='resena')txt='Ya lo recibió';
-  else if(env){
-    if(id==='comprobante'||id==='recibido')txt='Salió el '+_a2AvDia(env);
-    else if(id==='aviso_sem')txt='Sale la semana del '+_lunesDe(new Date(env)).getDate()+'-'+(_lunesDe(new Date(env)).getMonth()+1);
-    else{
-      var dif=Math.round((new Date(_isoLocal(env)+'T12:00:00')-new Date(_isoLocal(new Date())+'T12:00:00'))/86400000);
-      txt=dif===0?'Sale hoy':dif===1?'Sale mañana':(dif<0?'Salía el ':'Sale el ')+_a2AvDia(env);
-    }
-  }
-  return esc(txt)+(f.a.atrasado&&id!=='cambio'?' <em>· '+esc(f.a.sub.toLowerCase())+'</em>':'');
-}
-function _a2AvProducto(d){
-  var ls=d.p?(d.p.lineas||[]).filter(function(l){return!l._vacia&&l.producto;}):[];
-  return _prodCortoIni((ls[0]&&ls[0].producto)||(d.f&&d.f.producto)||(d.s&&d.s.producto))+(ls.length>1?' +'+(ls.length-1):'');
-}
-function _a2AvNombre(d){
-  var x=d.s||d.f;
-  return x?((x.nombre||'')+' '+(x.apellido||'')).trim():(d.p?((d.p.comprador||'')+' '+(d.p.apellido||'')).trim():'');
-}
-function _a2AvWsp(f,cls,texto){
-  var cel=_celDePedido(f.n)||_fcDatosCliente(f.n).celular;
-  if(!/^\d{9}$/.test(cel))return'<button type="button" class="ini-acc" onclick="event.stopPropagation();abrirFichaPedido('+_celQ(f.n)+')">Falta el celular</button>';
-  return'<a class="ini-acc '+cls+'" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(f.a.msg)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();a2AvAvise('+_celQ(f.n)+','+_celQ(f.a.avisoId)+')">'+texto+'</a>';
-}
-function _a2AvSiNo(f){
-  return'<span class="a2-dos"><button type="button" class="ini-acc pri"'+(a2AvOcupado?' disabled':'')+' onclick="event.stopPropagation();a2AvMarcar('+_celQ(f.n)+','+_celQ(f.a.avisoId)+')">Sí, marcar</button>'+
-    '<button type="button" class="ini-acc" onclick="event.stopPropagation();a2AvNo('+_celQ(f.n)+')">Todavía no</button></span>';
-}
-function _a2AvFila(f){
-  var preg=a2AvPreg[f.n]===f.a.avisoId;
-  return'<div class="a2-rw'+(f.n===a2AvSel?' sel':'')+'" onclick="a2AvElegir('+_celQ(f.n)+')"><div class="tx"><b>'+esc(_nomCorto(_a2AvNombre(f.d)))+'</b> <span>· Pedido '+esc(f.n)+' · '+esc(_a2AvProducto(f.d))+'</span>'+
-    '<p>'+(preg?'¿Lo enviaste?':_a2AvSub(f))+'</p></div>'+(preg?_a2AvSiNo(f):_a2AvWsp(f,'','Avisar'))+'</div>';
-}
-function _a2AvPanel(f){
-  var d=f.d,id=f.a.avisoId,q=_celQ(f.n);
-  var pasos=[['aviso_sem','Semana previa'],['aviso_lun','Lunes'],['aviso_dia','Día previo'],['comprobante','Envío'],['recibido','¿Llegó?']].map(function(p){
-    var cls=p[0]===id?'ya':(d.ck[p[0]]||(p[0]==='recibido'&&d.recibido))?'ok':'';
-    return'<div class="'+cls+'">'+p[1]+'</div>';
-  }).join('');
-  var preg=a2AvPreg[f.n]===id;
-  var links=(d.despachado?'':'<u role="button" tabindex="0" onclick="a2AvCambiar('+q+')">Cambiar fecha</u>')+
-    (f.a.atrasado&&id!=='cambio'?'<u role="button" tabindex="0" onclick="a2AvExcusa('+q+','+_celQ(id)+')">No se avisó</u>':'');
-  var x=a2AvFecha&&a2AvFecha.n===f.n?a2AvFecha:null;
-  var editor=x?'<div class="a2-ed"><label>Nuevo día de envío<input type="date" id="a2-fecha-in" value="'+esc(x.val)+'" oninput="a2AvFecha.val=this.value"></label>'+
-    '<button type="button" class="ini-acc pri"'+(x.guardando?' disabled':'')+' onclick="a2AvGuardarFecha('+q+')">'+(x.guardando?'Guardando…':'Guardar fecha')+'</button></div>':'';
-  return'<aside class="a2-pan"><div class="a2-top"><span>'+esc(_a2AvNombre(d))+'</span><u role="button" tabindex="0" onclick="abrirFichaPedido('+q+')">Abrir ficha</u></div>'+
-    '<div class="a2-pasos">'+pasos+'</div>'+
-    '<div class="a2-msj"><small>Mensaje que se abre en WhatsApp</small>'+esc(f.a.msg)+'</div>'+
-    (preg?'<div>¿Lo enviaste?</div>'+_a2AvSiNo(f):_a2AvWsp(f,'pri','Avisar por WhatsApp'))+
-    editor+(links?'<div class="a2-links">'+links+'</div>':'')+'</aside>';
-}
-function _a2Av(){
-  var el=document.getElementById('a2-av');if(!el||!_a2Activa())return;
-  // Con el calendario abierto no se repinta: se perdería lo que está eligiendo.
-  if(a2AvFecha&&!a2AvFecha.guardando&&document.activeElement&&document.activeElement.id==='a2-fecha-in')return;
-  var avisar=a2AvVista==='avisar';
-  document.body.classList.toggle('a2-avisar',avisar);
-  var filas=_a2AvFilas();
-  var antes=filas.filter(function(x){return!x.despues;}),despues=filas.filter(function(x){return x.despues;});
-  var seg='<div class="ini-seg" role="group" aria-label="Cómo ver los avisos">'+
-    [['avisar','Por avisar<b>'+antes.length+'</b>'],['semana','Por semana']].map(function(v){
-      return'<button type="button" class="'+(a2AvVista===v[0]?'on':'')+'" aria-pressed="'+(a2AvVista===v[0])+'" onclick="a2AvVer(\''+v[0]+'\')">'+v[1]+'</button>';
-    }).join('')+'</div>';
-  var cab='<div class="a2-cab"><div><h1 class="ini-h1">Avisos de pedidos</h1></div><div class="a2-barra">'+
-    (avisar?'<button type="button" class="ini-acc" onclick="abrirReporte()">Pegar reporte de envíos</button>':'')+seg+'</div></div>';
-  if(!avisar){el.innerHTML=cab;return;}
-  if(!orders.length){el.innerHTML=cab+'<div class="a2-lst"><div class="ini-vacio">Cargando los pedidos…</div></div>';return;}
-  var visibles=a2AvPost?antes.concat(despues):antes;
-  var sel=visibles.find(function(x){return x.n===a2AvSel;})||visibles[0]||null;
-  a2AvSel=sel?sel.n:null;
-  var lista=A2_AV_GRUPOS.map(function(g){
-    var fs=visibles.filter(function(x){return x.a.avisoId===g[0];});
-    return fs.length?'<div class="a2-gh'+(g[0]==='cambio'?' u':'')+'">'+g[1]+'</div>'+fs.map(_a2AvFila).join(''):'';
-  }).join('');
-  var llego=despues.filter(function(x){return x.a.avisoId==='recibido';}).length,res=despues.length-llego;
-  var partes=[llego?llego+' por preguntar «¿llegó bien?»':'',res?res+(res===1?' reseña por pedir':' reseñas por pedir'):''].filter(Boolean).join(' y ');
-  var pie=despues.length?'<p class="a2-pie">Después de la entrega: '+partes+' · <button type="button" onclick="a2AvDespues()">'+(a2AvPost?'Ocultar':'Ver')+'</button></p>':'';
-  el.innerHTML=cab+'<div class="a2-av-g"><div><div class="a2-lst">'+(lista||'<div class="ini-vacio">No hay avisos pendientes.</div>')+'</div>'+pie+'</div>'+
-    (sel?_a2AvPanel(sel):'<div></div>')+'</div>';
 }
 function downloadXLSX(wb,filename){try{var wbout=XLSX.write(wb,{bookType:'xlsx',type:'array'}),blob=new Blob([wbout],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);document.body.removeChild(a);},200);showToast('✓ Excel descargado');}catch(e){console.error('Excel error:',e);showToast('Error al generar Excel: '+e.message,true);}}
 
