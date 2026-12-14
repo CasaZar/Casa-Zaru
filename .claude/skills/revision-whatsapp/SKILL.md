@@ -292,7 +292,7 @@ comprueba que el mensaje salió: el 23-11, de 9 envíos del 16 al 22-11 solo 2 t
      `prioridad` 1-9 (comprobante y «se envía mañana» primero), `pedido` = N°, `telefono` el de siempre,
      `cliente` = nombre y apellido sin paréntesis, `espera_desde` = el día en que vence a las 09:00 (ISO con
      -03:00), `contexto` = una frase corta con lo que hay que decirle («Avisarle que su pedido se envía
-     mañana, martes 15»), y `mensaje` con la fecha y, si hay, el N° de OF (lo que falte, entre corchetes).
+     mañana, martes 15»), y `mensaje` con la fecha y, si hay, el N° de OF (lo que falte, entre corchetes). En el mensaje va «se envía», nunca «sale».
      El panel las muestra primero, en «Avisos de envío». Cuando el aviso aparece en el chat, la fila se deja
      de mandar y se cierra sola; si César la marcó y el mensaje no está en el chat, se vuelve a mandar.
      No se sube si el pedido ya se entregó (casilla `recibido`) ni si salió y el aviso ya no sirve
