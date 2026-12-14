@@ -1642,6 +1642,54 @@ tr.fin-no-venta:hover td { opacity:1; }
   .ini-fecha { padding-left: 62px; }
 }
 
+/* ── App nueva (14-12-2026): menú y «Hoy» del administrador en el computador.
+   Todo cuelga de body.app2; sin esa clase nada de esto se ve. En el teléfono
+   no aplica. */
+.nav-tabs .nav-tab.app2-x, .app2-n { display: none; }
+@media (min-width: 769px) {
+  body.app2 .nav-sep { display: none; }
+  body.app2 .nav-tabs .nav-tab.app2-x { display: flex; text-decoration: none; }
+  body.app2 .nav-tabs .nav-tab.app2-2 { display: none; }
+  body.app2.app2-abre .nav-tabs .nav-tab.app2-2 { display: flex; height: 34px; padding-left: 26px; font-size: 13px; }
+  body.app2 .app2-o-cot { order: 0; }
+  body.app2 .app2-o-dash { order: 1; }
+  body.app2 .app2-o-prod { order: 2; }
+  body.app2 .app2-o-coti { order: 3; }
+  body.app2 .app2-o-fin { order: 4; }
+  body.app2 .app2-o-pv { order: 5; }
+  body.app2 .app2-o-mas { order: 6; }
+  body.app2 .app2-o-cli { order: 10; }
+  body.app2 .app2-o-emp { order: 11; }
+  body.app2 .app2-o-seg { order: 12; }
+  body.app2 .app2-o-midia { order: 13; }
+  body.app2 .app2-o-msj { order: 14; }
+  body.app2 .app2-o-gastos { order: 15; }
+  body.app2 .app2-o-madera { order: 16; }
+  body.app2 .app2-o-cost { order: 17; }
+  body.app2 .app2-o-pixel { order: 18; }
+  body.app2 .app2-o-origen { order: 19; }
+  body.app2 .app2-o-foto { order: 20; }
+  body.app2 .nav-tabs .app2-cta { background: var(--z-terra); color: #fff; justify-content: center; font-weight: 600; margin-bottom: 8px; }
+  body.app2 .nav-tabs .app2-cta:hover { background: #9E5525; color: #fff; }
+  body.app2 .app2-n { display: inline-block; margin-left: auto; background: var(--z-terra); color: #fff; border-radius: 10px; font-size: 11px; font-weight: 600; padding: 1px 7px; }
+  body.app2 .app2-n:empty { display: none; }
+  .app2-fuera { margin-left: auto; font-size: 11px; color: var(--z-borde); }
+  body.app2 .ini-der { display: flex; flex-direction: column; }
+  body.app2 #dash-ultimas { order: 1; }
+  body.app2 #dash-ultimas + #dash-meta { order: 3; display: none; }
+  body.app2.app2-vermeta #dash-ultimas + #dash-meta { display: block; }
+  body.app2 #dash-meta ~ section { order: 2; }
+  body.app2 .ini-seg button { padding: 0 12px; }
+  .app2-tp { width: 72px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--z-sec); }
+  .ini-fila.rojo .app2-tp { color: var(--z-rojo); }
+  .ini-fila .n.app2-largo { white-space: normal; line-height: 1.35; }
+  .app2-abre-n { cursor: pointer; }
+  .app2-abre-n:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .app2-equipo { font-size: 13px; color: var(--z-sec); margin: 14px 2px 0; }
+  .app2-equipo button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+}
+@media (min-width: 990px) and (max-width: 1240px) { .app2-tp { display: none; } }
+
 
 /* ══════════════════════════════════════════
    RESPONSIVE MÓVIL
@@ -26756,6 +26804,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <div class="sync-row"><span class="sync-dot" id="sync-dot"></span><span class="sync-label" id="sync-label">Conectando...</span></div>
     <div class="sb-rol" id="sb-rol"></div>
     <div class="sb-correo" id="sb-correo"></div>
+    <button class="sb-export" type="button" id="sb-app2" onclick="app2Interruptor()" title="El menú y el Inicio nuevos, solo en este equipo" hidden>App nueva: apagada</button>
     <button class="sb-export" type="button" id="sb-ficha" onclick="f2Interruptor()" title="La ficha nueva del cliente, solo en este equipo" hidden>Ficha nueva: apagada</button>
     <button class="sb-export" type="button" onclick="exportTodoXLSX()">Exportar todo a Excel</button>
     <button class="sb-export" type="button" onclick="if(confirm('¿Cerrar la sesión en este equipo?'))cerrarSesion()">Cerrar sesión</button>
@@ -28138,6 +28187,7 @@ function armarNavMovil(){
   if(rol){rol.textContent=ROL_TXT[usuarioRol]||'';rol.title=usuarioEmail||'';}
   var sbc=document.getElementById('sb-correo');if(sbc)sbc.textContent=usuarioEmail||'';
   _f2Boton();
+  try{app2Aplicar();}catch(e){console.error('app nueva',e);}   // un error acá no puede botar el arranque
   // Aunque no sobren secciones, "Más" queda: ahí están buscar, Excel y salir.
   window._navExtra=extra;
   actualizarNavMovil();
@@ -28148,6 +28198,7 @@ function actualizarNavMovil(){
   var mas=document.getElementById('nav-mas');
   if(mas)mas.classList.toggle('active',(window._navExtra||[]).indexOf(p)>=0);
   document.body.classList.remove('m-buscando');   // se llegó acá desde un resultado de búsqueda
+  _app2Abrir();
 }
 function abrirMasMovil(){
   var p=_paginaActiva();
@@ -32592,6 +32643,7 @@ function renderFin(){
   celRefrescar();
   _f2Refrescar();
   renderUltimas();   // el Inicio puede estar a la vista al emitir desde ahí
+  _app2Repintar();
   renderFinStats();renderMonthBar('fin-month-bar',finRecords,finMonthFilter,'setFinMonth',function(r){return extractMonthFromDate(r.fecha_creacion||r.fecha);},'fin');renderFinCards();
   const list=getFilteredFin(),tbody=document.getElementById('fin-tbody'),empty=document.getElementById('fin-empty');
   renderFinEditorial(list);
@@ -38296,7 +38348,8 @@ function renderGrafico(){
     var txt=(v/1000000).toFixed(1).replace('.',',');
     return'<div class="ini-mes'+(i===5?' on':'')+'" title="'+fmtCLP(v)+'"><b>'+txt+'</b><i style="height:'+h+'%"></i><small>'+labels[i]+'</small></div>';
   }).join('');
-  el.innerHTML='<div class="ini-meses">'+barras+'</div><div class="ini-pie" style="margin-top:8px"><span>millones de pesos, solo ventas</span></div>';
+  el.innerHTML='<div class="ini-meses">'+barras+'</div><div class="ini-pie" style="margin-top:8px"><span>millones de pesos, solo ventas</span></div>'+
+    (_app2On()?'<button type="button" class="ini-mas" onclick="app2Meta()">'+(document.body.classList.contains('app2-vermeta')?'Ocultar':'Ver')+' la meta y el equilibrio</button>':'');
 }
 
 // ── AVISO 5 DÍAS SIN MOVIMIENTO (BROWSER NOTIFICATION) ───────────────────────
@@ -39292,6 +39345,8 @@ function _celDePedido(numStr){
   return fin?String(fin.celular||'').replace(/[^0-9]/g,'').replace(/^56/,''):'';
 }
 var _ICO_INI={
+  doc:'<svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>',
+  alerta:'<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>',
   reloj:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
   menos:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 12h6"/></svg>',
   chat:'<svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg>',
@@ -39389,7 +39444,9 @@ function _dashFila(it){
     var abP=dashPlazoAbierto===it.num;
     acc='<div class="ini-bts">'+
       '<button type="button" class="ini-acc'+(abP?' on':'')+'" onclick="dashAbrirPlazo('+nq+')">Cambiar plazo</button>'+
-      '<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button></div>';
+      (_app2On()&&_f2Puede()
+        ?'<button type="button" class="ini-acc" onclick="app2Pago('+nq+')">Anotar pago</button></div>'
+        :'<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button></div>');
     varios=true;
     if(abP){
       var f0=finRecords.find(function(x){return String(x.num||'')===String(it.num);})||{};
@@ -39412,15 +39469,22 @@ function _dashFila(it){
         :'<button type="button" class="ini-acc" onclick="irACargarCelular('+nq+')">Falta celular</button>')+
       '</div>';
     varios=true;
+  }else if(it.acc==='propio'){
+    acc=it.boton;
   }else if(conFecha){
-    acc='<div class="ini-bts">'+btnFecha+'<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button></div>';
+    acc='<div class="ini-bts">'+btnFecha+(_app2On()&&!_ofStarken(it.num)
+      ?'<button type="button" class="ini-acc" onclick="abrirEnvioStarken('+nq+')">Starken</button></div>'
+      :'<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button></div>');
     varios=true;
   }else{
     acc='<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button>';
   }
   return'<div class="ini-fila'+(it.rojo?' rojo':'')+(varios?' varios':'')+'">'+
     '<div class="ini-ico">'+_ICO_INI[it.ic]+'</div>'+
-    '<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_f2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>'+
+    (it.et?'<span class="app2-tp">'+it.et+'</span>':'')+
+    (it.titulo
+      ?'<div class="t"><div class="n app2-largo">'+esc(it.titulo)+'</div><div class="d">'+esc(it.desc)+'</div></div>'
+      :'<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_app2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>')+
     (it.monto?'<div class="m">'+fmtCLP(it.monto)+'</div>':'')+
     acc+'</div>'+editor;
 }
@@ -39511,6 +39575,7 @@ async function dashGuardarPlazo(numStr){
 function setDashFiltro(f){dashFiltro=f;dashVerTodo=false;renderPara();}
 function renderPara(){
   var el=document.getElementById('dash-para');if(!el)return;
+  if(_app2On()){_app2Para(el);return;}
   var items=_dashItems(),admin=usuarioRol==='admin';
   var todos=items.filter(function(it){return!it.dup;});
   var tipos=admin?['todo','cobrar','avisar','despachar']:['todo','avisar','despachar'];
@@ -39593,7 +39658,7 @@ function renderUltimas(){
         '<span class="t"><span class="n"><small>#'+esc(v.num)+'</small>'+esc(v.nombre)+'</span>'+
         '<span class="d">'+esc(v.prod)+'</span><span class="d">'+esc(v.fechas)+'</span></span>'+
         '<span class="m">'+fmtCLP(v.total)+'</span></button>'+
-      (d?'<div class="ini-ult-doc"><span>'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
+      (d&&!_app2On()?'<div class="ini-ult-doc"><span>'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
   }).join('');
   el.innerHTML='<div class="ini-h">Últimas ventas <span>'+_ultSinDoc(lista)+'</span></div>'+
     '<div class="ini-lista">'+(filas||'<div class="ini-vacio">Todavía no hay ventas cargadas.</div>')+'</div>'+
@@ -39651,6 +39716,212 @@ function _refrescarDash(){
   if(Date.now()-_refrescarDash._t<DASH_MS)return;
   _refrescarDash._t=Date.now();
   Promise.all([loadFin(),loadProd()]).then(renderDash);
+  _app2Datos();
+}
+// ── App nueva (14-12-2026, boceto aprobado «app única», pantalla 2) ────────
+// Primera parte: el menú y el «Hoy» del administrador en el computador. Se
+// enciende en el pie de la barra y vale solo en este equipo (localStorage
+// zaru_app); apagado, o en el teléfono, todo sigue igual. No tiene fórmulas
+// propias: lo de emitir sale de _celPorEmitir, cobros y despachos de
+// _dashItems, y «Decidir» de Mi día y de Post venta.
+var APP2_PANEL='https://cotizador.casazaru.cl/';
+var APP2_MAS=['cli','emp','seg','midia','gastos','madera','cost','pixel','origen'];
+function _app2Pref(){try{return localStorage.getItem('zaru_app')==='1';}catch(e){return false;}}
+function _app2On(){return usuarioRol==='admin'&&_app2Pref()&&!_esMovil();}
+function _app2Menu(){
+  var nav=document.querySelector('.nav-tabs');
+  if(!nav||document.getElementById('app2-mas'))return;
+  ['dash','prod','fin','pv'].concat(APP2_MAS).forEach(function(p){
+    var b=_tabDe(p);if(!b)return;
+    b.classList.add('app2-o-'+p);
+    if(APP2_MAS.indexOf(p)>=0)b.classList.add('app2-2');
+  });
+  function ico(d){return'<span class="tab-icon"><svg viewBox="0 0 24 24">'+d+'</svg></span>';}
+  function enlace(cls,url,icono,texto,fuera){
+    var a=document.createElement('a');
+    a.className='nav-tab app2-x '+cls;a.href=url;a.target='_blank';a.rel='noopener';
+    a.innerHTML=ico(icono)+' '+texto+(fuera?'<span class="app2-fuera" title="Se abre en otra pestaña">↗</span>':'');
+    nav.appendChild(a);
+  }
+  enlace('app2-cta app2-o-cot',APP2_PANEL+'?pro=zr','<path d="M12 5v14M5 12h14"/>','Cotizar',false);
+  enlace('app2-o-coti',APP2_PANEL+'?panel=zr25','<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>','Seguimiento',true);
+  enlace('app2-2 app2-o-msj',APP2_PANEL+'mensajes.html','<path d="M5 5h14v10H9l-4 4z"/>','Mensajes',true);
+  enlace('app2-2 app2-o-foto',APP2_PANEL+'fototeca.html','<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-4 4 3 3-2 4 3"/>','Fototeca',true);
+  var m=document.createElement('button');
+  m.type='button';m.id='app2-mas';m.className='nav-tab app2-x app2-o-mas';
+  m.innerHTML=ico('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>')+' Más';
+  m.setAttribute('aria-expanded','false');
+  m.addEventListener('click',function(){
+    var abre=document.body.classList.toggle('app2-abre');
+    m.setAttribute('aria-expanded',String(abre));
+  });
+  nav.appendChild(m);
+  var fin=_tabDe('fin');
+  if(fin){var n=document.createElement('span');n.id='app2-nfin';n.className='app2-n';fin.appendChild(n);}
+}
+// Parado en una sección de «Más», el grupo queda abierto para que se vea cuál es.
+function _app2Abrir(){
+  if(!_app2On())return;
+  if(APP2_MAS.indexOf(_paginaActiva())>=0)document.body.classList.add('app2-abre');
+}
+function _app2Rotulo(p,texto){
+  var b=_tabDe(p);if(!b)return;
+  var nodos=b.childNodes;
+  for(var i=0;i<nodos.length;i++){
+    if(nodos[i].nodeType===3&&nodos[i].textContent.trim()){nodos[i].textContent=' '+texto;return;}
+  }
+}
+function app2Aplicar(){
+  var btn=document.getElementById('sb-app2');
+  if(btn){btn.hidden=usuarioRol!=='admin';btn.textContent='App nueva: '+(_app2Pref()?'encendida':'apagada');}
+  var on=_app2On(),estaba=document.body.classList.contains('app2');
+  if(on)_app2Menu();
+  document.body.classList.toggle('app2',on);
+  if(!on)document.body.classList.remove('app2-abre','app2-vermeta');
+  _app2Rotulo('dash',on?'Hoy':'Inicio');
+  _app2Rotulo('prod',on?'Pedidos':'Producción');
+  var badge=document.getElementById('app2-nfin');
+  if(badge&&!on)badge.textContent='';   // si no, sale pegado al título en el teléfono
+  if(on){_app2Badge();_app2Abrir();_app2Datos();}
+  if(estaba!==on&&_paginaActiva()==='dash')renderDash();
+}
+function app2Interruptor(){
+  if(usuarioRol!=='admin')return;
+  var on=!_app2Pref();
+  try{localStorage.setItem('zaru_app',on?'1':'');}
+  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
+  dashFiltro='todo';dashVerTodo=false;
+  app2Aplicar();
+  showToast(on?'App nueva encendida en este equipo':'App nueva apagada');
+}
+window.addEventListener('resize',function(){
+  if(usuarioRol==='admin'&&document.body.classList.contains('app2')!==_app2On())app2Aplicar();
+});
+function _app2Badge(){
+  var n=document.getElementById('app2-nfin');if(!n)return;
+  var c=_celPorEmitir().length;n.textContent=c?String(c):'';
+}
+function _app2Repintar(){
+  if(!_app2On())return;
+  _app2Badge();
+  if(_paginaActiva()==='dash')renderPara();
+}
+// Lo que alimenta «Decidir» no lo carga el Inicio de siempre.
+function _app2Datos(){
+  if(!_app2On()||!DB_URL)return;
+  var tareas=[loadPostventa()];
+  if(usuarioDueno)tareas.push(loadMiDia());
+  Promise.all(tareas).then(_app2Repintar,function(e){console.error('app nueva: datos',e);});
+}
+// El nombre abre la ficha nueva si está encendida; si no, el pedido en Avisos.
+function _app2Nom(num,html){
+  if(_f2Puede()||!_app2On()||!num)return _f2Nom(num,html);
+  return'<span class="app2-abre-n" title="Ver el pedido" onclick="irASeg('+_celQ(num)+')">'+html+'</span>';
+}
+function app2Pago(numStr){f2Abrir(numStr);f2AbrirPago(numStr);}
+function app2Meta(){document.body.classList.toggle('app2-vermeta');renderGrafico();}
+function app2VerPv(pedido){
+  showPage('pv',_tabDe('pv'));
+  var b=document.getElementById('pv-search');
+  if(b){b.value=String(pedido);renderPostventa();}
+}
+function app2VerMiDia(){showPage('midia',_tabDe('midia'));}
+function _app2Ver(onclick){return'<button type="button" class="ini-acc" onclick="'+onclick+'">Ver</button>';}
+// Lo que solo puede resolver el administrador: las decisiones de «Mi día», los
+// fletes que Starken cobró distinto y los casos de post venta sin definir.
+function _app2Decidir(){
+  var out=[];
+  var dia=usuarioDueno&&_md.dia;
+  if(dia){
+    var hoy=_isoLocal(new Date());
+    var de=dia.fecha&&dia.fecha<hoy?' · del '+_diaCortoIni(dia.fecha):'';
+    var nRec=0;
+    ((dia.cruce&&dia.cruce.grupos)||[]).forEach(function(g){
+      (g.items||[]).forEach(function(it){
+        if((it.acciones||[]).indexOf('reclamo')>=0&&!(_md.marcas.cruce||{})[it.id])nRec++;
+      });
+    });
+    if(nRec)out.push({tipo:'decidir',et:'Decidir',prio:4,orden:0,ic:'alerta',acc:'propio',boton:_app2Ver('app2VerMiDia()'),
+      titulo:'Starken · '+nRec+(nRec===1?' flete cobrado distinto':' fletes cobrados distinto'),desc:'Reclamo listo para copiar'+de});
+    (dia.decidir||[]).forEach(function(x,i){
+      if((_md.marcas.decisiones||{})[x.id])return;
+      out.push({tipo:'decidir',et:'Decidir',prio:4,orden:1+i,ic:'alerta',acc:'propio',boton:_app2Ver('app2VerMiDia()'),
+        titulo:x.titulo,desc:'Mi día'+(x.espera_dias?' · '+x.espera_dias+' d esperando':'')+de});
+    });
+  }
+  pvCasos.forEach(function(c){
+    if(c.estado==='cerrado'||c.accion!=='por_definir')return;
+    out.push({tipo:'decidir',et:'Decidir',prio:4,orden:100+c.id,ic:'alerta',acc:'propio',boton:_app2Ver('app2VerPv('+_celQ(c.pedido_origen)+')'),
+      titulo:'Post venta · caso '+c.id+' · '+(c.cliente||('pedido '+c.pedido_origen)),
+      desc:(PV_MOTIVOS[c.motivo]||c.motivo||'Caso abierto')+' · falta decidir qué hacer'});
+  });
+  return out;
+}
+function _app2Items(){
+  var base=_dashItems(),out=[],salen={};
+  _celPorEmitir().forEach(function(x){
+    var tipo=_celTipoDoc(x.r,x.dn).toLowerCase(),q=_celQ(x.n)+','+x.dn;
+    var boton=x.proc
+      ?'<button type="button" class="ini-acc" onclick="verificarFinDoc('+q+')">Verificar</button>'
+      :(finEmitiendo[x.n+'_'+x.dn]
+        ?'<button type="button" class="ini-acc pri" disabled>Emitiendo…</button>'
+        :'<button type="button" class="ini-acc pri" onclick="emitirConRevision('+q+')">Emitir '+tipo+'</button>');
+    out.push({tipo:'emitir',et:'Emitir',prio:0,orden:out.length,num:x.n,ic:'doc',acc:'propio',boton:boton,monto:x.monto,
+      nombre:((x.r.nombre||'')+' '+(x.r.apellido||'')).trim(),
+      desc:x.proc?'Documento en proceso en el SII':'Falta la '+tipo+' del abono '+x.dn});
+  });
+  base.forEach(function(it){
+    if(it.tipo!=='despachar')return;
+    salen[it.num]=true;
+    var d=Object.assign({},it,{et:'Despachar',prio:2,dup:false});
+    if(!_ofStarken(it.num))d.desc+=' · sin OF';
+    out.push(d);
+  });
+  base.forEach(function(it){
+    if(it.tipo!=='cobrar')return;
+    var espera=it.acc==='ver';
+    out.push(Object.assign({},it,{et:'Cobrar',prio:espera?3:1,dup:espera&&!!salen[it.num]}));
+  });
+  out=out.concat(_app2Decidir());
+  out.sort(function(a,b){return a.prio-b.prio||a.orden-b.orden||Number(a.num||0)-Number(b.num||0);});
+  return{lista:out,avisar:base.filter(function(it){return it.tipo==='avisar';}).length};
+}
+var APP2_MAX=8;
+// «Todo» sin desplegar: dos de cada tipo aseguradas y el resto por urgencia. Si
+// no, diez documentos por emitir esconden el cobro y el despacho de hoy.
+function _app2Primeras(lista){
+  var van={},n={},total=0;
+  lista.forEach(function(it,i){
+    n[it.tipo]=(n[it.tipo]||0)+1;
+    if(n[it.tipo]<=2&&total<APP2_MAX){van[i]=true;total++;}
+  });
+  lista.forEach(function(it,i){if(!van[i]&&total<APP2_MAX){van[i]=true;total++;}});
+  return lista.filter(function(it,i){return van[i];});
+}
+function _app2Para(el){
+  var r=_app2Items(),items=r.lista,todos=items.filter(function(it){return!it.dup;});
+  var tipos=['todo','emitir','cobrar','despachar','decidir'];
+  if(tipos.indexOf(dashFiltro)<0)dashFiltro='todo';
+  var cuenta={todo:todos.length,emitir:0,cobrar:0,despachar:0,decidir:0};
+  items.forEach(function(it){cuenta[it.tipo]++;});
+  var nombres={todo:'Todo',emitir:'Emitir',cobrar:'Cobrar',despachar:'Despachar',decidir:'Decidir'};
+  var seg='<div class="ini-seg" role="group" aria-label="Filtrar lo de hoy">'+tipos.map(function(t){
+    return'<button type="button" class="'+(t===dashFiltro?'on':'')+'" aria-pressed="'+(t===dashFiltro)+'" onclick="setDashFiltro(\''+t+'\')">'+nombres[t]+'<b>'+cuenta[t]+'</b></button>';
+  }).join('')+'</div>';
+  var lista=dashFiltro==='todo'?todos:items.filter(function(it){return it.tipo===dashFiltro;});
+  var vista=dashVerTodo?lista:dashFiltro==='todo'?_app2Primeras(lista):lista.slice(0,APP2_MAX);
+  var vacio={todo:'Nada pendiente para hoy.',emitir:'No falta ningún documento.',cobrar:'Nada por cobrar hoy.',despachar:'Nada por despachar hoy ni mañana.',decidir:'Nada que decidir.'};
+  var cuerpo=vista.length
+    ?'<div class="ini-lista">'+vista.map(_dashFila).join('')+'</div>'
+    :'<div class="ini-lista"><div class="ini-vacio">'+vacio[dashFiltro]+'</div></div>';
+  var resto=lista.length-vista.length;
+  var mas=resto>0
+    ?'<button type="button" class="ini-mas" onclick="dashVerTodo=true;renderPara()">Ver '+(resto===1?'la que falta':'las '+resto+' que faltan')+'</button>'
+    :(dashVerTodo&&lista.length>APP2_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
+  var equipo='<p class="app2-equipo">Avisos a clientes: '+(r.avisar?r.avisar+(r.avisar===1?' pedido por avisar':' pedidos por avisar'):'al día')+
+    ' · <button type="button" onclick="goToPage(\'seg\')">Ver</button></p>';
+  el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas+equipo;
+  _app2Badge();
 }
 function downloadXLSX(wb,filename){try{var wbout=XLSX.write(wb,{bookType:'xlsx',type:'array'}),blob=new Blob([wbout],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(url);document.body.removeChild(a);},200);showToast('✓ Excel descargado');}catch(e){console.error('Excel error:',e);showToast('Error al generar Excel: '+e.message,true);}}
 
