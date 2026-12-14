@@ -968,6 +968,7 @@ body.rol-vendedor .fc-plata, body.rol-vendedor .fc-solo-admin, body.rol-taller .
 /* ── FICHA NUEVA DEL CLIENTE (14-12-2026): solo admin y con el interruptor
    encendido. Va sobre la sección abierta y bajo las ventanas (Starken, documento,
    comanda, editar), que se abren encima sin cerrarla. ── */
+.f2-abre { cursor:pointer;text-decoration:underline;text-decoration-color:#B9AF9F;text-underline-offset:3px; }
 .f2 { position:fixed;top:0;right:0;bottom:0;left:232px;z-index:220;overflow-y:auto;background:var(--z-papel);color:var(--z-tinta); }
 .f2[hidden] { display:none; }
 body.f2-on { overflow:hidden; }
@@ -30762,7 +30763,7 @@ function renderProdEditorial(list){
       var tk=o.tipo&&o.tipo!=='VENTA'?'<div class="fe-tipo" style="margin:2px 0 0">'+esc(((TIPOS_REGISTRO.find(function(t){return t.k===o.tipo;})||{}).label||o.tipo).toUpperCase())+'</div>':'';
       var lineas=(o.lineas||[]).length?o.lineas:[_lineaVaciaProd(o)];
       html+='<div class="fe-fila'+(g==='atraso'?' debe':'')+(abierta?' abierta':'')+'" onclick="prodToggleFicha(\''+esc(n)+'\')"><div class="pe-f">'+
-        '<div style="min-width:0"><div class="pe-num">#'+esc(n||'—')+'</div><div class="fe-cli">'+esc(o.comprador||'')+' '+esc(o.apellido||'')+'</div>'+tk+est+'</div>'+
+        '<div style="min-width:0"><div class="pe-num">#'+esc(n||'—')+'</div><div class="fe-cli">'+_f2Nom(n,esc(o.comprador||'')+' '+esc(o.apellido||''))+'</div>'+tk+est+'</div>'+
         '<div style="min-width:0"><div class="pe-p pe-h"><span>Producto</span><span>Cant.</span><span>Madera</span><span>Medidas (cm)</span><span>Canto</span><span>Acabado</span><span class="pe-m2">m²</span></div>'+
         lineas.map(function(l){return _prodPiezaTxt(l,o);}).join('')+'</div></div>'+(abierta?_prodFicha(o):'')+'</div>';
     });
@@ -32752,7 +32753,7 @@ function renderFinEditorial(list){
         (_doc3Requerido(r)?(r.doc3_emitida?'<span class="fe-chip si">3 ✓</span>':'<span class="fe-chip no">Emitir 3</span>'):'');
       html+='<div class="fe-fila'+(p.debe?' debe':'')+(abierta?' abierta':'')+'" onclick="finToggleFicha(\''+n+'\')"><div class="fe-g">'+
         '<span class="fe-ini">'+esc(ini)+'</span>'+
-        '<div style="min-width:0"><div class="fe-cli">'+esc(r.nombre)+' '+esc(r.apellido)+'<span class="fe-num">#'+esc(n||'—')+'</span>'+tipoTxt+'</div><div class="fe-sub">'+sub+'</div></div>'+
+        '<div style="min-width:0"><div class="fe-cli">'+_f2Nom(n,esc(r.nombre)+' '+esc(r.apellido))+'<span class="fe-num">#'+esc(n||'—')+'</span>'+tipoTxt+'</div><div class="fe-sub">'+sub+'</div></div>'+
         '<div><div class="fe-pagobar"><span class="fe-monto">'+fmtCLP(r.total)+'</span><span class="fe-pct">'+pct+'%</span></div><div class="fe-barra"><div style="width:'+pct+'%"></div></div></div>'+
         '<div class="fe-chips">'+chips+'</div>'+
         '<span class="fe-flecha">▶</span></div>'+(abierta?_finFicha(r):'')+'</div>';
@@ -38570,7 +38571,16 @@ function f2Interruptor(){
   catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
   if(!on)f2Cerrar();
   _f2Boton();
+  // Los nombres que abren la ficha se pintan junto con la lista.
+  var pag=_paginaActiva();
+  if(pag==='prod')renderProd();else if(pag==='fin')renderFin();else if(pag==='dash')renderDash();
   showToast(on?'Ficha nueva encendida en este equipo':'Ficha nueva apagada');
+}
+// El nombre de un cliente en una lista, que abre su ficha nueva. Con el
+// interruptor apagado queda el texto solo, igual que antes.
+function _f2Nom(num,html){
+  if(!num||!_f2Puede())return html;
+  return'<span class="f2-abre" title="Ver la ficha del cliente" onclick="event.stopPropagation();abrirFichaPedido('+_celQ(num)+')">'+html+'</span>';
 }
 function f2Abrir(numStr){
   numStr=String(numStr);
@@ -39334,7 +39344,7 @@ function _dashFila(it){
   }
   return'<div class="ini-fila'+(it.rojo?' rojo':'')+(varios?' varios':'')+'">'+
     '<div class="ini-ico">'+_ICO_INI[it.ic]+'</div>'+
-    '<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+esc(_nomCorto(it.nombre))+'</div><div class="d">'+esc(it.desc)+'</div></div>'+
+    '<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_f2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>'+
     (it.monto?'<div class="m">'+fmtCLP(it.monto)+'</div>':'')+
     acc+'</div>'+editor;
 }
@@ -39575,7 +39585,7 @@ function renderFinCards(){
   var el=document.getElementById('fin-mobile-cards');if(!el)return;
   var list=getFilteredFin();if(!list.length){el.innerHTML='<div class="empty-state"><span class="empty-icon">💰</span>No hay registros.</div>';return;}
   var html2='';
-  list.forEach(function(r){var idx2=finRecords.indexOf(r),_p=estadoPagoFin(r),listo=_docsListos(r);html2+='<div class="fin-card"><div class="fin-card-header"><div><div class="fin-card-num">#'+(r.num||'—')+'</div><div class="fin-card-semana">'+(r.semana||'')+'</div>'+(tipoDe(r)!=='VENTA'?'<div class="tipo-badge" style="background:'+((TIPOS_REGISTRO.filter(function(t){return t.k===tipoDe(r);})[0]||{}).color||'var(--text-3)')+'">'+esc((TIPOS_REGISTRO.filter(function(t){return t.k===tipoDe(r);})[0]||{}).label||'')+'</div>':'')+'</div><span class="'+(listo?'listo-badge':'pend-badge')+'">'+(listo?'✓ Listo':'Pendiente')+'</span></div><div style="font-size:14px;font-weight:600;color:var(--text)">'+esc(r.nombre)+' '+esc(r.apellido)+'</div><div style="font-size:11px;color:var(--text-3);margin-bottom:8px">'+esc(r.producto)+(r.vendedor?' · <span style="font-weight:600;color:var(--wood)">👤 '+esc(r.vendedor)+'</span>':'')+'</div><div class="fin-card-montos"><div class="fin-card-monto-item"><div class="fin-card-monto-label">Total</div><div class="fin-card-monto-val" style="color:var(--green)">'+fmtCLP(r.total)+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">'+(_p.excedente?'Excedente':'Pendiente')+'</div><div class="fin-card-monto-val" style="color:'+(_p.debe?'var(--amber)':_p.color)+'">'+_p.txt+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 1</div><div class="fin-card-monto-val">'+fmtCLP(r.abono1)+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 2</div><div class="fin-card-monto-val">'+fmtCLP(r.abono2)+'</div></div>'+(Number(r.abono3)?'<div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 3</div><div class="fin-card-monto-val">'+fmtCLP(r.abono3)+'</div></div>':'')+'</div><div class="fin-card-docs"><div class="fin-card-docs-title">Documentos</div>'+_docTarjeta(String(r.num||''),1,'Abono')+(_doc3Requerido(r)?_docTarjeta(String(r.num||''),2,'Abono 2')+_docTarjeta(String(r.num||''),3,'Abono 3'):_docTarjeta(String(r.num||''),2,'Saldo'))+'</div>'+(finLectura?'':'<button class="btn-edit" style="width:100%;margin-top:10px;text-align:center;display:block" onclick="openFinModal('+idx2+')">Ver / Editar</button>')+'</div>';});
+  list.forEach(function(r){var idx2=finRecords.indexOf(r),_p=estadoPagoFin(r),listo=_docsListos(r);html2+='<div class="fin-card"><div class="fin-card-header"><div><div class="fin-card-num">#'+(r.num||'—')+'</div><div class="fin-card-semana">'+(r.semana||'')+'</div>'+(tipoDe(r)!=='VENTA'?'<div class="tipo-badge" style="background:'+((TIPOS_REGISTRO.filter(function(t){return t.k===tipoDe(r);})[0]||{}).color||'var(--text-3)')+'">'+esc((TIPOS_REGISTRO.filter(function(t){return t.k===tipoDe(r);})[0]||{}).label||'')+'</div>':'')+'</div><span class="'+(listo?'listo-badge':'pend-badge')+'">'+(listo?'✓ Listo':'Pendiente')+'</span></div><div style="font-size:14px;font-weight:600;color:var(--text)">'+_f2Nom(r.num,esc(r.nombre)+' '+esc(r.apellido))+'</div><div style="font-size:11px;color:var(--text-3);margin-bottom:8px">'+esc(r.producto)+(r.vendedor?' · <span style="font-weight:600;color:var(--wood)">👤 '+esc(r.vendedor)+'</span>':'')+'</div><div class="fin-card-montos"><div class="fin-card-monto-item"><div class="fin-card-monto-label">Total</div><div class="fin-card-monto-val" style="color:var(--green)">'+fmtCLP(r.total)+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">'+(_p.excedente?'Excedente':'Pendiente')+'</div><div class="fin-card-monto-val" style="color:'+(_p.debe?'var(--amber)':_p.color)+'">'+_p.txt+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 1</div><div class="fin-card-monto-val">'+fmtCLP(r.abono1)+'</div></div><div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 2</div><div class="fin-card-monto-val">'+fmtCLP(r.abono2)+'</div></div>'+(Number(r.abono3)?'<div class="fin-card-monto-item"><div class="fin-card-monto-label">Abono 3</div><div class="fin-card-monto-val">'+fmtCLP(r.abono3)+'</div></div>':'')+'</div><div class="fin-card-docs"><div class="fin-card-docs-title">Documentos</div>'+_docTarjeta(String(r.num||''),1,'Abono')+(_doc3Requerido(r)?_docTarjeta(String(r.num||''),2,'Abono 2')+_docTarjeta(String(r.num||''),3,'Abono 3'):_docTarjeta(String(r.num||''),2,'Saldo'))+'</div>'+(finLectura?'':'<button class="btn-edit" style="width:100%;margin-top:10px;text-align:center;display:block" onclick="openFinModal('+idx2+')">Ver / Editar</button>')+'</div>';});
   el.innerHTML=html2;
   _bloquearFinLectura();
 }
@@ -39614,7 +39624,7 @@ function renderProdCards(){
     }).join('');
     html2+='<div class="prod-card">'+
       '<div class="prod-card-header"><div style="min-width:0"><div class="prod-card-num">#'+esc(n||'—')+'</div>'+
-        '<div class="prod-card-client">'+esc(o.comprador)+' '+esc(o.apellido)+'</div>'+
+        '<div class="prod-card-client">'+_f2Nom(n,esc(o.comprador)+' '+esc(o.apellido))+'</div>'+
         '<div class="prod-card-semana">'+esc(normalizeSemana(o.envio)||o.envio||'')+'</div></div>'+estSel+'</div>'+
       (meta.length?'<div class="prod-card-meta">'+meta.join('')+'</div>':'')+
       lineasHtml+
