@@ -1533,6 +1533,19 @@ tr.fin-no-venta:hover td { opacity:1; }
 .ini-dos > div { border-top: 1px solid var(--z-linea); padding-top: 8px; }
 .ini-dos .l { font-size: 12px; color: var(--z-sec); }
 .ini-dos .v { font-weight: 600; font-size: 15px; }
+/* últimas ventas (14-12-2026) */
+.ini-ult { border-top: 1px solid var(--z-linea); }
+.ini-ult:first-child { border-top: 0; }
+.ini-ult-v { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; text-align: left; color: inherit; }
+.ini-ult-v:hover .n { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--z-borde); }
+.ini-ult .t { min-width: 0; flex: 1; }
+.ini-ult .n, .ini-ult .d { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-ult .n { font-weight: 600; font-size: 14.5px; }
+.ini-ult .n small { font-weight: 400; color: var(--z-sec); font-size: 13px; margin-right: 4px; }
+.ini-ult .d { font-size: 13px; color: var(--z-sec); }
+.ini-ult .m { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ini-ult-doc { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px 12px; }
+.ini-ult-doc span { font-size: 12.5px; font-weight: 600; border-radius: 20px; padding: 3px 10px; background: #F7EAD9; color: #8a5520; }
 /* ventas por mes */
 .ini-meses { display: grid; grid-template-columns: repeat(6,1fr); gap: 8px; align-items: end; height: 130px; margin-top: 6px; }
 .ini-mes { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
@@ -26700,6 +26713,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
   <div class="ini-cols">
     <section class="ini-blk" id="dash-para"></section>
     <div class="ini-der dash-money">
+      <section class="ini-blk" id="dash-ultimas"></section>
       <section class="ini-blk" id="dash-meta"></section>
       <section class="ini-blk">
         <div class="ini-h">Ventas por mes</div>
@@ -32502,6 +32516,7 @@ function _docTarjeta(numStr,docNum,titulo){
 }
 function renderFin(){
   celRefrescar();
+  renderUltimas();   // el Inicio puede estar a la vista al emitir desde ahí
   renderFinStats();renderMonthBar('fin-month-bar',finRecords,finMonthFilter,'setFinMonth',function(r){return extractMonthFromDate(r.fecha_creacion||r.fecha);},'fin');renderFinCards();
   const list=getFilteredFin(),tbody=document.getElementById('fin-tbody'),empty=document.getElementById('fin-empty');
   renderFinEditorial(list);
@@ -38906,6 +38921,80 @@ function renderPara(){
     :(dashVerTodo&&lista.length>DASH_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
   el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas;
 }
+// ── «Últimas ventas» del Inicio (14-12-2026) ──────────────────────────────
+// Una venta recién cargada no aparecía en ninguna parte del Inicio hasta que le
+// tocaba un aviso. Acá van las 5 más nuevas por N°, con el abono que falta
+// documentar (misma regla que «Por emitir» del celular: _celPorEmitir).
+// «Emitir» abre la revisión de siempre; desde acá no se emite nada directo.
+var ULT_MAX=5;
+function _prodCortoIni(p){
+  p=String(p||'').trim();
+  var mod=p.match(/Modelo\s+(.+)$/i);
+  var base=p.split(/\s*[—–]\s*/)[0].replace(/\s+(de\s+)?madera maciza.*$/i,'').trim();
+  return mod?(base+' '+mod[1].trim()):(base||p);
+}
+function _diaCortoIni(iso,conDia){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return'';
+  var d=new Date(iso+'T12:00:00');
+  return(conDia?SEMANAS_ES_D[d.getDay()].slice(0,3)+' ':'')+d.getDate()+' '+MESES_LARGO_D[d.getMonth()].slice(0,3);
+}
+function _ultimasVentas(){
+  var porEmitir=_celPorEmitir();
+  return soloVentas(finRecords).filter(function(f){return/^\d+$/.test(String(f.num||''));})
+    .sort(function(a,b){return Number(b.num)-Number(a.num);}).slice(0,ULT_MAX)
+    .map(function(f){
+      var n=String(f.num),p=_prodDe(n)||{};
+      var o=orders.find(function(x){return String(x.num||'')===n;})||{};
+      var docs=porEmitir.filter(function(x){return x.n===n;}).sort(function(a,b){return a.dn-b.dn;});
+      var vend=_diaCortoIni(p.fecha_venta),env=_diaCortoIni(o.dia_envio,true);
+      return{num:n,nombre:_nomCorto(((f.nombre||'')+' '+(f.apellido||'')).trim()),total:Number(f.total)||0,
+        prod:_prodCortoIni(f.producto||o.producto),
+        fechas:(vend?'Vendida el '+vend+' · ':'')+(env?'envío '+env:'sin día de envío'),
+        doc:docs[0]||null};
+    });
+}
+function _ultSinDoc(lista){
+  var sin=lista.filter(function(v){return v.doc;});
+  if(!sin.length)return'';
+  var fact=sin.some(function(v){return _celTipoDoc(v.doc.r,v.doc.dn)==='Factura';});
+  return sin.length+(fact?' sin documento':' sin boleta');
+}
+// Texto y botón del documento que falta. cls: clases del botón en cada pantalla.
+function _ultDoc(v,clsEmitir,clsVer){
+  var x=v.doc,q=_celQ(v.num);
+  var txt=x.proc?'Boleta o factura en proceso':'Falta '+_celTipoDoc(x.r,x.dn).toLowerCase()+' · '+fmtCLP(x.monto);
+  var bot=x.proc
+    ?'<button type="button" class="'+clsVer+'" onclick="verificarFinDoc('+q+','+x.dn+')">Verificar</button>'
+    :(finEmitiendo[x.n+'_'+x.dn]?'<button type="button" class="'+clsEmitir+'" disabled>Emitiendo…</button>'
+      :'<button type="button" class="'+clsEmitir+'" onclick="emitirConRevision('+q+','+x.dn+')">Emitir</button>');
+  return{txt:txt,bot:bot};
+}
+function renderUltimas(){
+  var el=document.getElementById('dash-ultimas');if(!el)return;
+  if(usuarioRol!=='admin'){el.innerHTML='';return;}
+  var lista=_ultimasVentas();
+  var filas=lista.map(function(v){
+    var d=v.doc?_ultDoc(v,'ini-acc pri','ini-acc'):null;
+    return'<div class="ini-ult"><button type="button" class="ini-ult-v" onclick="abrirFichaPedido('+_celQ(v.num)+')">'+
+        '<span class="t"><span class="n"><small>#'+esc(v.num)+'</small>'+esc(v.nombre)+'</span>'+
+        '<span class="d">'+esc(v.prod)+'</span><span class="d">'+esc(v.fechas)+'</span></span>'+
+        '<span class="m">'+fmtCLP(v.total)+'</span></button>'+
+      (d?'<div class="ini-ult-doc"><span>'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
+  }).join('');
+  el.innerHTML='<div class="ini-h">Últimas ventas <span>'+_ultSinDoc(lista)+'</span></div>'+
+    '<div class="ini-lista">'+(filas||'<div class="ini-vacio">Todavía no hay ventas cargadas.</div>')+'</div>'+
+    '<button type="button" class="ini-mas" onclick="goToPage(\'fin\')">Ver todas en Finanzas</button>';
+}
+// Lo mismo en el modo celular, con sus propias clases.
+function _celUltimas(){
+  var lista=_ultimasVentas();if(!lista.length)return'';
+  return'<div class="c-h"><span>Últimas ventas</span><span>'+_ultSinDoc(lista)+'</span></div>'+lista.map(function(v){
+    var d=v.doc?_ultDoc(v,'c-b','c-b v'):null;
+    return'<div class="c-li c-ult"><div class="t tap" onclick="celAbrirFicha('+_celQ(v.num)+')"><b>#'+esc(v.num)+' '+esc(v.nombre)+'<i>'+fmtCLP(v.total)+'</i></b>'+
+      '<small>'+esc(v.prod)+'</small><small>'+esc(v.fechas)+'</small></div>'+
+      (d?'<div class="c-ult-doc"><span class="c-badge">'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
+  }).join('');
+}
 function renderTres(){
   var el=document.getElementById('dash-tres');if(!el)return;
   var sale=_saleEstaSemana(),salieron=sale.filter(_salioPedido).length;
@@ -38933,7 +39022,7 @@ function renderDash(){
   if(el){var dia=SEMANAS_ES_D[now.getDay()];el.textContent=dia.charAt(0).toUpperCase()+dia.slice(1)+' '+now.getDate()+' de '+MESES_LARGO_D[now.getMonth()];}
   var sal=document.getElementById('dash-saludo');
   if(sal)sal.textContent=h<12?'Buenos días':h<20?'Buenas tardes':'Buenas noches';
-  renderTres();renderPara();renderMeta();renderGrafico();
+  renderTres();renderPara();renderUltimas();renderMeta();renderGrafico();
 }
 function initDash(){
   renderDash();checkAvisoSinMovimiento();
@@ -39077,6 +39166,8 @@ var _CEL_CSS='#cel{display:none}'+
 '#cel .c-nota{font-size:11.5px;color:#7A746C;margin:8px 16px;line-height:1.45}'+
 '#cel .c-badge{font-size:11px;font-weight:600;border-radius:20px;padding:2px 9px;background:#F7EAD9;color:#8a5520;white-space:nowrap}'+
 '#cel .c-badge.ok{background:#E5EEDF;color:#3c5a2c}'+
+'#cel .c-ult{flex-wrap:wrap}#cel .c-ult .t{flex:1 1 100%}#cel .c-ult .t b{display:flex;justify-content:space-between;gap:8px}#cel .c-ult i{font-style:normal;white-space:nowrap}'+
+'#cel .c-ult-doc{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}'+
 '#cel-hoja-bg{display:none;position:fixed;inset:0;z-index:215;background:rgba(30,30,30,.4)}'+
 'body.cel-hoja #cel-hoja-bg{display:block}'+
 '#cel-hoja{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));font-family:Poppins,"Segoe UI",Arial,sans-serif;color:#2B2B2B;max-height:85vh;overflow-y:auto}'+
@@ -39232,7 +39323,7 @@ function _celHoy(){
       return'<div class="c-li'+(it.rojo?' rojo':'')+'"><div class="t tap" onclick="celAbrirFicha('+_celQ(it.num)+')"><b>#'+esc(it.num)+' '+esc(_nomCorto(it.nombre))+'</b><small>'+esc(it.desc)+'</small></div></div>';
     }).join('');
   }
-  return h;
+  return h+_celUltimas();
 }
 function celAvisado(n,avisoId){dashAvisado(n,avisoId);setTimeout(celPintar,600);}
 function _celEmitir(){
