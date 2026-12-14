@@ -38754,17 +38754,21 @@ function _f2FilaEtiqueta(d){
   return{t:'<b>Etiqueta de envío</b>'+dato,hoy:cerca,b:botones};
 }
 // El aviso que sigue en la cadena: el del cambio de fecha primero; si no, el
-// comprobante; si no, el más avanzado de los abiertos. Los que quedaron atrás
-// de uno ya hecho no se piden.
+// comprobante; si no, el primero de la cadena que todavía está a tiempo; y si
+// todos se pasaron, el más avanzado. Los que quedaron atrás de uno ya hecho no
+// se piden.
 function _f2AvisoSiguiente(d){
   var hecho=0;
   Object.keys(F2_AVISO).forEach(function(id){if(id!=='cambio'&&d.ck[id])hecho=Math.max(hecho,F2_AVISO[id][1]);});
   if(d.recibido)hecho=5;
   var abiertos=_f2Av.filter(function(a){return a.numStr===d.n&&F2_AVISO[a.avisoId]&&(a.avisoId==='cambio'||F2_AVISO[a.avisoId][1]>hecho);});
-  abiertos.sort(function(a,b){
-    var p=function(x){return x.avisoId==='comprobante'?8:F2_AVISO[x.avisoId][1];};
-    return p(b)-p(a);
-  });
+  var turno=function(x){
+    if(x.avisoId==='cambio')return 0;
+    if(x.avisoId==='comprobante')return 1;
+    var lugar=F2_AVISO[x.avisoId][1];
+    return x.atrasado?30-lugar:10+lugar;
+  };
+  abiertos.sort(function(a,b){return turno(a)-turno(b);});
   return abiertos[0]||null;
 }
 // El aviso nunca se marca solo: el botón abre WhatsApp con el mensaje y la fila
