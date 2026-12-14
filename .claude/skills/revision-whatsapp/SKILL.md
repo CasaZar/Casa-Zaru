@@ -283,10 +283,20 @@ comprueba que el mensaje salió: el 23-11, de 9 envíos del 16 al 22-11 solo 2 t
    - **sin_marcar**: está en el chat pero la casilla no. Se propone al usuario marcarla (lista con N° y
      qué casilla); se escribe solo con su ok, releyendo el pedido y mandando el objeto `checks` COMPLETO
      en el PATCH (PATCH mezcla solo el primer nivel).
-   - **no_avisado**: la ventana venció y no hay mensaje. Va al panel (paso 8) como `tipo: 'promesa'`,
-     prioridad 40-44 (comprobante y «sale mañana» primero), `pedido` = N°, `contexto` «Envío del DD-MM
-     sin avisar: falta <aviso>», y `mensaje` con la fecha y, si hay, el N° de OF (dato que falte entre
-     corchetes). Si la casilla estaba marcada sin mensaje, decirlo en el contexto: es el caso más grave.
+   - **no_avisado**: la ventana venció y no hay mensaje. Va al panel como fila `aviso-<N°>` (ver abajo).
+     Si la casilla estaba marcada sin mensaje, decirlo en el contexto: es el caso más grave.
+   - **Avisos al panel (desde el 14-12-2026, pedido del usuario: «a César se le pasan mensajes»):** todo aviso
+     que **vence hoy o ya venció** y no está en el chat va en la carga del paso 8 como **fila aparte**, aunque
+     ese chat ya tenga otra fila. No espera a estar vencido: el que vence hoy se sube desde la primera pasada.
+     Formato: `chat_id` = `aviso-<N° pedido>` (una sola por pedido: el aviso más urgente), `tipo: 'promesa'`,
+     `prioridad` 1-9 (comprobante y «se envía mañana» primero), `pedido` = N°, `telefono` el de siempre,
+     `cliente` = nombre y apellido sin paréntesis, `espera_desde` = el día en que vence a las 09:00 (ISO con
+     -03:00), `contexto` = una frase corta con lo que hay que decirle («Avisarle que su pedido se envía
+     mañana, martes 15»), y `mensaje` con la fecha y, si hay, el N° de OF (lo que falte, entre corchetes).
+     El panel las muestra primero, en «Avisos de envío». Cuando el aviso aparece en el chat, la fila se deja
+     de mandar y se cierra sola; si César la marcó y el mensaje no está en el chat, se vuelve a mandar.
+     No se sube si el pedido ya se entregó (casilla `recibido`) ni si salió y el aviso ya no sirve
+     (un `aviso_sem`, `aviso_lun` o `aviso_dia` de un envío pasado).
    - **starken_no_calza**: salió sin OF en la Gestión, OF sin admitir pasado el día de envío, OF anulada
      con el pedido marcado como enviado, o fecha de admisión distinta del `dia_envio`. No va al panel de
      César: va al resumen y a `principal` de Mi día.
@@ -342,7 +352,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   `p_revision` es la hora real en que terminó la lectura: una hora futura la rechaza la base.
   Solo el admin puede cargar. Mostrar al usuario el resumen que devuelve
   (`nuevos / actualizados / ya_resueltos / cerrados` y `cerrados_quienes`).
-- **Va la lista COMPLETA de lo pendiente**, no solo lo nuevo: el chat que no viene se da por
+- **Va la lista COMPLETA de lo pendiente** (con sus filas `aviso-…` de 6d), no solo lo nuevo: el chat que no viene se da por
   cerrado. Si César lo marcó respondido después de `p_revision`, se respeta su marca.
 - **Freno** (`supabase-cotizador/whatsapp-al-dia-historial.sql`, 08-11): si la carga cerraría
   más de la mitad de lo pendiente (y más de 3), falla con «FRENO…», dice cuáles y no aplica
@@ -364,7 +374,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   - `responder` 10-39: el cliente preguntó y lo último lo dijo él. Ya pagó o es post venta
     10-19 · le prometimos algo para hoy 20-29 · el resto 30-39, más arriba cuanto más espera.
   - `promesa` 40-59: algo que prometimos y vence (sin pregunta pendiente del cliente).
-  - `plata` 60-79: el cliente dijo que pagaba o volvía; no hay que escribirle, solo mirar si
+  - `plata` 60-79: «Esperando al cliente» en el panel: el cliente dijo que pagaba o volvía; no hay que escribirle, solo mirar si
     llegó (sin `mensaje`).
 - **No se suben**: chats con NO CONTACTAR, los que ya tienen 2 mensajes nuestros sin
   respuesta (tope), chats internos ni proveedores.
