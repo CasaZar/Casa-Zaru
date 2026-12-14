@@ -30926,7 +30926,7 @@ async function abrirEnvioStarken(numStr){
   stkPintar();
   if(!stk.envio)stkCargarComunas();
 }
-function cerrarEnvioStarken(){document.getElementById('modal-stk-bg').classList.remove('open');if(document.body.classList.contains('cel-on'))celCargar();}
+function cerrarEnvioStarken(){_f2Refrescar();document.getElementById('modal-stk-bg').classList.remove('open');if(document.body.classList.contains('cel-on'))celCargar();}
 function stkBanner(){
   return stk.modo==='qa'?'<div style="background:#EEF6FF;color:#1E40AF;font-size:12px;font-weight:600;border-radius:8px;padding:7px 10px;margin-bottom:10px">MODO PRUEBA (QA de Starken): no se crea ninguna orden real</div>':'';
 }
@@ -31952,7 +31952,7 @@ function prepararDocumento(numStr,docNum){
   if(!bg){bg=document.createElement('div');bg.className='modal-bg';bg.id='modal-prepdoc-bg';document.body.appendChild(bg);}
   bg.innerHTML=html;bg.classList.add('open');
 }
-function cerrarPrepDoc(){var b=document.getElementById('modal-prepdoc-bg');if(b)b.classList.remove('open');}
+function cerrarPrepDoc(){_f2Refrescar();var b=document.getElementById('modal-prepdoc-bg');if(b)b.classList.remove('open');}
 // Puente del botón "— Pendiente": intenta la revisión en pantalla y, sólo si no
 // se puede abrir, cae al camino de prompt(). prepararDocumento se niega cuando
 // no hay monto que facturar o el documento ya está emitido; en esos casos el
@@ -32847,7 +32847,7 @@ function openFinModal(idx){
   b2bAvisoRut(document.getElementById('fn-rut').value,'fn-rut');
   document.getElementById('modal-fin-bg').classList.add('open');
 }
-function closeFinModal(){document.getElementById('modal-fin-bg').classList.remove('open');editingFinIdx=null;}
+function closeFinModal(){_f2Refrescar();document.getElementById('modal-fin-bg').classList.remove('open');editingFinIdx=null;}
 async function saveFinRecord(){
   const vp=Number(document.getElementById('fn-val-prod').value)||0,env=Number(document.getElementById('fn-envio').value)||0,com=Number(document.getElementById('fn-comision').value)||0;
   const descPct=Number(document.getElementById('fn-desc-pct').value)||0;
@@ -36399,7 +36399,7 @@ function cargarComandasDocSel(){
   }).filter(Boolean);
   if(refs.length)_cmdAbrir(refs,true);
 }
-function cerrarComandasDoc(){document.getElementById('modal-cmd-bg').classList.remove('open');_cmdPend=null;}
+function cerrarComandasDoc(){_f2Refrescar();document.getElementById('modal-cmd-bg').classList.remove('open');_cmdPend=null;}
 async function _cmdAbrir(refs,deSeleccion){
   var body=document.getElementById('cmd-body'),piezas=[],faltan=[];
   refs.forEach(function(r){
@@ -37175,6 +37175,7 @@ function _pvCosto(num){
   return (c.lineas||[]).reduce(function(s,l){return s+(Number(l.total)||0);},0);
 }
 function renderPostventa(){
+  _f2Refrescar();
   var el=document.getElementById('pv-lista');if(!el)return;
   if(DB_URL&&!pvCargado){
     el.innerHTML='<div class="empty-state"><span class="empty-icon">🛠</span>No se pudo leer Post venta. Si recién se instaló, falta correr la migración 0018 en Supabase.</div>';return;
@@ -37236,7 +37237,7 @@ function abrirCasoPV(id){
   }).join('<br>')+'</div>':'';
   document.getElementById('modal-pv-bg').classList.add('open');
 }
-function cerrarCasoPV(){document.getElementById('modal-pv-bg').classList.remove('open');pvEditando=null;}
+function cerrarCasoPV(){_f2Refrescar();document.getElementById('modal-pv-bg').classList.remove('open');pvEditando=null;}
 // Al escribir el N° del pedido original se trae cliente, celular y producto.
 function autocompletarPV(){
   var n=String(document.getElementById('pv-origen').value||'').trim();if(!n)return;
@@ -38581,8 +38582,8 @@ function f2Abrir(numStr){
   if(_f2Datos(numStr).anterior)F2.ver[numStr]=true;
   var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
   f2Render();el.scrollTop=0;
-  // Los documentos emitidos y los casos de post venta no siempre están cargados.
-  var tareas=[loadDocumentos()];
+  // Se releen sus pedidos; los documentos y la post venta no siempre están cargados.
+  var tareas=_fcDatosCliente(numStr).lista.map(_f2Releer).concat([loadDocumentos()]);
   if(!pvCargado)tareas.push(loadPostventa());
   Promise.all(tareas).then(function(){if(F2.num===numStr)f2Render();});
 }
@@ -38596,8 +38597,25 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Escape'&&F2.num&&!document.querySelector('.modal-bg.open'))f2Cerrar();
 },true);
 function f2Ver(numStr){numStr=String(numStr);F2.ver[numStr]=!F2.ver[numStr];f2Render();}
-function f2Editar(numStr){
+async function _f2Releer(num){
+  var v=await _releerFinanzas(num);
+  if(!v||!v.num)return false;
+  var i=finRecords.findIndex(function(x){return String(x.num||'')===String(num);});
+  if(i>=0)finRecords[i]=Object.assign({},finRecords[i],v);
+  return true;
+}
+// Las ventanas de emitir y de corregir guardan el pedido entero: antes de
+// abrirlas se relee, para no pisar lo que se haya cambiado en otro equipo.
+async function f2Emitir(numStr,dn){
   numStr=String(numStr);
+  if(!(await _f2Releer(numStr))){showToast('No pude leer el pedido '+numStr+'. Revisa la conexión.',true);return;}
+  var r=finRecords.find(function(x){return String(x.num||'')===numStr;});
+  if(r['doc'+dn+'_emitida']||r['doc'+dn+'_procesando']){f2Render();showToast('Ese documento ya figura emitido o en proceso. No se emitió nada.',true);return;}
+  emitirConRevision(numStr,dn);
+}
+async function f2Editar(numStr){
+  numStr=String(numStr);
+  if(!(await _f2Releer(numStr))){showToast('No pude leer el pedido '+numStr+'. Revisa la conexión.',true);return;}
   var i=finRecords.findIndex(function(r){return String(r.num||'')===numStr;});
   if(i>=0)openFinModal(i);else showToast('El pedido '+numStr+' no está en Finanzas',true);
 }
@@ -38700,7 +38718,7 @@ function _f2Falta(d){
     var tipo=_celTipoDoc(d.f,dn).toLowerCase();
     if(d.f['doc'+dn+'_procesando'])boton={l:'Verificar',on:'verificarFinDoc('+q+','+dn+')'};
     else if(finEmitiendo[clave])boton={l:'Emitiendo…',on:'',off:true};
-    else boton={l:'Emitir '+tipo,on:'emitirConRevision('+q+','+dn+')'};
+    else boton={l:'Emitir '+tipo,on:'f2Emitir('+q+','+dn+')'};
     var proc=d.f['doc'+dn+'_procesando']?' · en proceso en Wasabil':'';
     return{t:'<b>'+_f2DocNombre(d.f,dn)+'</b> · '+fmtCLP(_montoSugeridoDoc(d.f,dn))+proc,hoy:true,b:[boton]};
   });
