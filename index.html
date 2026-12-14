@@ -39311,6 +39311,7 @@ function _celHoy(){
   var its=_dashItems();
   var av=its.filter(function(it){return it.tipo==='avisar';});
   var de=its.filter(function(it){return it.tipo==='despachar';});
+  h+=_celUltimas();   // antes de los avisos: con 13 en fila quedaba muy abajo
   h+='<div class="c-h"><span>Avisar a clientes</span><span>'+av.length+'</span></div>';
   h+=av.length?av.map(function(it){
     var cel=_celDePedido(it.num),q=_celQ(it.num);
@@ -39323,7 +39324,7 @@ function _celHoy(){
       return'<div class="c-li'+(it.rojo?' rojo':'')+'"><div class="t tap" onclick="celAbrirFicha('+_celQ(it.num)+')"><b>#'+esc(it.num)+' '+esc(_nomCorto(it.nombre))+'</b><small>'+esc(it.desc)+'</small></div></div>';
     }).join('');
   }
-  return h+_celUltimas();
+  return h;
 }
 function celAvisado(n,avisoId){dashAvisado(n,avisoId);setTimeout(celPintar,600);}
 function _celEmitir(){
