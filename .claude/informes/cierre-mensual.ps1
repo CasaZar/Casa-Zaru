@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $cl = [Globalization.CultureInfo]'es-CL'
 $MESES = @('ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE')
-$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.035))   # comisión César: tramo y % sobre val_prod SIN IVA del mes
+$TRAMOS = @(@(0, 0.02), @(15000000, 0.025), @(25000000, 0.03))   # comisión César: tramo y % sobre val_prod SIN IVA del mes
 $IVA = 0.19
 
 # ── Fechas ────────────────────────────────────────────────────────────────

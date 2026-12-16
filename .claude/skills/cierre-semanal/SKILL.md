@@ -59,7 +59,7 @@ calculan sobre el monto sin IVA (regla confirmada el 01-12-2026):
 |---|---|
 | $0 – $14.999.999 | 2,0% |
 | $15.000.000 – $24.999.999 | 2,5% |
-| $25.000.000 o más | 3,5% |
+| $25.000.000 o más | 3,0% (lo firmado en el contrato y el anexo del 19-10; decidido el 16-12-2026) |
 
 Calcula: tramo vigente, comisión estimada acumulada (`volumen sin IVA × %`), y cuánto falta
 en pesos sin IVA para alcanzar el siguiente tramo (si no está ya en el más alto). Si el
