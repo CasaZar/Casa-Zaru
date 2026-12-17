@@ -114,6 +114,26 @@ correrlo dos veces no duplica. Trampas:
 - Sueldos y honorarios salen «❌ Falta factura»: corresponde «Sin factura OK».
 - Mercado Pago todavía no lo lee: decirlo en la cobertura.
 
+### 1.2 Caja y deuda de hoy (siempre; lo pidió el usuario el 16-12-2026)
+«La caja no puede estar en cero»: el tablero sumaba solo las cuentas con cartola y no decía de qué día era cada saldo.
+1. **Anotar los saldos que no vienen en una cartola de Descargas** con
+   `.claude/informes/anotar-saldo.ps1 -Cuenta '<cuenta>' -Saldo <n> -Fuente '<de dónde>'` (va a
+   `~\.casazaru\saldos.csv`, privado; nunca borra). Cuentas: `BCI 7175`, `Banco de Chile FAN`,
+   `Banco de Chile 42159`, `Mercado Pago`.
+   - **Mercado Pago:** el *dinero disponible* de la portada, leído en vivo. Siempre: no tiene cartola.
+   - **42159:** su saldo en Saldos y Movimientos, si no se bajó su cartola.
+   - BCI y FAN salen solos de la cartola. Se anotan solo si se leyó en la web un saldo más nuevo.
+2. **Regenerar el libro del mes en curso:** `& .claude\informes\libro-mensual.ps1 -Mes <AAAA-MM>`. Tarda unos
+   3 minutos, así que va en segundo plano. Deja Drive y el tablero al día y escribe `~\.casazaru\caja-hoy.json`.
+3. **Leer `caja-hoy.json`** para la sección «Caja y deuda hoy» de la salida. Cada cuenta trae su saldo con su
+   fecha; `faltan` y `atrasadas` dicen qué no está o tiene más de dos días.
+   - Si falta una cuenta, la caja se informa como **INCOMPLETA** y se dice cuál falta. Nunca se da como total.
+   - La deuda sale de dos lados:
+     - El calendario de `cuotas-creditos.csv`: cuotas que quedan × cuota, con intereses.
+     - Por pagar: proveedores, préstamos por devolver, IVA postergado y tarjeta.
+   - Las filas con `aprox: true` se marcan «aprox.»: un crédito sin calendario va con su saldo aproximado, y la Visa
+     va sin los abonos.
+
 ## 2. Reglas de cruce (aprendidas, no adivinar)
 
 > El repo es **público**: acá no van nombres de clientes ni montos reales. Los
@@ -186,6 +206,11 @@ Documento emitido **sin pago visible** → reportarlo aparte.
 Números **siempre del script o de un cálculo** (PowerShell), nunca de cabeza.
 Formato, en este orden y corto:
 
+0. **Caja y deuda hoy**, arriba de todo y sacado de `caja-hoy.json` (ver 1.2):
+   - Una línea por cuenta, con saldo y fecha: `Cuenta | Saldo | Al | De dónde`.
+   - El total de caja, o **INCOMPLETA: falta X** si falta alguna cuenta.
+   - La deuda total y su detalle por grupo: créditos, proveedores, préstamos, SII y tarjeta, con «aprox.» donde
+     corresponda.
 1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP),
    desde/hasta y si es del día; MP: si son pantallazos. Finanzas en vivo o
    respaldo de las HH:MM.

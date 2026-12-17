@@ -384,7 +384,41 @@ foreach ($x in LeerCsv (Join-Path $CZ "cuentas-extra-$tag.csv")) {
   $caja += [pscustomobject]@{ cuenta = "$($x.Cuenta)"; inicial = (N $x.Inicial); ent = (N $x.Entradas); sal = (N $x.Salidas); final = (N $x.Final); trI = (N $x.Traspasos); trE = 0 }
   Aviso "$($x.Cuenta): saldo $(Plata (N $x.Final)) informado a mano ($($x.Fuente)), sin cartola: sus movimientos no están en el cuadre semanal."
 }
-$cajaCuentas = (@($caja | ForEach-Object { $_.cuenta -replace '\s*\(.*$', '' -replace '\s+\d+$', '' }) | Select-Object -Unique) -join ' + '
+# ── Caja hoy: el saldo más nuevo de cada cuenta, con su fecha (16-12-2026) ──
+# «La caja no puede estar en cero»: el tablero sumaba solo las cuentas con cartola en Descargas y no decía de qué día era
+# cada saldo. Ahora cada cuenta lleva la fecha de su saldo; ~\.casazaru\saldos.csv (Fecha;Hora;Cuenta;Saldo;Fuente, lo
+# llena anotar-saldo.ps1 en cada conciliación) reemplaza el de la cartola cuando es más nuevo y agrega las cuentas sin
+# cartola (Mercado Pago en vivo, 42159). En el mes en curso, una cuenta sin saldo o con saldo viejo sale como aviso.
+function ClaveCuenta($nombre) { if ("$nombre" -match 'BCI') { 'BCI 7175' } elseif ("$nombre" -match '42159|nueva') { 'Banco de Chile 42159' } elseif ("$nombre" -match 'Banco de Chile') { 'Banco de Chile FAN' } elseif ("$nombre" -match 'Mercado Pago') { 'Mercado Pago' } else { "$nombre" } }
+$CUENTAS_CAJA = @('BCI 7175', 'Banco de Chile FAN', 'Banco de Chile 42159', 'Mercado Pago')
+foreach ($x in $caja) { $x | Add-Member -NotePropertyName al -NotePropertyValue $null -Force; $x | Add-Member -NotePropertyName fuenteSaldo -NotePropertyValue '' -Force }
+foreach ($x in $caja) {
+  switch (ClaveCuenta $x.cuenta) {
+    'BCI 7175' { $u = @($cBci.filas) | Sort-Object fecha, hora | Select-Object -Last 1; if ($u) { $x.al = $u.fecha; $x.fuenteSaldo = "cartola, último movimiento $($u.fecha.ToString('dd-MM')) $($u.hora)" } }
+    'Banco de Chile FAN' { if (@($cBdc.filas).Count) { $x.al = $cBdc.filas[0].fecha; $x.fuenteSaldo = "cartola, último movimiento $($cBdc.filas[0].fecha.ToString('dd-MM'))" } }
+    'Mercado Pago' { $x.fuenteSaldo = "estado de cuenta$(if ("$($mpSaldos.fuente)" -match 'PARCIAL') { ' (parcial)' })"; if ("$($mpSaldos.fuente)" -notmatch 'PARCIAL') { $x.al = $finMes } }
+    default { $x.fuenteSaldo = 'informado a mano (cuentas-extra)' }
+  }
+}
+$saldosMan = @(LeerCsv (Join-Path $CZ 'saldos.csv') | ForEach-Object { $d = Fecha $_.Fecha; if (EnMes $d) {
+  [pscustomobject]@{ cuenta = "$($_.Cuenta)"; fecha = $d; hora = "$($_.Hora)"; saldo = (N $_.Saldo); fuente = "$($_.Fuente)" } } })
+foreach ($g in @($saldosMan | Group-Object cuenta)) {
+  $s = $g.Group | Sort-Object fecha, hora | Select-Object -Last 1
+  $x = $caja | Where-Object { (ClaveCuenta $_.cuenta) -eq $s.cuenta } | Select-Object -First 1
+  if (-not $x) {
+    $caja += [pscustomobject]@{ cuenta = $s.cuenta; inicial = ''; ent = ''; sal = ''; final = $s.saldo; trI = ''; trE = ''; al = $s.fecha; fuenteSaldo = "$($s.fuente) ($($s.hora))" }
+  } elseif (-not $x.al -or $s.fecha -ge $x.al) {
+    $x.final = $s.saldo; $x.al = $s.fecha; $x.fuenteSaldo = "$($s.fuente) ($($s.hora)); entradas y salidas, de la cartola"
+  }
+}
+$mesEnCurso = ($finMes -ge (Get-Date).Date)
+$cajaFaltan = @($CUENTAS_CAJA | Where-Object { $k = $_; -not @($caja | Where-Object { (ClaveCuenta $_.cuenta) -eq $k }).Count })
+$cajaViejas = @()
+if ($mesEnCurso) {
+  foreach ($k in $cajaFaltan) { Aviso "Caja incompleta: falta el saldo de $k (cartola en Descargas o anotar-saldo.ps1). El total de caja no lo incluye." }
+  foreach ($x in $caja) { if ($x.al -and $x.al -lt (Get-Date).Date.AddDays(-2)) { $cajaViejas += ClaveCuenta $x.cuenta; Aviso "Caja: el saldo de $(ClaveCuenta $x.cuenta) es del $($x.al.ToString('dd-MM')), con $(((Get-Date).Date - $x.al).Days) días de atraso." } }
+} else { $cajaFaltan = @() }
+$cajaCuentas = ((@($caja | ForEach-Object { "$(ClaveCuenta $_.cuenta)$(if ($_.al) { ' al ' + $_.al.ToString('dd-MM') })" }) | Select-Object -Unique) -join ' + ') + $(if ($cajaFaltan.Count) { ' · FALTA ' + ($cajaFaltan -join ', ') } else { '' })
 # ── Salidas de Mercado Pago: la tarjeta prepago y las compras ──
 # Con la tarjeta prepago de Mercado Pago se paga Facebook (Meta), Claude, Manychat, bencina, cursos y compras en Mercado
 # Libre. Ni el estado de cuenta ni las liquidaciones traen el nombre del comercio: lo traen las capturas de la actividad
@@ -733,7 +767,13 @@ Luz 'Publicidad' $(if ($pctAds -le $metas.CACMaxPct) { 'bien' } elseif ($pctAds 
 $pctCobrar = if ($ventaNeta) { $porCobrar / $ventaNeta } else { 0 }
 Luz 'Plata por cobrar' $(if ($pctCobrar -le $metas.PorCobrarMaxPct) { 'bien' } elseif ($pctCobrar -le $metas.PorCobrarMaxPct * 1.5) { 'ojo' } else { 'mal' }) "$(Plata $porCobrar) en $($cobrar.Count) pedidos" $(if ($cobrar.Count) { 'Cobrar antes de despachar; los más viejos primero.' } else { 'Nada pendiente.' })
 $mesesCaja = if ($tFijosTot) { $cajaFin / $tFijosTot } else { 0 }
+if ($cajaFaltan.Count -or $cajaViejas.Count) {
+  # Con una cuenta sin saldo (o con saldo viejo) el total engaña: se dice qué falta en vez de dar los meses de colchón.
+  $porQue = @(); if ($cajaFaltan.Count) { $porQue += 'falta ' + ($cajaFaltan -join ', ') }; if ($cajaViejas.Count) { $porQue += 'saldo atrasado de ' + ($cajaViejas -join ', ') }
+  Luz 'Caja' 'ojo' "INCOMPLETA: $(Plata $cajaFin) sin contar todo ($($porQue -join '; '))" 'Anotar el saldo de esas cuentas en la conciliación (anotar-saldo.ps1) para ver la caja real.'
+} else {
 Luz 'Caja' $(if ($mesesCaja -ge $metas.MesesCajaMin) { 'bien' } elseif ($mesesCaja -ge $metas.MesesCajaMin / 2) { 'ojo' } else { 'mal' }) "$(Plata $cajaFin), alcanza para $($mesesCaja.ToString('N1', $cl)) meses de gastos fijos" $(if ($mesesCaja -ge $metas.MesesCajaMin) { 'Colchón suficiente.' } else { 'Colchón corto: cuidar los pagos grandes y cobrar lo pendiente.' })
+}
 $ordenCount = $pend.Count + @($todo | Where-Object { $_.categoria -eq 'POR CLASIFICAR' }).Count
 Luz 'Orden administrativo' $(if ($ordenCount -eq 0 -and $sinFactTot -lt 300000) { 'bien' } elseif ($ordenCount -le 5) { 'ojo' } else { 'mal' }) "$($pend.Count) documentos sin emitir ($(Plata $pendTot)), $(Plata $porClasTot) sin clasificar, $(Plata $sinFactTot) comprado sin factura" $(if ($ordenCount -eq 0) { 'Todo al día.' } else { 'Emitir lo pendiente y pedir factura a los proveedores.' })
 
@@ -881,6 +921,9 @@ $kp = @(
   @('Madera por m² vendido', $(if ($m2Mes -gt 0) { [math]::Round($maderaTot / $m2Mes) } else { 0 }), '', "$($m2Mes.ToString('N1', $cl)) m² vendidos")
 )
 foreach ($k in $kp) { [void]$f.Add(@((C $k[0] 11), (C $k[1] 13), (C $k[2] 2), (C $k[3] 6))) }
+# Fila reservada para «Deuda total»: se llena al calcular la hoja Deudas. Se reserva ahora (y no se inserta después)
+# porque las fórmulas del estado de resultados, más abajo, usan el número de fila.
+$fResumen = $f; $idxDeuda = $f.Count; [void]$f.Add(@((C 'Deuda total hoy' 11), (C 0 13), (C '' 2), (C 'ver hoja Deudas e inversiones' 6)))
 [void]$f.Add(@())
 Sub $f 'Semáforo: dónde estamos bien y dónde fallamos'
 foreach ($s in $semaforo) { [void]$f.Add(@((C "$($s.icono)  $($s.nombre)" 11), (C $s.estado.ToUpper() 6), (C $s.valor 6), (C $s.accion 6))) }
@@ -959,7 +1002,8 @@ Hoja 'Semanas' $f @(11, 16, 36, 13, 28, 58, 40)
 # ── 2. Caja ──
 $f = New-Object System.Collections.ArrayList
 Titulo $f "Caja — $mesNom" 'Cuánta plata había, cuánta entró, cuánta salió y cuánta quedó. Los traspasos entre cuentas propias se muestran aparte porque no son ingresos ni gastos.'
-Tabla $f @('Cuenta', 'Saldo inicial', 'Entradas', 'Salidas', 'Saldo final', 'Traspasos recibidos', 'Traspasos enviados') @($caja | ForEach-Object { ,@($_.cuenta, $_.inicial, $_.ent, $_.sal, $_.final, $_.trI, $_.trE) }) @(1, 2, 3, 4, 5, 6)
+Tabla $f @('Cuenta', 'Saldo inicial', 'Entradas', 'Salidas', 'Saldo final', 'Traspasos recibidos', 'Traspasos enviados', 'Saldo al', 'De dónde sale el saldo') @($caja | ForEach-Object { ,@($_.cuenta, $_.inicial, $_.ent, $_.sal, $_.final, $_.trI, $_.trE, $(if ($_.al) { $_.al.ToString('dd-MM-yyyy') } else { 'sin fecha' }), $_.fuenteSaldo) }) @(1, 2, 3, 4, 5, 6)
+foreach ($k in $cajaFaltan) { Nota $f "⚠ Falta el saldo de $k`: el total de caja NO lo incluye. Anotarlo con anotar-saldo.ps1 en la conciliación." }
 Sub $f 'Salidas de los bancos por categoría (con y sin factura, sin traspasos)'
 $salCat = @($banco | Where-Object { $_.categoria -ne 'Traspaso interno (no es gasto)' } | Group-Object categoria | ForEach-Object { ,@($_.Name, $_.Count, (Suma $_.Group 'total')) } | Sort-Object { -$_[2] })
 Tabla $f @('Categoría', 'Pagos', 'Monto') $salCat @(1, 2)
@@ -967,8 +1011,8 @@ if ($mp.Count) {
   Sub $f 'Mercado Pago por tipo de movimiento'
   Tabla $f @('Movimiento', 'Cantidad', 'Monto', 'Comisión') @($mp | Group-Object tipo | ForEach-Object { ,@($_.Name, $_.Count, (Suma $_.Group 'monto'), (Suma $_.Group 'comision')) }) @(1, 2, 3)
 }
-Nota $f 'BCI y Banco de Chile: saldos tomados de la cartola. Mercado Pago: saldos del estado de cuenta. Cuenta corriente nueva de Banco de Chile: saldo informado a mano (cuentas-extra-AAAA-MM.csv).'
-Hoja 'Caja' $f @(38, 15, 15, 15, 15, 17, 17)
+Nota $f 'BCI y Banco de Chile: saldos tomados de la cartola. Mercado Pago: saldos del estado de cuenta. Cuenta corriente nueva de Banco de Chile: saldo informado a mano (cuentas-extra-AAAA-MM.csv). Si en saldos.csv hay un saldo más nuevo (anotado en la conciliación), ese manda y su fecha va en «Saldo al».'
+Hoja 'Caja' $f @(38, 15, 15, 15, 15, 17, 17, 12, 60)
 
 # ── 3. Ventas ──
 $f = New-Object System.Collections.ArrayList
@@ -1246,7 +1290,55 @@ Hoja 'IVA' $f @(52, 16)
 
 # ── 14. Deudas e inversiones ──
 $f = New-Object System.Collections.ArrayList
-Titulo $f "Deudas e inversiones — $mesNom" 'El saldo que queda de cada deuda no está en ningún sistema: completarlo a mano para ver la deuda total.'
+Titulo $f "Deudas e inversiones — $mesNom" 'Cuánto se debe hoy, a quién y de dónde sale cada cifra; después, lo pagado y lo recibido en el mes.'
+# ── Deuda total (16-12-2026: «la deuda también tiene que estar bien clara») ──
+# Créditos: cuotas que quedan según el calendario de cuotas-creditos.csv (cuota × cuotas que vencen después del corte;
+# incluye intereses). Si un crédito no tiene última cuota, se usa su columna Saldo (opcional). Lo demás sale de Por pagar:
+# proveedores, préstamos de socios o empresas relacionadas, SII y tarjeta; no entran los sueldos, Previred ni el IVA del mes (son gastos del mes)
+# ni la cuota del mes siguiente (ya está en el calendario del crédito).
+$corte = if ($finMes -ge (Get-Date).Date) { (Get-Date).Date } else { $finMes }
+$deuda = @()
+foreach ($c in LeerCsv (Join-Path $PLAN 'cuotas-creditos.csv')) {
+  if (-not "$($c.Acreedor)" -or -not (N $c.Cuota)) { continue }
+  $cuota = N $c.Cuota; $dia = if ("$($c.Dia)") { [int]$c.Dia } else { 1 }
+  if ("$($c.UltimaCuota)") {
+    $fechas = @(); $m = (Fecha $(if ("$($c.PrimeraCuota)") { $c.PrimeraCuota } else { $corte.ToString('yyyy-MM-dd') })); $m = Get-Date -Year $m.Year -Month $m.Month -Day 1 -Hour 0 -Minute 0 -Second 0 -Millisecond 0
+    $ult = Fecha $c.UltimaCuota
+    while ($m -le $ult) { $v = $m.AddDays([math]::Min($dia, [datetime]::DaysInMonth($m.Year, $m.Month)) - 1); if ($v -gt $corte) { $fechas += $v }; $m = $m.AddMonths(1) }
+    if (-not $fechas.Count) { continue }
+    $deuda += [pscustomobject]@{ grupo = 'Créditos'; quien = "$($c.Acreedor)"; saldo = $cuota * $fechas.Count; como = "$($fechas.Count) cuotas de $(Plata $cuota), del $($fechas[0].ToString('dd-MM-yyyy')) al $($fechas[-1].ToString('dd-MM-yyyy')) (calendario, con intereses)"; aprox = $false }
+  } elseif ("$($c.Saldo)") {
+    $deuda += [pscustomobject]@{ grupo = 'Créditos'; quien = "$($c.Acreedor)"; saldo = (N $c.Saldo); como = "APROXIMADO: $($c.SaldoNota)"; aprox = $true }
+  } else {
+    Aviso "Deuda: el crédito $($c.Acreedor) no tiene última cuota ni saldo en cuotas-creditos.csv. No está en la deuda total."
+  }
+}
+foreach ($p in $pagar) {
+  $con = "$($p[0])"; $mon = [double]$p[1]
+  if ($mon -le 0 -or $con -match '^(Sueldos|Previred|IVA del mes|Cuota )') { continue }
+  $gr = if ($con -match 'Pr.stamo') { 'Préstamos por devolver' } elseif ($con -match 'IVA postergado|SII|giro') { 'SII (IVA postergado)' } elseif ($con -match 'Visa|Tarjeta') { 'Tarjeta de crédito' } else { 'Proveedores y otros' }
+  $deuda += [pscustomobject]@{ grupo = $gr; quien = $con; saldo = $mon; como = "$($p[2])"; aprox = ("$($p[2])" -match 'APROXIMADO') }
+}
+$deudaTot = Suma $deuda 'saldo'
+$deudaGrupos = @($deuda | Group-Object grupo | ForEach-Object { [pscustomobject]@{ grupo = $_.Name; saldo = (Suma $_.Group 'saldo') } } | Sort-Object saldo -Descending)
+$deudaNota = ($deudaGrupos | ForEach-Object { "$($_.grupo) $(Plata $_.saldo)" }) -join ' · '
+Sub $f "Deuda total al $($corte.ToString('dd-MM-yyyy')): $(Plata $deudaTot)"
+Tabla $f @('Grupo', 'Total') @($deudaGrupos | ForEach-Object { ,@($_.grupo, $_.saldo) }) @(1)
+Tabla $f @('Grupo', 'A quién', 'Saldo', 'De dónde sale') @($deuda | Sort-Object grupo, { -$_.saldo } | ForEach-Object { ,@($_.grupo, $_.quien, $_.saldo, $_.como) }) @(2)
+$sueldosPrev = Suma @($pagar | Where-Object { "$($_[0])" -match '^(Sueldos|Previred)' } | ForEach-Object { [pscustomobject]@{ m = [double]$_[1] } }) 'm'
+Nota $f "Además vienen los sueldos y Previred del mes (estimado $(Plata $sueldosPrev)): no se cuentan como deuda. Las cuotas de créditos incluyen intereses. Para corregir un crédito: cuotas-creditos.csv; lo demás: por-pagar-manual.csv o la planilla de gastos."
+[void]$f.Add(@())
+$fResumen[$idxDeuda] = @((C 'Deuda total hoy' 11), (C $deudaTot 13), (C '' 2), (C $deudaNota 6))
+# Caja y deuda de hoy para la conciliación (~\.casazaru\caja-hoy.json, privado): solo el mes en curso.
+if ($mesEnCurso) {
+  $cajaHoy = [ordered]@{
+    generado = (Get-Date).ToString('yyyy-MM-dd HH:mm'); caja = [math]::Round((Suma $caja 'final')); faltan = @($cajaFaltan); atrasadas = @($cajaViejas)
+    cuentas = @($caja | ForEach-Object { [ordered]@{ cuenta = (ClaveCuenta $_.cuenta); saldo = [math]::Round([double]$_.final); al = $(if ($_.al) { $_.al.ToString('yyyy-MM-dd') } else { '' }); fuente = "$($_.fuenteSaldo)" } })
+    deuda = [math]::Round($deudaTot); deudaGrupos = @($deudaGrupos | ForEach-Object { [ordered]@{ grupo = $_.grupo; saldo = [math]::Round($_.saldo) } })
+    deudaDetalle = @($deuda | ForEach-Object { [ordered]@{ grupo = $_.grupo; quien = $_.quien; saldo = [math]::Round($_.saldo); aprox = [bool]$_.aprox } })
+  }
+  [IO.File]::WriteAllText((Join-Path $CZ 'caja-hoy.json'), ($cajaHoy | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+}
 $CAT_DEUDA = @('Créditos y deudas (cuotas)', 'Préstamos de socios (no es gasto)', 'Pagos de la camioneta', 'Inversión (activo fijo)')
 Sub $f 'Pagado en el mes (sale de los bancos y Mercado Pago)'
 $di = @($todo | Where-Object { $_.categoria -in $CAT_DEUDA -and $_.fuente -ne 'Factura' } | Sort-Object categoria, fecha | ForEach-Object { ,@($_.categoria, $_.fecha, $_.proveedor, $(if ($_.sub) { $_.sub } else { $_.detalle }), $_.neto, '') })
