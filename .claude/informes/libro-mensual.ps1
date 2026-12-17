@@ -1052,6 +1052,8 @@ $pagar += $cuotasPend
 if ($visa.Count) {
   $filasVisa = { param($f) @(Read-XlsRows $f.FullName | ForEach-Object { ,@(@($_) | ForEach-Object { "$_".Trim() } | Where-Object { $_ -ne '' }) }) }
   $nf = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter 'MovimientosNoFacturados*.xls' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $finMes.AddDays(1) } | Sort-Object LastWriteTime | Select-Object -First 1
+  # Mes en curso (16-12-2026): el export más nuevo bajado este mes da la deuda de la tarjeta de hoy.
+  if (-not $nf -and $mesEnCurso) { $nf = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter 'MovimientosNoFacturados*.xls' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $iniMes } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 }
   $cupoUsado = $null; $alVisa = ''
   if ($nf) { $fs = & $filasVisa $nf
     for ($i = 0; $i -lt $fs.Count - 1; $i++) {
@@ -1336,6 +1338,9 @@ if ($mesEnCurso) {
     cuentas = @($caja | ForEach-Object { [ordered]@{ cuenta = (ClaveCuenta $_.cuenta); saldo = [math]::Round([double]$_.final); al = $(if ($_.al) { $_.al.ToString('yyyy-MM-dd') } else { '' }); fuente = "$($_.fuenteSaldo)" } })
     deuda = [math]::Round($deudaTot); deudaGrupos = @($deudaGrupos | ForEach-Object { [ordered]@{ grupo = $_.grupo; saldo = [math]::Round($_.saldo) } })
     deudaDetalle = @($deuda | ForEach-Object { [ordered]@{ grupo = $_.grupo; quien = $_.quien; saldo = [math]::Round($_.saldo); aprox = [bool]$_.aprox } })
+    # Por cobrar (lo pidió el usuario el 16-12): saldos de Gestión sin ventas web, del respaldo de las 03:00
+    porCobrar = [math]::Round($porCobrar); porCobrarPedidos = $cobrar.Count
+    porCobrarDetalle = @($cobrar | ForEach-Object { [ordered]@{ num = "$($_.num)"; fecha = $_.fecha.ToString('yyyy-MM-dd'); cliente = "$($_.cliente)"; saldo = [math]::Round($_.saldo); pagadoBanco = $(if ($_.pagadoBanco) { $_.pagadoBanco.ToString('yyyy-MM-dd') } else { '' }) } })
   }
   [IO.File]::WriteAllText((Join-Path $CZ 'caja-hoy.json'), ($cajaHoy | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
 }

@@ -211,6 +211,9 @@ Formato, en este orden y corto:
    - El total de caja, o **INCOMPLETA: falta X** si falta alguna cuenta.
    - La deuda total y su detalle por grupo: créditos, proveedores, préstamos, SII y tarjeta, con «aprox.» donde
      corresponda.
+   - Por cobrar: `porCobrar`, en `porCobrarPedidos` pedidos (detalle en `porCobrarDetalle`). Se cuenta después de
+     aplicar los pagos que se proponen marcar en esta conciliación, y se dice así.
+   - El neto: caja + por cobrar − deuda.
 1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP),
    desde/hasta y si es del día; MP: si son pantallazos. Finanzas en vivo o
    respaldo de las HH:MM.
