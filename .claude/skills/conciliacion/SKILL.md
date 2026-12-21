@@ -1,6 +1,6 @@
 ---
 name: conciliacion
-description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza las cartolas del día (BCI 7175, Banco de Chile y Visa) y Mercado Pago contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué plata entró sin dueño; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
+description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza las cartolas del día (BCI 7175, Banco de Chile y Visa), Mercado Pago y Starken PRO (siempre) contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué plata entró sin dueño; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
 ---
 
 # Conciliación semanal — pagos vs Finanzas vs documentos
@@ -20,6 +20,7 @@ cuenta** — ver "Límites".
 | Mercado Pago | actividad en vivo, export (csv/xlsx) o pantallazos | ver 0.1 |
 | Finanzas | en vivo desde Chrome (preferido) o respaldo de Drive | ver 0.2 |
 | Documentos emitidos | los campos `doc1_*`/`doc2_*`/`doc3_*` de Finanzas | Wasabil MCP solo para mirar un documento puntual |
+| Starken PRO (cuentas 777978 y 777979) | en vivo en Chrome, **siempre** (ver 0.0) | deuda con Starken y despachos cobrados distinto |
 
 ### 0.0 Cartolas del día, en vivo (lo pidió el usuario el 05-12-2026)
 El insumo son los movimientos **de hoy**. Si la cartola más nueva de Descargas es
@@ -35,7 +36,19 @@ Casa Zaru; no cerrar sesión por él.
   revisa) y la tarjeta Visa empresa: «Saldos y movimientos no facturados» y, si el
   periodo lo pide, «Movimientos facturados». En Saldos y Movimientos, el selector
   de cuenta cambia la cuenta y el ícono de descarga abre el menú → **Excel**.
-- Al terminar, cerrar las pestañas de los bancos.
+- **Starken PRO (siempre; lo pidió el usuario el 21-12-2026):** abrir
+  `https://www.starkenpro.cl/dashboard-pro` junto con los bancos y pedir al usuario que
+  entre (la sesión vence en pocos minutos: usarla apenas entre). Leer:
+  - **Cartola mensual → Resumen de Cuentas:** saldo adeudado y cupo de cada cuenta
+    (777978 manual, 777979 plugin web). Va a la deuda de la salida como «Starken
+    (PRO, al dd-mm)». Las facturas de Starken ya cargadas en la planilla están dentro
+    de «proveedores»: decir cuánto de lo de PRO es nuevo (despachos aún sin facturar)
+    para no contarlo dos veces. Cuenta pasada del cupo → ⚠️.
+  - **Despachos del período:** correr `revisar.js` de la skill `revision-starken`
+    (pasos 2 y 3 de esa skill) y traer sus avisos: perdidos que se cobran, re-medidos
+    sobre lo cotizado y cobros por volumen. Si la sesión no está, la cobertura dice
+    «Starken PRO: sin revisar»; nunca se omite en silencio.
+- Al terminar, cerrar las pestañas de los bancos y de Starken PRO.
 
 ⚠️ En Descargas hay archivos de **otros negocios del usuario** (Chilenidad,
 Puerto Octay, Gastronómica Valenzuela, Chile Lindo, `mercadopago_settlement*.csv`,
@@ -214,7 +227,7 @@ Formato, en este orden y corto:
    - Por cobrar: `porCobrar`, en `porCobrarPedidos` pedidos (detalle en `porCobrarDetalle`). Se cuenta después de
      aplicar los pagos que se proponen marcar en esta conciliación, y se dice así.
    - El neto: caja + por cobrar − deuda.
-1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP),
+1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP, Starken PRO),
    desde/hasta y si es del día; MP: si son pantallazos. Finanzas en vivo o
    respaldo de las HH:MM.
 2. **Pagos por marcar** — `Pedido | Cliente | Pago (fecha, fuente) | Cómo dejarlo
@@ -228,6 +241,8 @@ Formato, en este orden y corto:
 6. **Plata sin dueño** — ingresos sin candidato claro.
 7. **Aparte:** total Point (feria) por día y total Mercado Libre. Recordar
    preguntar si esas ventas tienen boleta.
+   **Starken PRO:** saldo por cuenta con su cupo y los avisos de `revisar.js`
+   (OF, pedido, antes → ahora, diferencia), con el total por reclamar.
 8. **Planillas actualizadas (siempre, al cerrar)**: una línea por cada planilla o
    archivo que se tocó en la sesión, con su **link clickeable** y hasta qué fecha
    quedó. Lo pidió el usuario el 28-11-2026.
