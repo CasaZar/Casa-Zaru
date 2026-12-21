@@ -29102,11 +29102,11 @@ function renderAlertaSemana(){
 // digan lo mismo.
 var SEG_COLS=[
   {id:'word',c:'Comanda',t:'Comanda en el Doc (se marca sola)'},
-  {id:'produccion',c:'Prod',t:'En producción (se marca sola desde su semana de producción)'},
-  {id:'aviso_sem',c:'Lun P',t:'Lunes de producción: avisar que entró a producción'},
-  {id:'aviso_lun',c:'Lun E',t:'Lunes de envío: avisar que se envía esta semana'},
-  {id:'comprobante',c:'Compr',t:'Comprobante enviado'},
-  {id:'recibido',c:'Recib',t:'Recibió el pedido'},
+  {id:'produccion',c:'En producción',t:'En producción (se marca sola desde su semana de producción)'},
+  {id:'aviso_sem',c:'Aviso lunes producción',t:'Lunes de producción: avisar que entró a producción'},
+  {id:'aviso_lun',c:'Aviso lunes envío',t:'Lunes de envío: avisar que se envía esta semana'},
+  {id:'comprobante',c:'Comprobante',t:'Comprobante enviado'},
+  {id:'recibido',c:'Recibido',t:'Recibió el pedido'},
   {id:'resena',c:'Reseña',t:'Pidió reseña en Google'}
 ];
 // Columnas que se cumplen solas (21-12-2026, pedido de Tomás): la comanda está
@@ -29183,7 +29183,7 @@ function renderSeg(){
   var visibles=(buscando||segVerAnteriores)?claves:claves.filter(function(s){return vigente(s,grupos[s]);});
   var ocultas=claves.length-visibles.length;
   var cab='<tr><th class="l sticky1">N°</th><th class="l sticky2">Cliente</th><th class="l">Producto</th><th>Envío</th>'+
-    SEG_COLS.map(function(c){return '<th title="'+esc(c.t)+'">'+esc(c.c)+'</th>';}).join('')+'<th></th></tr>';
+    SEG_COLS.map(function(c){return '<th title="'+esc(c.t)+'" style="white-space:normal;line-height:1.25;min-width:64px;max-width:86px">'+esc(c.c)+'</th>';}).join('')+'<th></th></tr>';
   var filas='';
   visibles.forEach(function(sem,i){
     var peds=grupos[sem].slice().sort(function(a,b){
