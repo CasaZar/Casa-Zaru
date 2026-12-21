@@ -28300,9 +28300,12 @@ let DB_URL='';
 const CHECKS=[
   {id:'word',label:'Orden Word creada',critical:true},
   {id:'produccion',label:'En producción',critical:false},
-  {id:'aviso_sem',label:'Aviso semana previa',critical:true},
-  {id:'aviso_lun',label:'Aviso envío lunes',critical:false},
-  {id:'aviso_dia',label:'Aviso día previo',critical:true},
+  // Avisos del lunes (21-12-2026): los ids se conservan para no perder lo ya
+  // marcado. aviso_sem = «entró a producción», aviso_lun = «esta semana se
+  // envía». El «sale mañana» (aviso_dia) se retiró: no cuenta ni se pide.
+  {id:'aviso_sem',label:'Aviso lunes de producción',critical:true},
+  {id:'aviso_lun',label:'Aviso lunes de envío',critical:false},
+  {id:'aviso_dia',label:'Aviso día previo (retirado)',critical:false,nocount:true},
   {id:'cambio',label:'Aviso cambio fecha',critical:false,nocount:true},
   {id:'comprobante',label:'Comprobante enviado',critical:true},
   // Post-venta: va después del 100%, así que no entra en el porcentaje. Cuando
@@ -28746,9 +28749,12 @@ function getProgress(checks){return{pct:Math.round(CRITICAL.filter(id=>checks&&c
 // explicar por qué no se avisó. Son los mismos ids de CHECKS a propósito: el
 // tablero y la tabla marcan lo mismo, no hay dos listas que se contradigan.
 const AVISOS=[
-  {id:'aviso_sem',tag:'Avisar la semana de entrega',abre:-9,vence:-5,color:'var(--brand)'},
-  {id:'aviso_lun',tag:'Confirmar el día de envío',abre:-4,vence:-2,color:'var(--amber)'},
-  {id:'aviso_dia',tag:'Avisar que sale mañana',abre:-2,vence:-1,color:'var(--red)'},
+  // Avisos del lunes (21-12-2026, pedido de Tomás: «solo los lunes en la mañana
+  // nos enfocamos en avisar cómo va el pedido»). No van por días relativos al
+  // envío sino por semana: el lunes de la semana de producción y el lunes de la
+  // semana en que se envía. Lo posterior al despacho sigue el día que toca.
+  {id:'aviso_sem',tag:'Lunes: avisar que entró a producción',lunes:'prod',color:'var(--brand)'},
+  {id:'aviso_lun',tag:'Lunes: avisar que se envía esta semana',lunes:'envio',color:'var(--amber)'},
   {id:'comprobante',tag:'Enviar el comprobante',abre:0,vence:1,color:'var(--red)'},
   // Abre 3 días después del envío (antes 10): Starken entrega en 2 a 5 días y
   // el «!» de Recib no aparecía en pedidos que el cliente ya tenía (03-11-2026).
@@ -28770,10 +28776,29 @@ const AVISOS_POR_FECHA=['aviso_sem','aviso_lun','aviso_dia'];
 // que si el envío se mueve dentro de la misma semana sigue siendo cierto y no
 // se le vuelve a pedir: el reporte del lunes movía 9 pedidos de lunes a viernes
 // y le pedía a César nueve mensajes repetidos.
-function avisosQueReabre(prevIso,nuevoIso){
-  var lp=_lunesDe(new Date(prevIso+'T12:00:00')),ln=_lunesDe(new Date(nuevoIso+'T12:00:00'));
-  var mismaSemana=lp.getTime()===ln.getTime();
-  return AVISOS_POR_FECHA.filter(function(id){return !(mismaSemana&&id==='aviso_sem');});
+// Con los avisos del lunes (21-12-2026) no se reabre nada: si el cliente todavía
+// no recibió el aviso de envío, el del lunes ya dice la fecha vigente; si ya lo
+// recibió, se pide «Avisar el cambio de fecha» (ver avisosPendientes).
+function avisosQueReabre(prevIso,nuevoIso){return [];}
+// Lunes (00:00) de la semana de producción y de la de envío de un pedido.
+// Producción = su semana («SEMANA 28 DICIEMBRE»); si falta o no calza, la
+// semana anterior a la del envío.
+function _lunesAvisos(o,env){
+  var le=_lunesDe(new Date(env));le.setHours(0,0,0,0);
+  var lp=o.semana?_lunesDeSemana(o.semana):null;
+  if(lp){lp=new Date(lp);lp.setHours(0,0,0,0);
+    // _fechaCrudaSemana usa el año en curso: «SEMANA 28 DICIEMBRE» leída en enero
+    // cae 12 meses adelante. Se acerca al lunes de envío.
+    while(lp-le>180*86400000)lp.setFullYear(lp.getFullYear()-1);
+    while(le-lp>180*86400000)lp.setFullYear(lp.getFullYear()+1);
+  }
+  if(!lp||lp>=le){lp=new Date(le);lp.setDate(lp.getDate()-7);}
+  return{prod:lp,envio:le};
+}
+function _fechaDMY(s){
+  var p=String(s||'').split(/[\/-]/);if(p.length!==3)return null;
+  var d=p[0].length===4?new Date(+p[0],+p[1]-1,+p[2]):new Date(+p[2],+p[1]-1,+p[0]);
+  return isNaN(d)?null:d;
 }
 function fechaLarga(iso){
   if(!iso)return'';
@@ -28803,8 +28828,9 @@ function msgAviso(id,o,dRel,fechaEnvStr){
   // El link deja el número escrito en el buscador de Starken (el cliente toca la lupa).
   var of=id==='comprobante'?_ofStarken(o):'';
   if(of)return s+'Tu pedido ya salió con Starken. Tu número de seguimiento es '+of+'.\n\nLo puedes seguir acá:\nhttps://www.starken.cl/seguimiento?codigo='+of+'\n\nCualquier cosa me escribes.';
-  if(id==='aviso_sem')return s+'Te cuento que tu pedido ya está en producción. Queda listo la próxima semana y apenas tenga el día de despacho te aviso.\n\nCualquier cosa me escribes.';
-  if(id==='aviso_lun')return s+'Tu pedido sale el '+String(fechaEnvStr).replace(',','')+'.\n\nCualquier cosa me avisas.';
+  if(id==='aviso_sem')return s+'Te cuento que tu pedido entró a producción esta semana. El lunes de la semana en que se envía te confirmo el día de despacho.\n\nCualquier cosa me escribes.';
+  // Sin día de envío anotado no se inventa uno: fechaEnvioPedido lo deduce de la semana.
+  if(id==='aviso_lun')return s+(o.dia_envio?'Esta semana se envía tu pedido: sale el '+String(fechaEnvStr).replace(',','')+'.':'Esta semana se envía tu pedido. Apenas tenga el día exacto te aviso.')+'\n\nCualquier cosa me avisas.';
   if(id==='aviso_dia')return s+(dRel>=0?'Hoy':dRel===-1?'Mañana':'El '+String(fechaEnvStr).split(/[ ,]+/)[0])+' sale tu pedido. ¿La dirección de entrega sigue siendo la misma?\n\nQuedo atento.';
   if(id==='comprobante')return s+'Tu pedido ya salió. Te dejo el comprobante del envío para que puedas seguirlo.\n\nCualquier cosa me escribes.';
   // «¿Lo recibió?»: el más corto de todos, como lo pidió el usuario (03-11). Sin
@@ -28829,7 +28855,10 @@ function avisosPendientes(){
     // tiene la fecha real: avisar el cambio a esa altura no tiene sentido
     // (15-10-2026, la semana del 28-09 seguía pidiendo 9 avisos de cambio).
     var _yaSalio=!!(o.checks&&o.checks.comprobante)||yaRecibio(o);
-    if(o.cambio_fecha&&!(o.checks&&o.checks.cambio)&&!_yaSalio){
+    // Desde los avisos del lunes (21-12-2026) el cambio de fecha solo se pide si el
+    // cliente YA recibió el aviso de envío (tiene un día que quedó viejo). Si no,
+    // el aviso del lunes le da la fecha vigente y no hace falta otro mensaje.
+    if(o.cambio_fecha&&!(o.checks&&o.checks.cambio)&&!_yaSalio&&o.checks&&o.checks.aviso_lun){
       out.push({numStr:numStr,nombre:nom,avisoId:'cambio',urgente:true,atrasado:false,falta:-999,
         tag:'⚠ Avisar el cambio de fecha',color:'#993556',
         sub:'Era '+fechaLarga(o.cambio_fecha.anterior)+' → ahora '+fechaLarga(o.cambio_fecha.nueva),
@@ -28838,8 +28867,31 @@ function avisosPendientes(){
     var env=fechaEnvioPedido(o);if(!env)return;
     var dRel=Math.round((hoy-env)/86400000);
     var fechaEnvStr=env.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+    var lunes=null;
     AVISOS.forEach(function(a){
       if(o.checks&&o.checks[a.id])return;
+      if(a.lunes){
+        // Avisos del lunes: aparecen el lunes de su semana. Si pasó el lunes y no
+        // se mandó, sigue visible y en rojo hasta que la semana termine (el de
+        // producción) o el pedido salga (el de envío): nunca se pierde en silencio.
+        if(_yaSalio||_ofStarken(o))return;
+        if(a.lunes==='prod'&&o.checks&&o.checks.aviso_lun)return;
+        if(!lunes)lunes=_lunesAvisos(o,env);
+        var lu=lunes[a.lunes];if(hoy<lu)return;
+        // El de producción vive solo su semana: después toca el de envío.
+        if(a.lunes==='prod'&&(hoy>=lunes.envio||hoy-lu>=7*86400000))return;
+        if(a.lunes==='envio'&&dRel>0)return;   // pasó el día de envío: sigue el comprobante
+        var dl=Math.round((hoy-lu)/86400000);
+        // Un pedido que entró después de ese lunes no está atrasado: se avisa ya.
+        var creado=_fechaDMY(o.fecha_creacion),tarde=!!(creado&&creado>lu);
+        var atr=dl>0&&!tarde&&!(o.excusas||{})[a.id];
+        if(dl>0&&!tarde&&(o.excusas||{})[a.id])return;
+        var luTxt=lu.toLocaleDateString('es-CL',{day:'numeric',month:'long'});
+        out.push({numStr:numStr,nombre:nom,avisoId:a.id,tag:a.tag,color:atr?'var(--red)':a.color,atrasado:atr,falta:-dl,
+          sub:dl===0?'Para hoy (lunes)':tarde?'Entró después del lunes: avisar ya':'Era del lunes '+luTxt,
+          msg:msgAviso(a.id,o,dRel,fechaEnvStr)});
+        return;
+      }
       if(a.id==='recibido'&&yaRecibio(o))return;
       if(a.id==='resena'&&!yaRecibio(o))return;
       // Con la OF emitida el pedido ya está despachado: el aviso aparece aunque la
@@ -28893,10 +28945,15 @@ function getFilteredOrders(){
 async function toggleCheck(numStr,cid){
   if(!DB_URL)return;var o=orders.find(x=>String(x.num||'')===String(numStr));if(!o)return;
   if(!o.checks)o.checks={};
-  var newVal=!o.checks[cid];o.checks[cid]=newVal;renderSeg();
+  var newVal=!o.checks[cid];o.checks[cid]=newVal;
+  // El aviso de envío del lunes ya lleva la fecha vigente: un cambio de fecha
+  // anotado antes queda avisado con él (21-12-2026).
+  var chk={};chk[cid]=newVal;
+  if(cid==='aviso_lun'&&newVal&&o.cambio_fecha&&!o.checks.cambio){chk.cambio=true;o.checks.cambio=true;}
+  renderSeg();
   pendingOps++;setSyncState('syncing');
-  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',{[cid]:newVal});if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);}
-  catch(e){o.checks[cid]=!newVal;renderSeg();setSyncState('offline');}finally{pendingOps--;}
+  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);}
+  catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');}finally{pendingOps--;}
 }
 // Orden cronológico de "SEMANA 03 AGOSTO": lo más antiguo arriba, que es
 // donde se acumula lo atrasado.
@@ -29043,9 +29100,8 @@ function renderAlertaSemana(){
 var SEG_COLS=[
   {id:'word',c:'Word',t:'Orden Word creada'},
   {id:'produccion',c:'Prod',t:'En producción'},
-  {id:'aviso_sem',c:'Sem',t:'Avisar la semana de entrega'},
-  {id:'aviso_lun',c:'Día',t:'Confirmar el día de envío'},
-  {id:'aviso_dia',c:'Mañana',t:'Avisar que sale mañana'},
+  {id:'aviso_sem',c:'Lun P',t:'Lunes de producción: avisar que entró a producción'},
+  {id:'aviso_lun',c:'Lun E',t:'Lunes de envío: avisar que se envía esta semana'},
   {id:'comprobante',c:'Compr',t:'Comprobante enviado'},
   {id:'recibido',c:'Recib',t:'Recibió el pedido'},
   {id:'resena',c:'Reseña',t:'Pidió reseña en Google'}
@@ -38710,7 +38766,7 @@ function renderFichaCliente(){
 var F2={num:null,ver:{},pago:null,fecha:null,aviso:{},marcando:false};
 var _f2Pend=null,_f2Av=[];
 // Cómo se llama en la ficha cada aviso, y su lugar en la cadena.
-var F2_AVISO={cambio:['Aviso del cambio de fecha',9],aviso_sem:['Aviso de la semana',1],aviso_lun:['Aviso del lunes',2],
+var F2_AVISO={cambio:['Aviso del cambio de fecha',9],aviso_sem:['Aviso lunes de producción',1],aviso_lun:['Aviso lunes de envío',2],
   aviso_dia:['Aviso del día previo',3],comprobante:['Aviso de envío',4],recibido:['Preguntar si lo recibió',5]};
 var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 function _f2Pref(){try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
@@ -39083,7 +39139,7 @@ function _f2YaEsta(d){
     filas.push(_f2Ln('<b>Taller</b> · '+esc(p.estado||'En taller')+(p.envio?' · '+esc(_titMay(String(p.envio).replace(/^SEMANA\s+/i,'semana '))):'')+marca,
       piezas.length?'<button type="button" class="f2-link" onclick="f2Comanda(\''+d.n+'\')">Comanda</button>':''));
   }
-  var avisos=[['aviso_sem','semana previa'],['aviso_lun','lunes'],['aviso_dia','día previo'],['comprobante','comprobante'],['recibido','recibido']]
+  var avisos=[['aviso_sem','en producción'],['aviso_lun','semana de envío'],['aviso_dia','día previo'],['comprobante','comprobante'],['recibido','recibido']]
     .filter(function(a){return d.ck[a[0]];}).map(function(a){return a[1];});
   if(avisos.length)filas.push(_f2Ln('<b>Avisos</b> · '+avisos.join(', ')));
   var of=_ofStarken(d.n),envio=[];
