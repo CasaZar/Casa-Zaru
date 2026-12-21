@@ -633,6 +633,8 @@ body > .app-body:not(:has(> .page.active)) { flex: 0 0 0px; min-width: 0; overfl
       font-size:12px;font-weight:700;line-height:1;cursor:pointer;padding:0;font-family:'Inter',sans-serif;transition:transform .1s; }
 .sc:hover { transform:scale(1.15);border-color:var(--brand); }
 .sc.ok { background:#C0DD97;border-color:#639922;color:#27500A; }
+.sc.auto { cursor:default;border-style:dashed; }
+.sc.auto:hover { transform:none; }
 .sc.due { background:#FDF1DC;border-color:var(--amber);color:#854F0B; }
 .sc.late { background:#FCEBEB;border-color:#E24B4A;color:#A32D2D; }
 .seg-cambio { display:inline-block;margin-left:5px;font-size:10.5px;font-weight:700;background:#FDECEF;color:#993556;border:1px solid #E4C3CE;border-radius:10px;padding:1px 7px;cursor:pointer; }
@@ -28740,7 +28742,8 @@ async function arranqueInicial(){
   try{await refrescarSesion();}catch(e){mostrarLogin();return;}
   await arrancarApp();
 }
-function getProgress(checks){return{pct:Math.round(CRITICAL.filter(id=>checks&&checks[id]).length/CRITICAL.length*100)};}
+// Con el pedido (o), Word y Prod cuentan también cuando se cumplen solos (_segAuto).
+function getProgress(checks,o){return{pct:Math.round(CRITICAL.filter(id=>(checks&&checks[id])||(o&&_segAuto(o,id))).length/CRITICAL.length*100)};}
 
 // ── Proceso de avisos al cliente ───────────────────────────────────────────
 // Cada aviso tiene una ventana relativa al día de envío (negativo = antes del
@@ -28970,7 +28973,7 @@ function ordenSemana(sem){
 var segGrupos={};   // semana -> abierto/cerrado elegido a mano
 function _grupoAbierto(sem,peds){
   if(segGrupos[sem]!==undefined)return segGrupos[sem];
-  return peds.some(function(o){return getProgress(o.checks).pct<100;});
+  return peds.some(function(o){return getProgress(o.checks,o).pct<100;});
 }
 function toggleGrupoSemana(sem){
   var k=String(sem);
@@ -29098,14 +29101,33 @@ function renderAlertaSemana(){
 // WhatsApp, marcarlo o anotar por qué no se avisó. Así no hay dos listas que
 // digan lo mismo.
 var SEG_COLS=[
-  {id:'word',c:'Word',t:'Orden Word creada'},
-  {id:'produccion',c:'Prod',t:'En producción'},
+  {id:'word',c:'Comanda',t:'Comanda en el Doc (se marca sola)'},
+  {id:'produccion',c:'Prod',t:'En producción (se marca sola desde su semana de producción)'},
   {id:'aviso_sem',c:'Lun P',t:'Lunes de producción: avisar que entró a producción'},
   {id:'aviso_lun',c:'Lun E',t:'Lunes de envío: avisar que se envía esta semana'},
   {id:'comprobante',c:'Compr',t:'Comprobante enviado'},
   {id:'recibido',c:'Recib',t:'Recibió el pedido'},
   {id:'resena',c:'Reseña',t:'Pidió reseña en Google'}
 ];
+// Columnas que se cumplen solas (21-12-2026, pedido de Tomás): la comanda está
+// en el Doc cuando todas sus piezas de Producción aparecen en «COMANDA PEDIDO»
+// (comandasEnDoc, del Apps Script; mientras no llega, no se marca), y está en
+// producción cuando ya empezó su semana de producción o el taller la movió.
+// No escribe nada: es lectura. Un check marcado a mano sigue contando.
+var _segCmdPedido=false;
+function _segAuto(o,id){
+  if(id!=='word'&&id!=='produccion')return false;
+  var p=_prodDe(String(o.num||''));
+  if(id==='word'){
+    if(!comandasEnDoc||!p)return false;
+    var piezas=(p.lineas||[]).filter(function(l){return!l._vacia;});
+    return piezas.length>0&&piezas.every(function(l){return!!_cmdBuscar(_cmdClave(_cmdPieza(p,l,false)));});
+  }
+  if(p&&/^(En taller|Listo|Entregado)$/.test(p.estado||''))return true;
+  var env=fechaEnvioPedido(o);if(!env)return false;
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  return hoy>=_lunesAvisos(o,env).prod;
+}
 // Franjas de semana: dos semanas vecinas nunca quedan del mismo color.
 var SEG_FRANJAS=[
   {bg:'#E6F1FB',borde:'#378ADD',txt:'#0C447C'},
@@ -29127,6 +29149,8 @@ function renderSeg(){
   renderMonthBar('seg-month-bar',orders,segMonthFilter,'setSegMonth',function(o){return extractMonth(o.semana);},'seg');
   renderSaleSemana();
   if(!cont)return;
+  // La columna Comanda se lee del Doc: se pide una vez y al llegar se repinta.
+  if(COMANDAS_URL&&comandasEnDoc===null&&!_segCmdPedido){_segCmdPedido=true;cargarEstadoComandas().then(function(){if(comandasEnDoc)renderSeg();});}
   cerrarMenuAviso();
   segPend={};
   avisosPendientes().lista.forEach(function(p){(segPend[p.numStr]=segPend[p.numStr]||{})[p.avisoId]=p;});
@@ -29190,6 +29214,7 @@ function _filaSeg(o,fr,hoy){
     var done=c.id==='recibido'?recib:!!(o.checks&&o.checks[c.id]);
     var js='\''+numStr+'\',\''+c.id+'\'';
     if(done)return '<td><button class="sc ok" title="'+esc(c.t)+' · hecho (tocar para desmarcar)" onclick="toggleCheck('+js+')">✓</button></td>';
+    if(_segAuto(o,c.id))return '<td><span class="sc ok auto" style="display:inline-block;text-align:center;line-height:22px" title="'+esc(c.t)+' · automático">✓</span></td>';
     var p=pend[c.id];
     if(p)return '<td><button class="sc '+(p.atrasado?'late':'due')+'" title="'+esc(p.tag+' · '+p.sub)+'" onclick="menuAviso(event,'+js+')">!</button></td>';
     return '<td><button class="sc" title="'+esc(c.t)+'" onclick="toggleCheck('+js+')">·</button></td>';
@@ -38448,7 +38473,7 @@ function renderGrafico(){
 function pedidosDias(umbral){
   var now=Date.now();
   return orders.filter(function(o){
-    if(getProgress(o.checks).pct===100)return false;
+    if(getProgress(o.checks,o).pct===100)return false;
     var ts=o.last_activity||0;
     if(!ts){var fc=o.fecha_creacion||o.fecha||'';if(!fc)return false;var p=fc.split('/');var d=p.length===3?new Date(p[2]+'-'+p[1]+'-'+p[0]):new Date(fc);if(isNaN(d.getTime()))return false;ts=d.getTime();}
     return(now-ts)>=(umbral*24*60*60*1000);
