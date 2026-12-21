@@ -177,6 +177,14 @@ function cargar_(docId, piezas, usuario) {
       else {
         var r = Docs.Documents.batchUpdate({ requests: [{ addDocumentTab: { tabProperties: { title: g.titulo.replace(/\b0(\d)/, '$1')} } }] }, docId);
         tabId = r.replies[0].addDocumentTab.tabProperties.tabId;
+        // Las comandas se imprimen en hoja oficio (21-12-2026): pestañas nuevas en
+        // 612 × 936 pt con márgenes laterales de 36 pt, para que el plano salga grande.
+        try {
+          Docs.Documents.batchUpdate({ requests: [{ updateDocumentStyle: { tabId: tabId,
+            documentStyle: { pageSize: { width: { magnitude: 612, unit: 'PT' }, height: { magnitude: 936, unit: 'PT' } },
+              marginLeft: { magnitude: 36, unit: 'PT' }, marginRight: { magnitude: 36, unit: 'PT' } },
+            fields: 'pageSize,marginLeft,marginRight' } }] }, docId);
+        } catch (e) { console.warn('oficio: ' + e); }
         creadas.push(g.titulo);
       }
       escribirEnTab_(docId, tabId, g.piezas);
@@ -217,6 +225,11 @@ function ponerImagenes_(docId, tabId, marcas) {
   if (!marcas.length) return;
   var docA = DocumentApp.openById(docId);
   var body = docA.getTab(tabId).asDocumentTab().getBody();
+  // El plano ocupa todo el ancho útil de la página (en px: 1 px = 0,75 pt) y
+  // conserva su proporción; tope de alto para que no empuje a otra hoja.
+  var anchoPx = 600;
+  try { anchoPx = Math.floor((body.getPageWidth() - body.getMarginLeft() - body.getMarginRight()) / 0.75); } catch (e) {}
+  var altoMaxPx = 640;
   marcas.forEach(function (m) {
     var hit = body.findText(m.marca);
     if (!hit) return;
@@ -224,7 +237,11 @@ function ponerImagenes_(docId, tabId, marcas) {
     txt.deleteText(hit.getStartOffset(), hit.getEndOffsetInclusive());
     if (m.png) {
       var blob = Utilities.newBlob(Utilities.base64Decode(m.png), 'image/png', 'comanda.png');
-      par.appendInlineImage(blob).setWidth(430).setHeight(215); // px = 322,5 × 161,25 pt
+      var img = par.appendInlineImage(blob), w0 = img.getWidth() || 1240, h0 = img.getHeight() || 600;
+      var W = anchoPx, H = Math.round(h0 * W / w0);
+      if (H > altoMaxPx) { H = altoMaxPx; W = Math.round(w0 * H / h0); }
+      img.setWidth(W).setHeight(H);
+      par.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
     }
   });
   // Sin esto la próxima lectura por la API de Docs no ve las imágenes y los
