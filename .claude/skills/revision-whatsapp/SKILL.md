@@ -345,6 +345,20 @@ Requiere que `supabase-cotizador/whatsapp-al-dia.sql` esté aplicado (comprobarl
 de solo lectura: `select to_regclass('public.whatsapp_pendientes')`). Si no está, saltarse
 este paso y decirlo en el informe.
 
+**Se sube SIEMPRE, en TODAS las revisiones** (regla del usuario, 21-12-2026: «siempre sube todo al panel
+después de cada revisión»). No se salta nunca, tampoco por no tener la lista completa: la lista completa
+se arma así:
+1. Leer del panel (en la misma pestaña, `sbClient.from('whatsapp_pendientes').select(...)` con `canal='5558'`,
+   `estado='pendiente'`, `deleted_at is null`) todo lo que está vivo.
+2. Encima, aplicar lo que cambió en los chats que se movieron desde la última carga: actualizar las filas que
+   cambiaron (tipo, prioridad, contexto, mensaje), agregar las nuevas y sacar solo las que en el chat se ven
+   resueltas.
+3. Lo que no se pudo volver a leer se manda tal como estaba (nunca se omite: omitirlo lo cierra).
+4. `p_desde` = la hora de la última carga que de verdad se hizo (no la de la última revisión), para no dejar
+   un hueco.
+La lista de chats de Meta se carga lento: si `Z.lista` devuelve pocos chats, escanear bajando de a 250 px
+con 1 s de espera hasta pasar la hora de corte. El 21-12 una corrida vio 7 chats y había 20.
+
 Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
 - Abrir el panel en el Chrome del usuario, que tiene la sesión del admin, y en la consola:
   `await sbClient.rpc('wa_cargar', { p_revision: '<hora de la revisión, ISO>', p_desde: '<inicio
