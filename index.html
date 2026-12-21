@@ -33097,10 +33097,11 @@ function savePixelRecord(){
 }
 function deletePixelRecord(){if(editingPixelIdx===null)return;if(!confirm('¿Eliminar?'))return;var numStr=String(pixelRecords[editingPixelIdx].order_id||'').replace(/^WTSP/,'');pixelRecords.splice(editingPixelIdx,1);if(DB_URL&&numStr)api('pixel/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Pixel del pedido '+numStr));renderPixel();closePixelModal();showToast('✓ Eliminado');}
 document.getElementById('modal-pixel-bg').addEventListener('click',e=>{if(e.target===document.getElementById('modal-pixel-bg'))closePixelModal();});
-// Meta cruza el teléfono SOLO con el código de país (56 + 9 dígitos): la columna
-// country no se le antepone. Sin eso los celulares del Excel no calzaban con
-// nadie (10-12-2026). Un número que no es celular chileno va vacío.
-function _telMeta(t){var f=fmtPhone(t||'');return telValido(f)&&/^\d{9}$/.test(f)?'56'+f:'';}
+// El teléfono va SIN el 56: 9 dígitos (decisión de Tomás, 21-12-2026). Entre el
+// 10-12 y el 21-12 salía con 56 delante porque Meta pide código de país; se le
+// advirtió que sin él Meta puede cruzar menos por teléfono. Lo que no es celular
+// chileno va vacío.
+function _telMeta(t){var f=fmtPhone(t||'');return telValido(f)&&/^\d{9}$/.test(f)?f:'';}
 function exportPixelCSV(){
   // Ley 21.719: quien se opuso a que compartamos sus datos con Meta queda fuera
   // en TODOS sus pedidos (mismo correo o teléfono), también en los que compre después.
