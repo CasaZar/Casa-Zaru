@@ -62,7 +62,7 @@ de ayer, igual se cubre desde ahí. Reparto:
   se copia el de la mañana). Nunca «no los rehíce en esta pasada». Si un pedido ya quedó `ok` en
   una pasada anterior de hoy y su chat no se movió, se puede arrastrar sin reabrirlo, diciéndolo.
   Si no hubo movimiento, igual se corre 6d y se actualizan `avisos-envio.md` y Mi día.
-- **Solo la primera del día** (la de las 8:00, o la primera que corra): conteos del día anterior
+- **Solo la primera del día** (la primera que corra): los seguimientos que vencen hoy (8), conteos del día anterior
   (6b), «10 minutos con César» (6), frases (4) e ideas para redes (5). Las demás los arrastran
   sin rehacerlos en `mi-dia-whatsapp.json`.
 - Si no se movió ningún chat desde la última revisión: correr igual los avisos de envío (6d);
@@ -366,7 +366,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   `p_revision` es la hora real en que terminó la lectura: una hora futura la rechaza la base.
   Solo el admin puede cargar. Mostrar al usuario el resumen que devuelve
   (`nuevos / actualizados / ya_resueltos / cerrados` y `cerrados_quienes`).
-- **Va la lista COMPLETA de lo pendiente** (con sus filas `aviso-…` de 6d y sus `caliente-…`), no solo lo nuevo: el chat que no viene se da por
+- **Va la lista COMPLETA de lo pendiente** (con sus filas `aviso-…` de 6d, sus `caliente-…` y sus `seg-…`), no solo lo nuevo: el chat que no viene se da por
   cerrado. Si César lo marcó respondido después de `p_revision`, se respeta su marca.
 - **Freno** (`supabase-cotizador/whatsapp-al-dia-historial.sql`, 08-11): si la carga cerraría
   más de la mitad de lo pendiente (y más de 3), falla con «FRENO…», dice cuáles y no aplica
@@ -411,6 +411,38 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
     (`no_corresponde`), **no volver a mandarla** salvo que el cliente escriba de nuevo para comprar.
   - Los que cotizaron solos en la web NO se suben: van solo en «Seguimiento» (decisión del usuario, 14-12-2026).
   - En el resumen a la sesión del usuario va una línea «Ventas calientes»: cuántas hay y qué cambió.
+- **Seguimientos de hoy (desde el 22-12-2026, pedido del usuario: «los seguimientos que se vencen, para ir
+  simplificándole el trabajo a César»):** en la **primera pasada de cada día** (lunes a sábado) se sube el
+  mensaje ya escrito de cada seguimiento del 5558 que vence hoy. El panel los muestra en «Seguimientos de hoy».
+  1. **Quiénes:** en la pestaña del panel, con la lista ya cargada (`WA` y `dashRows` con datos):
+     ```js
+     (()=>{const hoy=hoyISO(),ab={};WA.filas.forEach(f=>{if(f.estado==='pendiente'&&/^seg-/.test(f.chat_id))ab[f.chat_id]=1});
+     return buildSegGroups().filter(g=>!g.es0141&&!grupoManual(g)&&!topeLleno(g)&&!fvActiva(g)&&!compraSilencio(g)
+       &&dueDate(g.lead)===hoy&&!g.quotes.some(toqueHoy)&&!ab['seg-'+g.lead.id])
+       .map(g=>({id:g.lead.id,numero:g.lead.numero,cliente:g.lead.cliente,tel:waPhone(g.lead.contacto)}))})()
+     ```
+     Los del flujo 0141 (`es0141`, cotizaron solos en la web) quedan fuera: los ve la sesión del 0141.
+     Solo los que vencen hoy, no los atrasados de antes.
+  2. **Leer el chat completo de cada uno** antes de escribir. No se sube (y se dice en el resumen) si ya
+     compró, dijo que no, le toca a él, tiene 2 mensajes nuestros sin respuesta, no se encuentra su chat,
+     o ya tiene una fila `responder` o `promesa` viva (sería escribirle dos veces).
+  3. **El mensaje parte de lo conversado**, no de una plantilla: retoma el producto, la medida, la comuna o lo
+     que quedó pendiente, corrige si le dijimos algo mal y termina en UNA pregunta. Párrafos, sin ¡ ni ¿ de
+     apertura, sin «al tiro», sin volver a presentar a César si ya se presentó. Precio o dato que no esté en
+     el chat o en la base: entre corchetes.
+  4. **La fila:** `chat_id` = `seg-<id (uuid) de la cotización líder>`, `tipo: 'promesa'`, `prioridad` 52-59,
+     `cliente` = nombre y apellido, coma, producto; `telefono`; `espera_desde` = hoy 09:00 (-03:00);
+     `contexto` = una frase con qué quedó pendiente; `mensaje`; `cotizacion` (`CL-…`, sin «N°») y
+     `cotizacion_link`. La fila normal del chat (`plata`) se sigue mandando igual: el panel la esconde
+     mientras esté la de seguimiento.
+  5. **Está unida a «Seguimiento»:** «Ya le escribí» registra el toque allá, y un toque marcado allá la saca de
+     acá. No marcar el toque aparte.
+  6. **En las pasadas siguientes** se vuelve a mandar mientras el mensaje no salga (queda «atrasado N días»).
+     Se deja de mandar cuando en el chat se ve que César le escribió, el cliente contestó (pasa a
+     `responder`), compró o dijo que no. Si César la marcó y el mensaje no está en el chat, no se vuelve a
+     subir: se dice en el resumen. Si en el chat está el mensaje pero César no la marcó, decirlo también,
+     porque el toque falta en «Seguimiento».
+  7. En el resumen, una línea «Seguimientos de hoy»: cuántos se subieron y cuáles no, con el porqué.
 - **No se suben**: chats con NO CONTACTAR, los que ya tienen 2 mensajes nuestros sin
   respuesta (tope), chats internos ni proveedores.
 - **Teléfono: obligatorio en toda fila** (regla del usuario, 18-11-2026: «siempre debe tener
