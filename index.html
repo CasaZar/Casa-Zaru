@@ -27932,6 +27932,18 @@ function extractMonth(s){if(!s)return null;var u=s.toUpperCase();for(var i=0;i<M
 // una semana fantasma aparte de la real. Ahora tolera minúsculas, tildes, la
 // palabra "de", espacios de más, abreviaturas y fechas numéricas, y además
 // corrige el día al lunes que abre esa semana.
+// Año al que pertenece «SEMANA DD MES» (la semana no lo dice). Hasta el 22-12-2026
+// se usaba siempre el año en curso: en diciembre «04 ENERO» caía en enero pasado y se
+// guardaba como «29 DICIEMBRE», y en enero se habrían corrido todas las del año anterior.
+// Regla: hasta 90 días hacia adelante es lo que viene; el resto ya pasó. Si cae a más
+// de 45 días y ahí no es lunes pero el año anterior sí, es una semana vieja.
+function _anoSemana(mes,dia,hoy){
+  var h=hoy||new Date(),lim=new Date(h.getFullYear(),h.getMonth(),h.getDate()+90,23),a=h.getFullYear()+1;
+  while(new Date(a,mes,dia,12)>lim)a--;
+  var d=new Date(a,mes,dia,12);
+  if(d-h>45*86400000&&d.getDay()!==1&&new Date(a-1,mes,dia,12).getDay()===1)a--;
+  return a;
+}
 function normalizeSemana(s){
   if(!s)return'';
   var u=String(s).toUpperCase()
@@ -27955,7 +27967,7 @@ function normalizeSemana(s){
     if(m2>=1&&m2<=12)mes=m2-1;
   }
   if(mes<0||!(dia>=1&&dia<=31))return u;   // no se pudo interpretar: al menos queda limpio
-  var d=new Date(new Date().getFullYear(),mes,dia,12,0,0);
+  var d=new Date(_anoSemana(mes,dia),mes,dia,12,0,0);
   if(isNaN(d))return u;
   _lunesDe(d);                              // si escribieron un martes, al lunes
   return _nombreSemana(d);
@@ -28051,7 +28063,7 @@ function fechaEnvioDeSemana(semana){
   var m=String(normalizeSemana(semana)||'').match(/SEMANA\s+(\d{1,2})\s+([A-ZÑ]+)/);
   if(!m)return null;
   var mi=MESES_ES.indexOf(m[2]);if(mi<0)return null;
-  var d=new Date(new Date().getFullYear(),mi,parseInt(m[1],10),12,0,0);
+  var d=new Date(_anoSemana(mi,parseInt(m[1],10)),mi,parseInt(m[1],10),12,0,0);
   if(isNaN(d))return null;
   d.setDate(d.getDate()+7);
   return d;
@@ -28059,7 +28071,7 @@ function fechaEnvioDeSemana(semana){
 function fechaFromSemana(semana){
   if(!semana)return todayStr;
   var s=semana.toUpperCase();
-  for(var i=0;i<MESES_ES.length;i++){if(s.indexOf(MESES_ES[i])!==-1)return '1/'+(i+1)+'/2026';}
+  for(var i=0;i<MESES_ES.length;i++){if(s.indexOf(MESES_ES[i])!==-1)return '1/'+(i+1)+'/'+_anoSemana(i,15);}
   return todayStr;
 }
 function setFinMonth(m){finMonthFilter=m;renderFin();}
@@ -29034,10 +29046,10 @@ function ordenSemana(sem){
   // queda enterrado al final, justo el problema que hay que evitar.
   if(sem==='Sin semana')return-1;
   var m=String(normalizeSemana(sem)||'').match(/SEMANA\s+(\d{1,2})\s+([A-ZÑ]+)/);
-  if(!m)return 99999;
+  if(!m)return 99999999;
   var mi=MESES_ES.indexOf(m[2]);
-  if(mi<0)return 99998;
-  return mi*100+parseInt(m[1],10);
+  if(mi<0)return 99999998;
+  return _anoSemana(mi,parseInt(m[1],10))*10000+mi*100+parseInt(m[1],10);
 }
 var segGrupos={};   // semana -> abierto/cerrado elegido a mano
 function _grupoAbierto(sem,peds){
@@ -29064,7 +29076,7 @@ function _fechaCrudaSemana(s){
   var nums=u.match(/\d{1,4}/g)||[],dia=nums.length?parseInt(nums[0],10):NaN;
   if(mes<0&&nums.length>=2){var m2=parseInt(nums[1],10);if(m2>=1&&m2<=12)mes=m2-1;}
   if(mes<0||!(dia>=1&&dia<=31))return null;
-  var d=new Date(new Date().getFullYear(),mes,dia,12,0,0);
+  var d=new Date(_anoSemana(mes,dia),mes,dia,12,0,0);
   return isNaN(d)?null:d;
 }
 // Lunes que corresponde a una fecha mal tipeada: un domingo es el lunes
