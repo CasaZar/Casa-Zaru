@@ -413,16 +413,20 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   - En el resumen a la sesión del usuario va una línea «Ventas calientes»: cuántas hay y qué cambió.
 - **Seguimientos de hoy (desde el 22-12-2026, pedido del usuario: «los seguimientos que se vencen, para ir
   simplificándole el trabajo a César»):** en la **primera pasada de cada día** (lunes a sábado) se sube el
-  mensaje ya escrito de cada seguimiento del 5558 que vence hoy. El panel los muestra en «Seguimientos de hoy».
+  mensaje ya escrito de cada seguimiento del 5558 que vence hoy **y de los atrasados de días anteriores**. El panel los muestra en «Seguimientos de hoy».
   1. **Quiénes:** en la pestaña del panel, con la lista ya cargada (`WA` y `dashRows` con datos):
      ```js
      (()=>{const hoy=hoyISO(),ab={};WA.filas.forEach(f=>{if(f.estado==='pendiente'&&/^seg-/.test(f.chat_id))ab[f.chat_id]=1});
      return buildSegGroups().filter(g=>!g.es0141&&!grupoManual(g)&&!topeLleno(g)&&!fvActiva(g)&&!compraSilencio(g)
-       &&dueDate(g.lead)===hoy&&!g.quotes.some(toqueHoy)&&!ab['seg-'+g.lead.id])
+       &&dueDate(g.lead)&&dueDate(g.lead)<=hoy&&!g.quotes.some(toqueHoy)&&!ab['seg-'+g.lead.id])
        .map(g=>({id:g.lead.id,numero:g.lead.numero,cliente:g.lead.cliente,tel:waPhone(g.lead.contacto)}))})()
      ```
      Los del flujo 0141 (`es0141`, cotizaron solos en la web) quedan fuera: los ve la sesión del 0141.
-     Solo los que vencen hoy, no los atrasados de antes.
+     Van los que vencen hoy y los atrasados (Tomás, 22-12-2026: «no hay más seguimientos pendientes de otros días?»).
+     Muchos atrasados cotizados por Claude se conversan en el 0141 o Instagram aunque `es0141` no los marque: cruzar los
+     últimos 4 dígitos con `RW\seguimientos-0141.md` y `RW\prueba-bot-0141-*.md` y no subirlos. Revisar también NO CONTACTAR.
+     Los de mayor valor primero; decir cuántos quedaron fuera y por qué. Avisar que no se manden todos seguidos
+     (restricción de WhatsApp de octubre).
   2. **Leer el chat completo de cada uno** antes de escribir. No se sube (y se dice en el resumen) si ya
      compró, dijo que no, le toca a él, tiene 2 mensajes nuestros sin respuesta, no se encuentra su chat,
      o ya tiene una fila `responder` o `promesa` viva (sería escribirle dos veces).
@@ -431,7 +435,7 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
      apertura, sin «al tiro», sin volver a presentar a César si ya se presentó. Precio o dato que no esté en
      el chat o en la base: entre corchetes.
   4. **La fila:** `chat_id` = `seg-<id (uuid) de la cotización líder>`, `tipo: 'promesa'`, `prioridad` 52-59,
-     `cliente` = nombre y apellido, coma, producto; `telefono`; `espera_desde` = hoy 09:00 (-03:00);
+     `cliente` = nombre y apellido, coma, producto; `telefono`; `espera_desde` = el día en que vencía, 09:00 (-03:00);
      `contexto` = una frase con qué quedó pendiente; `mensaje`; `cotizacion` (`CL-…`, sin «N°») y
      `cotizacion_link`. La fila normal del chat (`plata`) se sigue mandando igual: el panel la esconde
      mientras esté la de seguimiento.
