@@ -1582,6 +1582,20 @@ tr.fin-no-venta:hover td { opacity:1; }
 .ini-fila .m { font-size: 14px; font-weight: 600; white-space: nowrap; margin-right: 2px; }
 .ini-acc { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--z-borde); border-radius: 4px; background: #fff; font-size: 14px; color: var(--z-tinta); white-space: nowrap; flex-shrink: 0; text-decoration: none; }
 .ini-acc.pri { background: var(--z-terra); border-color: var(--z-terra); color: #fff; }
+/* «Para hoy» dentro del panel del Cotizador (?embed=hoy, 22-12-2026): solo la lista */
+body.solo-hoy { display: block; min-height: 0; background: transparent; }
+html:has(body.solo-hoy) { scrollbar-gutter: auto; background: transparent; }
+body.solo-hoy > .app-header, body.solo-hoy .ini-cab, body.solo-hoy .ini-tres, body.solo-hoy .ini-der,
+body.solo-hoy .m-barra, body.solo-hoy #m-velo, body.solo-hoy #m-mas, body.solo-hoy > .toast { display: none !important; }
+body.solo-hoy .app-body { display: block; min-height: 0; margin: 0; padding: 0; overflow: visible; }
+body.solo-hoy #page-dash { min-height: 0; background: transparent; }
+body.solo-hoy #page-dash .main { max-width: none; padding: 0; }
+body.solo-hoy .ini-cols { display: block; }
+body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
+@media (max-width: 420px) {   /* los tres botones en una línea dentro del panel, en el celular */
+  body.solo-hoy .ini-bts { flex-wrap: wrap; gap: 5px; }
+  body.solo-hoy .ini-bts .ini-acc { padding: 0 6px; font-size: 12.5px; }
+}
 /* Avisos: «Ya avisé» y «Cambiar fecha» al lado de Escribir (05-12-2026) */
 .ini-bts { display: flex; gap: 6px; flex-shrink: 0; }
 .ini-acc.on { border-color: var(--z-tinta); }
@@ -28154,7 +28168,7 @@ function esc(v){
   if(v===null||v===undefined)return'';
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
-function showToast(msg,isErr){const t=document.getElementById('toast');t.textContent=msg;t.style.background=isErr?'var(--red)':'var(--brand)';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000);}
+function showToast(msg,isErr){if(EMBED){_embedPost({tipo:'aviso',texto:String(msg),error:!!isErr});return;}const t=document.getElementById('toast');t.textContent=msg;t.style.background=isErr?'var(--red)':'var(--brand)';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000);}
 function showPage(p,btn){
   // recordar dónde está parado el usuario: al recargar se vuelve acá y no al
   // dashboard (restaurarPagina). En localStorage y no en la URL para no
@@ -28569,6 +28583,7 @@ function mostrarLogin(msg){
   document.getElementById('loading').style.display='none';
   document.getElementById('login-overlay').style.display='flex';
   if(msg){var e=document.getElementById('login-err');e.textContent=msg;e.style.display='block';}
+  if(EMBED)_embedAlto();
 }
 function cerrarSesion(){guardarSesion(null);DB_URL='';location.reload();}
 async function hacerLogin(){
@@ -28663,7 +28678,7 @@ function _pollPronto(){
 }
 async function poll(){
   if(pendingOps>0)return;
-  if(document.hidden&&poll._t)return;
+  if((document.hidden||!_embedVisible)&&poll._t)return;
   var v=_escrPedidos;
   try{var raw=await api('pedidos');
     poll._t=Date.now();
@@ -28692,6 +28707,7 @@ async function arrancarApp(){
     await cargarPermisos();
     DB_URL='supabase'; /* bandera de "conectado": mantiene funcionando los if(DB_URL) de toda la app */
     await init();
+    if(EMBED){await _embedModulos();return;}
     await initAllModules();
   }catch(e){
     guardarSesion(null);
@@ -28725,7 +28741,60 @@ async function guardarClave(){
     err.textContent=e.message;err.style.display='block';b.disabled=false;b.textContent='Guardar y entrar';
   }
 }
+// ── «Para hoy» dentro del panel del Cotizador (22-12-2026, pedido de Tomás) ──
+// El panel muestra esta misma lista en «WhatsApp al día» con un marco que carga
+// index.html?embed=hoy. No hay copia de datos ni de reglas: la sesión, los permisos
+// y las casillas son las de la Gestión, así que avisar desde allá marca «Avisos a
+// clientes». Solo arranca si quien lo muestra es el panel (o la prueba local), y
+// hacia afuera manda nada más que alto, cantidades y N° de pedido: nunca datos de clientes.
+var EMBED=/[?&]embed=hoy\b/.test(location.search),_embedOrigen='',_embedVisible=true;
+function _embedPost(m){
+  if(!EMBED||!_embedOrigen||window.parent===window)return;
+  m.app='zaru-hoy';window.parent.postMessage(m,_embedOrigen);
+}
+function _embedIniciar(){
+  document.body.classList.add('solo-hoy');
+  var o='';
+  try{o=(location.ancestorOrigins&&location.ancestorOrigins[0])||new URL(document.referrer).origin;}catch(e){}
+  if(window.parent===window||!(o==='https://cotizador.casazaru.cl'||/^http:\/\/localhost:\d+$/.test(o))){
+    document.getElementById('loading-text').textContent='Esta vista solo se abre desde el panel de Casa Zaru.';
+    return false;
+  }
+  _embedOrigen=o;
+  window.addEventListener('message',function(ev){
+    if(ev.source!==window.parent||ev.origin!==_embedOrigen||!ev.data||ev.data.app!=='zaru-panel')return;
+    var antes=_embedVisible;_embedVisible=!!ev.data.visible;
+    if(_embedVisible&&!antes&&pollInterval&&Date.now()-(poll._t||0)>5000){poll();_refrescarDash();}
+  });
+  if(window.ResizeObserver)new ResizeObserver(_embedAlto).observe(document.getElementById('dash-para'));
+  return true;
+}
+function _embedAlto(){
+  var login=document.getElementById('login-overlay').style.display!=='none';
+  var h=login?430:Math.ceil(document.getElementById('dash-para').getBoundingClientRect().height);
+  if(h)_embedPost({tipo:'alto',alto:h,login:login});
+}
+// Lo que hay por avisar, para el número del menú del panel y para que no repita la fila.
+function _embedLista(items){
+  if(!EMBED)return;
+  _embedPost({tipo:'lista',avisar:items.filter(function(it){return it.tipo==='avisar';}).map(function(it){return String(it.num);})});
+  setTimeout(_embedAlto,0);
+}
+// Solo lo que usa «Para hoy»: pedidos, Producción y Finanzas (o la vista segura del vendedor).
+async function _embedModulos(){
+  if(usuarioRol==='taller')throw new Error('Esta lista es para ventas.');
+  if(usuarioRol!=='admin')document.body.classList.add('rol-vendedor');
+  await Promise.all([loadProd(),loadFin()]);
+  if(!finRecords.length&&usuarioRol!=='admin')await loadClientesSeguro();
+  renderDash();
+  _refrescarDash._t=Date.now();
+  setInterval(_refrescarDash,30000);
+}
+// Lo que lleva a otra sección abre la Gestión completa en otra pestaña.
+function _embedAbrir(){window.open(location.origin+location.pathname,'_blank','noopener');}
+
 async function arranqueInicial(){
+  if(EMBED&&!_embedIniciar())return;
   var tk=tokenDelCorreo();
   if(tk){
     guardarSesion({access_token:tk.access_token,refresh_token:tk.refresh_token,user:{email:''}});
@@ -28955,8 +29024,8 @@ async function toggleCheck(numStr,cid){
   if(cid==='aviso_lun'&&newVal&&o.cambio_fecha&&!o.checks.cambio){chk.cambio=true;o.checks.cambio=true;}
   renderSeg();
   pendingOps++;setSyncState('syncing');
-  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);}
-  catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');}finally{pendingOps--;}
+  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(EMBED&&newVal)_embedPost({tipo:'avisado',num:String(numStr)});}
+  catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');showToast('No se guardó la marca del pedido '+numStr+'. Intenta de nuevo.',true);if(_paginaActiva()==='dash')renderDash();}finally{pendingOps--;}
 }
 // Orden cronológico de "SEMANA 03 AGOSTO": lo más antiguo arriba, que es
 // donde se acumula lo atrasado.
@@ -38795,7 +38864,7 @@ var F2_AVISO={cambio:['Aviso del cambio de fecha',9],aviso_sem:['Aviso lunes de 
   aviso_dia:['Aviso del día previo',3],comprobante:['Aviso de envío',4],recibido:['Preguntar si lo recibió',5]};
 var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 function _f2Pref(){try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
-function _f2Puede(){return usuarioRol==='admin'&&_f2Pref();}
+function _f2Puede(){return !EMBED&&usuarioRol==='admin'&&_f2Pref();}
 function _f2Boton(){
   var b=document.getElementById('sb-ficha');if(!b)return;
   b.hidden=usuarioRol!=='admin';
@@ -39345,6 +39414,7 @@ function _esEstaSemana(d){
 // Sin celular no hay a quién escribirle. En vez de un cartel muerto que dice
 // "Sin número", se lleva al usuario justo al lugar donde se carga.
 function irACargarCelular(numStr){
+  if(EMBED){_embedAbrir();return;}
   var idx=finRecords.findIndex(function(r){return String(r.num||'')===String(numStr);});
   if(idx<0){showToast('El pedido '+numStr+' no está en Finanzas');return;}
   // El botón de la pestaña se pasa para que quede marcada; showPage sin él
@@ -39371,6 +39441,7 @@ function irACargarCelular(numStr){
 // abierta (27-10-2026). Se limpia el filtro de las cajas de Finanzas, que podía
 // esconderlo, y la búsqueda por N° salta el filtro de mes.
 function irAFinanzas(numStr){
+  if(EMBED){_embedAbrir();return;}
   numStr=String(numStr);
   if(!finRecords.some(function(r){return String(r.num||'')===numStr;})){showToast('El pedido '+numStr+' no está en Finanzas',true);return;}
   showPage('fin',document.querySelector('.nav-tab[onclick*="\'fin\'"]'));
@@ -39384,6 +39455,7 @@ function irAFinanzas(numStr){
 // están sus checks, el comprobante y «Sale esta semana». La búsqueda por N°
 // salta el filtro de mes y las semanas anteriores escondidas.
 function irASeg(numStr){
+  if(EMBED){_embedAbrir();return;}
   showPage('seg',_tabDe('seg'));
   var b=document.getElementById('seg-search');
   if(b){b.value=String(numStr);renderSeg();}
@@ -39582,7 +39654,7 @@ function _dashFila(it){
       '<button type="button" class="ini-acc" onclick="dashYaAvise('+nq+','+aq+')">Ya avisé</button>'+
       btnFecha+
       (cel
-        ?'<a class="ini-acc pri" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(it.msg)+'" onclick="dashAvisado('+nq+','+aq+')">Escribir</a>'
+        ?'<a class="ini-acc pri" '+_hrefWa(cel,it.msg)+' onclick="dashAvisado('+nq+','+aq+')">Escribir</a>'
         :'<button type="button" class="ini-acc" onclick="irACargarCelular('+nq+')">Falta celular</button>')+
       '</div>';
     varios=true;
@@ -39604,6 +39676,12 @@ function _dashFila(it){
       :'<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_app2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>')+
     (it.monto?'<div class="m">'+fmtCLP(it.monto)+'</div>':'')+
     acc+'</div>'+editor;
+}
+// Dentro del panel abre la app instalada (el 5558), igual que el resto de «WhatsApp al
+// día»: con wa.me el navegador puede ofrecer WhatsApp Web, que es el 0141.
+function _hrefWa(cel,msg){
+  var tx=encodeURIComponent(msg);
+  return EMBED?'href="whatsapp://send?phone=56'+cel+'&text='+tx+'"':'target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+tx+'"';
 }
 function dashAvisado(numStr,avisoId){
   marcarAviso(numStr,avisoId);
@@ -39716,6 +39794,7 @@ function renderPara(){
     ?'<button type="button" class="ini-mas" onclick="dashVerTodo=true;renderPara()">Ver '+(resto===1?'la que falta':'las '+resto+' que faltan')+'</button>'
     :(dashVerTodo&&lista.length>DASH_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
   el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas;
+  _embedLista(items);
 }
 // ── «Últimas ventas» del Inicio (14-12-2026) ──────────────────────────────
 // Una venta recién cargada no aparecía en ninguna parte del Inicio hasta que le
@@ -39827,7 +39906,7 @@ function initDash(){
 }
 // Se revisa cada 30 s, pero Finanzas y Producción se bajan a lo más cada DASH_MS (ver poll).
 function _refrescarDash(){
-  if(document.hidden||!_refrescarDash._t)return;
+  if(document.hidden||!_embedVisible||!_refrescarDash._t)return;
   if(!document.getElementById('page-dash').classList.contains('active'))return;
   if(!DB_URL){renderDash();return;}
   if(Date.now()-_refrescarDash._t<DASH_MS)return;
@@ -39844,7 +39923,7 @@ function _refrescarDash(){
 var APP2_PANEL='https://cotizador.casazaru.cl/';
 var APP2_MAS=['cli','emp','seg','midia','gastos','madera','cost','pixel','origen'];
 function _app2Pref(){try{return localStorage.getItem('zaru_app')==='1';}catch(e){return false;}}
-function _app2On(){return usuarioRol==='admin'&&_app2Pref()&&!_esMovil();}
+function _app2On(){return !EMBED&&usuarioRol==='admin'&&_app2Pref()&&!_esMovil();}
 // La app de César (14-12-2026): construida y apagada. Con `true` aparece en su
 // sesión el botón «App nueva», que igual parte apagado en cada equipo.
 var APP2_VENDEDOR=false;
