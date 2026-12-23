@@ -660,7 +660,10 @@ body > .app-body:not(:has(> .page.active)) { flex: 0 0 0px; min-width: 0; overfl
 #seg-menu .m-tag { font-weight:700;font-size:13px;color:var(--text); }
 #seg-menu .m-sub { font-size:11.5px;color:var(--text-3);margin:2px 0 10px; }
 #seg-menu .m-acc { display:flex;flex-direction:column;gap:6px; }
-#seg-menu .m-acc > * { text-align:center; }
+#seg-menu .m-acc > * { text-align:center;justify-content:center; }
+#seg-menu .m-fecha { display:block;font-size:12.5px;color:var(--text);margin-bottom:10px; }
+#seg-menu .m-fecha input { display:block;width:100%;height:40px;margin-top:4px;padding:0 8px;border:1px solid var(--border-md);border-radius:6px;font-size:16px;background:#fff;color:var(--text); }
+@media (max-width:768px) { #seg-menu .m-acc > * { min-height:44px;display:flex;align-items:center;justify-content:center; } }
 /* Post venta: un caso por problema después de la venta */
 .pv-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px; }
 .pv-card { background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--red);border-radius:var(--radius-xl);padding:13px 15px; }
@@ -29348,7 +29351,7 @@ function renderSeg(){
   var ley='<div class="seg-leyenda"><span><span class="sc ok" style="display:inline-block;text-align:center;line-height:14px">✓</span> hecho</span>'+
     '<span><span class="sc due" style="display:inline-block;text-align:center;line-height:14px">!</span> toca hacerlo</span>'+
     '<span><span class="sc late" style="display:inline-block;text-align:center;line-height:14px">!</span> atrasado</span>'+
-    '<span>Tocar un círculo lo marca o lo desmarca</span></div>';
+    '<span>Tocar un aviso: WhatsApp, «Ya avisé» o «Cambiar fecha». Tocar un ✓ lo desmarca</span></div>';
   cont.innerHTML='<div class="seg-tabla-wrap"><table class="seg-tabla"><thead>'+cab+'</thead><tbody>'+filas+'</tbody></table></div>'+ley+ver;
 }
 function _filaSeg(o,fr,hoy){
@@ -29360,7 +29363,10 @@ function _filaSeg(o,fr,hoy){
     if(_segAuto(o,c.id))return '<td><span class="sc ok auto" style="display:inline-block;text-align:center;line-height:22px" title="'+esc(c.t)+' · automático">✓</span></td>';
     var p=pend[c.id];
     if(p)return '<td><button class="sc '+(p.atrasado?'late':'due')+'" title="'+esc(p.tag+' · '+p.sub)+'" onclick="menuAviso(event,'+js+')">!</button></td>';
-    return '<td><button class="sc" title="'+esc(c.t)+'" onclick="toggleCheck('+js+')">·</button></td>';
+    // Los avisos abren sus opciones aunque hoy no toquen (23-12-2026): antes el círculo
+    // vacío se marcaba de inmediato. Comanda y En producción no llevan mensaje: se marcan.
+    var esAviso=AVISOS.some(function(a){return a.id===c.id;});
+    return '<td><button class="sc" title="'+esc(c.t)+'" onclick="'+(esAviso?'menuAviso(event,':'toggleCheck(')+js+')">·</button></td>';
   }).join('');
   var env='<span style="color:var(--text-3)">—</span>';
   if(o.dia_envio){
@@ -29448,10 +29454,21 @@ async function marcarSalio(numStr,si){
     showToast('No se pudo guardar #'+numStr+': '+e.message,true);
   }
 }
-// Menú del "!": lo mismo que ofrecía el tablero, pero pegado a la celda.
+// Opciones de un aviso, pegadas a su círculo: WhatsApp con el mensaje listo, «Ya avisé» y
+// «Cambiar fecha» (mientras el pedido no haya salido). Si hoy no toca, el mensaje es el mismo.
+function _avisoDe(numStr,avisoId){
+  var p=(segPend[numStr]||{})[avisoId];if(p)return p;
+  var o=orders.find(function(x){return String(x.num||'')===numStr;}),a=AVISOS.find(function(x){return x.id===avisoId;});
+  if(!o||!a)return null;
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  var env=fechaEnvioPedido(o),of=avisoId==='comprobante'?_ofStarken(o):'';
+  return{numStr:numStr,nombre:((o.nombre||'')+' '+(o.apellido||'')).trim(),avisoId:avisoId,atrasado:false,
+    tag:of?'Avisar envío listo · OF '+of:a.tag,sub:'Hoy no toca este aviso',
+    msg:msgAviso(avisoId,o,env?Math.round((hoy-env)/86400000):0,env?env.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'}):'')};
+}
 function menuAviso(ev,numStr,avisoId){
   ev.stopPropagation();
-  var p=(segPend[numStr]||{})[avisoId];
+  var p=_avisoDe(numStr,avisoId);
   var m=document.getElementById('seg-menu');if(!m||!p)return;
   var fin=finRecords.find(function(x){return String(x.num||'')===numStr;});
   var cel=fin?String(fin.celular||'').replace(/[^0-9]/g,'').replace(/^56/,''):'';
@@ -29460,16 +29477,49 @@ function menuAviso(ev,numStr,avisoId){
     ?'<a class="btn-wa" target="_blank" href="https://wa.me/56'+cel+'?text='+encodeURIComponent(p.msg)+'" onclick="cerrarMenuAviso();marcarAviso('+js+')">Abrir WhatsApp</a>'
     :'<div class="m-sub" style="margin:0">Sin celular guardado</div>';
   var excusa=p.atrasado?'<button class="btn-ghost" style="margin:0" onclick="cerrarMenuAviso();anotarExcusa('+js+')">No avisé porque…</button>':'';
+  var o=orders.find(function(x){return String(x.num||'')===numStr;});
+  var fecha=o&&!_salioPedido(o)&&!yaRecibio(o)?'<button class="btn-ghost" style="margin:0" onclick="menuAvisoFecha(event,\''+numStr+'\')">Cambiar fecha</button>':'';
+  m.removeAttribute('data-fecha');
   m.innerHTML='<div class="m-tag">#'+esc(numStr)+' · '+esc(p.tag)+'</div><div class="m-sub">'+esc(p.nombre)+' · '+esc(p.sub)+'</div>'+
-    '<div class="m-acc">'+wa+'<button class="btn-ghost" style="margin:0" onclick="cerrarMenuAviso();marcarAviso('+js+')">✓ Ya avisé</button>'+excusa+'</div>';
+    '<div class="m-acc">'+wa+'<button class="btn-ghost" style="margin:0" onclick="cerrarMenuAviso();marcarAviso('+js+')">✓ Ya avisé</button>'+fecha+excusa+'</div>';
   m.classList.add('on');
-  var r=ev.currentTarget.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  _ubicarMenuAviso(m,ev.currentTarget.getBoundingClientRect());
+}
+function _ubicarMenuAviso(m,r){
+  var w=m.offsetWidth,h=m.offsetHeight;
   var x=Math.min(Math.max(8,r.left+r.width/2-w/2),window.innerWidth-w-8);
   var y=r.bottom+6;if(y+h>window.innerHeight-8)y=Math.max(8,r.top-h-6);
   m.style.left=x+'px';m.style.top=y+'px';
 }
-function cerrarMenuAviso(){var m=document.getElementById('seg-menu');if(m)m.classList.remove('on');}
-document.addEventListener('click',function(e){var m=document.getElementById('seg-menu');if(m&&m.classList.contains('on')&&!m.contains(e.target))cerrarMenuAviso();});
+// «Cambiar fecha» en el mismo recuadro. Guarda como «Para hoy» (dashGuardarFecha).
+function menuAvisoFecha(ev,numStr){
+  ev.stopPropagation();   // el botón desaparece al redibujar: sin esto el clic cerraría el recuadro
+  var o=orders.find(function(x){return String(x.num||'')===numStr;}),m=document.getElementById('seg-menu');if(!o||!m)return;
+  var r=m.getBoundingClientRect();
+  m.setAttribute('data-fecha',numStr);
+  m.innerHTML='<div class="m-tag">#'+esc(numStr)+' · Cambiar fecha</div><div class="m-sub">'+esc(((o.nombre||'')+' '+(o.apellido||'')).trim())+(o.dia_envio?' · fecha actual: '+esc(fechaLarga(o.dia_envio).toLowerCase()):' · sin día de envío')+'</div>'+
+    '<label class="m-fecha">Nuevo día de envío<input type="date" id="seg-fecha-in" value="'+esc(o.dia_envio||'')+'"></label>'+
+    '<div class="m-acc"><button class="btn-wa" id="seg-fecha-ok" onclick="menuAvisoGuardar(\''+numStr+'\')">Guardar fecha</button>'+
+    '<button class="btn-ghost" style="margin:0" onclick="cerrarMenuAviso(true)">Cancelar</button></div>';
+  if(r.top+m.offsetHeight>window.innerHeight-8)m.style.top=Math.max(8,window.innerHeight-m.offsetHeight-8)+'px';
+}
+async function menuAvisoGuardar(numStr){
+  var v=document.getElementById('seg-fecha-in').value,b=document.getElementById('seg-fecha-ok');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){showToast('Elige el nuevo día de envío',true);return;}
+  if(!DB_URL){showToast('Sin conexión: no se cambió la fecha',true);return;}
+  b.disabled=true;b.textContent='Guardando…';
+  await dashGuardarFecha(numStr,'seg-fecha-in');
+  var o=orders.find(function(x){return String(x.num||'')===numStr;});
+  if(o&&o.dia_envio===v)cerrarMenuAviso(true);
+  else{b.disabled=false;b.textContent='Guardar fecha';}   // no se guardó: queda abierto para reintentar
+}
+// Mientras se elige una fecha no se cierra solo (el teléfono mueve la página y la tabla se
+// redibuja cada tanto): forzar=true lo cierra igual.
+function cerrarMenuAviso(forzar){
+  var m=document.getElementById('seg-menu');if(!m||(m.hasAttribute('data-fecha')&&forzar!==true))return;
+  m.removeAttribute('data-fecha');m.classList.remove('on');
+}
+document.addEventListener('click',function(e){var m=document.getElementById('seg-menu');if(m&&m.classList.contains('on')&&!m.contains(e.target))cerrarMenuAviso(true);});
 window.addEventListener('scroll',cerrarMenuAviso,true);
 
 // ── Reporte de envíos del lunes ────────────────────────────────────────────
