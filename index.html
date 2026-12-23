@@ -1590,6 +1590,7 @@ tr.fin-no-venta:hover td { opacity:1; }
 .ini-blk { padding: 18px 0; border-bottom: 1px solid var(--z-linea); }
 /* tres números */
 .ini-tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--z-linea); }
+.ini-tres.cuatro { grid-template-columns: repeat(4,1fr); }
 .ini-n { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--z-linea); border-radius: 4px; padding: 14px 16px; color: inherit; min-width: 0; }
 .ini-n:hover { border-color: var(--z-borde); }
 .ini-n .l { font-size: 12.5px; color: var(--z-sec); line-height: 1.3; }
@@ -1711,6 +1712,7 @@ tr.fin-no-venta:hover td { opacity:1; }
   .ini-cab { padding: 20px 0 14px; }
   .ini-h1 { font-size: 26px; }
   .ini-tres { gap: 8px; padding: 16px 0; }
+  .ini-tres.cuatro { grid-template-columns: 1fr 1fr; }
   .ini-n { padding: 10px; }
   .ini-n .l, .ini-n .s { font-size: 11.5px; }
   .ini-n .v { font-size: 18px; }
@@ -26943,7 +26945,8 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
 
 <!-- INICIO (rediseño 06-11-2026, boceto A «Para hoy»). Una pregunta por bloque,
      en orden de urgencia: qué se hace hoy, cómo va el mes, cuánto se vendió.
-     Lo que es plata (.dash-money) no se dibuja para el vendedor. -->
+     Lo que es plata de la empresa (.dash-money) no se dibuja para el vendedor:
+     él ve lo suyo, sus ventas del mes y las últimas (23-12-2026). -->
 <div class="page active" id="page-dash">
 <div class="main">
   <div class="ini-cab">
@@ -26953,10 +26956,10 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
   <div class="ini-tres" id="dash-tres"></div>
   <div class="ini-cols">
     <section class="ini-blk" id="dash-para"></section>
-    <div class="ini-der dash-money">
+    <div class="ini-der">
       <section class="ini-blk" id="dash-ultimas"></section>
-      <section class="ini-blk" id="dash-meta"></section>
-      <section class="ini-blk">
+      <section class="ini-blk dash-money" id="dash-meta"></section>
+      <section class="ini-blk dash-money">
         <div class="ini-h">Ventas por mes</div>
         <div id="dash-grafico"></div>
       </section>
@@ -28472,7 +28475,7 @@ window.addEventListener('unhandledrejection',function(ev){
   registrarErrorCliente('Promesa rechazada: '+((r&&r.message)||String(r)),r&&r.stack,null);
 });
 var sesion=null; try{sesion=JSON.parse(localStorage.getItem(SESION_KEY)||'null');}catch(e){sesion=null;}
-var usuarioEmail='',usuarioRol='',usuarioDueno=false;
+var usuarioEmail='',usuarioNombre='',usuarioRol='',usuarioDueno=false;
 // «Ver como César» (22-12-2026): el administrador mira la app con el rol de vendedor, solo en
 // esta pestaña (sessionStorage). Quita permisos en pantalla, nunca
 // agrega: la cuenta sigue siendo la suya, así que lo que se marque queda guardado de verdad.
@@ -28736,6 +28739,7 @@ async function cargarPermisos(){
   usuarioEmail=(sesion&&sesion.user&&sesion.user.email)||'';
   var r=await sbJson(SB_URL+'/rest/v1/gestion_usuarios?select=rol,nombre&email=eq.'+encodeURIComponent(usuarioEmail));
   usuarioRol=(r&&r.length)?r[0].rol:'';
+  usuarioNombre=(r&&r.length&&r[0].nombre)||'';
   if(!usuarioRol)throw new Error('Tu cuenta no tiene acceso asignado. Pedile al administrador que te habilite.');
   // «Mi día» es solo de la cuenta dueña (0031). Consulta aparte: si la columna todavía
   // no existe, el login sigue funcionando y Mi día queda oculto.
@@ -29036,9 +29040,10 @@ function avisosPendientes(){
       if(a.id==='recibido'&&yaRecibio(o))return;
       if(a.id==='resena'&&!yaRecibio(o))return;
       // Con la OF emitida el pedido ya está despachado: el aviso aparece aunque la
-      // fecha de envío anotada sea posterior.
+      // fecha de envío anotada sea posterior. Salvo que se haya corrido el envío con
+      // la OF ya emitida (of_espera): el bulto no salió, el aviso espera ese día.
       var _of=a.id==='comprobante'?_ofStarken(o):'';
-      if(dRel<a.abre&&!_of)return;
+      if(dRel<a.abre&&(!_of||(o.of_espera&&o.of_espera===o.dia_envio)))return;
       var atrasado=dRel>a.vence;
       if(dRel>a.vence+AVISO_CADUCA_DIAS){caducados[String(o.num||'')]=true;return;}
       var excusa=(o.excusas||{})[a.id];
@@ -40098,12 +40103,12 @@ var dashFechaAbierta=null;   // pedido con el selector de «Cambiar fecha» abie
 // cambio de fecha, los tres avisos previos al envío y las de despacho. «Enviar
 // el comprobante» también, pero solo sin OF (11-12-2026): aparece porque llegó
 // el día de envío, no porque haya salido, y si el pedido se corrió hay que poder
-// moverlo desde acá. Con OF («envío listo») ya salió: ahí no.
-var _DASH_AVISOS_FECHA={cambio:1,aviso_sem:1,aviso_lun:1,aviso_dia:1};
+// moverlo desde acá. Desde el 23-12-2026 también con OF («envío listo»): la orden
+// puede estar emitida y el bulto seguir en el taller.
+var _DASH_AVISOS_FECHA={cambio:1,aviso_sem:1,aviso_lun:1,aviso_dia:1,comprobante:1};
 function _dashPuedeFecha(it){
   if(it.tipo==='despachar')return true;
   if(it.acc!=='escribir')return false;
-  if(it.avisoId==='comprobante')return !_ofStarken(it.num);
   return !!_DASH_AVISOS_FECHA[it.avisoId];
 }
 function _dashFila(it){
@@ -40206,6 +40211,8 @@ async function dashGuardarFecha(numStr,inId){
   var checks=Object.assign({},ch0);
   if(prev)avisosQueReabre(prev,nuevo).forEach(function(id){checks[id]=false;});
   var patch={num:String(numStr),dia_envio:nuevo,semana:sem,checks:checks};
+  // Con la OF ya emitida, «envío listo» espera hasta el nuevo día (ver avisosPendientes).
+  if(_ofStarken(o))patch.of_espera=nuevo;
   if(conoce&&conoce!==nuevo){checks.cambio=false;patch.cambio_fecha={anterior:conoce,nueva:nuevo,fecha:todayStr};}
   else checks.cambio=true;   // volvió a la fecha que el cliente ya tenía: no hay nada que contarle
   var btn=document.getElementById('dash-fecha-ok');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
@@ -40302,9 +40309,19 @@ function _diaCortoIni(iso,conDia){
   var d=new Date(iso+'T12:00:00');
   return(conDia?SEMANAS_ES_D[d.getDay()].slice(0,3)+' ':'')+d.getDate()+' '+MESES_LARGO_D[d.getMonth()].slice(0,3);
 }
-function _ultimasVentas(){
+// Las ventas de quien entró como vendedor (23-12-2026). Sale de su nombre en
+// gestion_usuarios; si no calza con ninguno de VENDEDORES no se le muestra monto.
+function _miVendedor(){
+  if(usuarioRol!=='vendedor')return'';
+  if(VER_COMO)return VENDEDOR_DEFAULT;
+  var n=_normBusca(usuarioNombre).split(/\s+/)[0];
+  return n&&VENDEDORES.find(function(v){return _normBusca(v).split(/\s+/)[0]===n;})||'';
+}
+function _ventasDe(vend){return soloVentas(finRecords).filter(function(f){return f.vendedor===vend;});}
+// vend: solo las de ese vendedor; sin él, todas.
+function _ultimasVentas(vend){
   var porEmitir=_celPorEmitir();
-  return soloVentas(finRecords).filter(function(f){return/^\d+$/.test(String(f.num||''));})
+  return(vend?_ventasDe(vend):soloVentas(finRecords)).filter(function(f){return/^\d+$/.test(String(f.num||''));})
     .sort(function(a,b){return Number(b.num)-Number(a.num);}).slice(0,ULT_MAX)
     .map(function(f){
       var n=String(f.num),p=_prodDe(n)||{};
@@ -40335,19 +40352,21 @@ function _ultDoc(v,clsEmitir,clsVer){
 }
 function renderUltimas(){
   var el=document.getElementById('dash-ultimas');if(!el)return;
-  if(usuarioRol!=='admin'){el.innerHTML='';return;}
-  var lista=_ultimasVentas();
+  var admin=usuarioRol==='admin',vend=_miVendedor();
+  if(!admin&&(!vend||!finLectura)){el.innerHTML='';return;}
+  var lista=_ultimasVentas(vend);
   var filas=lista.map(function(v){
-    var d=v.doc?_ultDoc(v,'ini-acc pri','ini-acc'):null;
+    var d=admin&&v.doc?_ultDoc(v,'ini-acc pri','ini-acc'):null;
     return'<div class="ini-ult"><button type="button" class="ini-ult-v" onclick="abrirFichaPedido('+_celQ(v.num)+')">'+
         '<span class="t"><span class="n"><small>#'+esc(v.num)+'</small>'+esc(v.nombre)+'</span>'+
         '<span class="d">'+esc(v.prod)+'</span><span class="d">'+esc(v.fechas)+'</span></span>'+
         '<span class="m">'+fmtCLP(v.total)+'</span></button>'+
       (d&&!_app2On()?'<div class="ini-ult-doc"><span>'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
   }).join('');
-  el.innerHTML='<div class="ini-h">Últimas ventas <span>'+_ultSinDoc(lista)+'</span></div>'+
+  el.innerHTML='<div class="ini-h">'+(admin?'Últimas ventas <span>'+_ultSinDoc(lista)+'</span>':'Tus últimas ventas')+'</div>'+
     '<div class="ini-lista">'+(filas||'<div class="ini-vacio">Todavía no hay ventas cargadas.</div>')+'</div>'+
-    '<button type="button" class="ini-mas" onclick="goToPage(\'fin\')">Ver todas en Finanzas</button>';
+    (admin?'<button type="button" class="ini-mas" onclick="goToPage(\'fin\')">Ver todas en Finanzas</button>'
+      :'<button type="button" class="ini-mas" onclick="_verVentasMes()">Ver el mes en Finanzas</button>');
 }
 // Lo mismo en el modo celular, con sus propias clases.
 function _celUltimas(){
@@ -40358,6 +40377,13 @@ function _celUltimas(){
       '<small>'+esc(v.prod)+'</small><small>'+esc(v.fechas)+'</small></div>'+
       (d?'<div class="c-ult-doc"><span class="c-badge">'+esc(d.txt)+'</span>'+d.bot+'</div>':'')+'</div>';
   }).join('');
+}
+// El vendedor llega a Finanzas en «Deben saldo» de todos los meses; desde «Vendiste»
+// tiene que ver las ventas del mes.
+function _verVentasMes(){
+  goToPage('fin');finMonthFilter=currentMonthName();
+  var b=document.querySelector('#page-fin .filter-btn[onclick*="\'todos\'"]');
+  if(b)setFinFilter('todos',b);else renderFin();
 }
 function renderTres(){
   var el=document.getElementById('dash-tres');if(!el)return;
@@ -40372,11 +40398,18 @@ function renderTres(){
     el.innerHTML=caja('Vendido en '+mesNom,fmtCLP(m.facMes),m.pct+' % de la meta','goToPage(\'fin\')')+
       caja('Por cobrar',fmtCLP(c.total),c.nPend+(c.nPend===1?' pedido':' pedidos'),'goToPage(\'fin\')')+cSale;
   }else{
-    // Vendedor: sin montos. Lo suyo es avisar y que lo de hoy salga.
+    // Vendedor: lo que vendió en el mes (misma cuenta que «Vendido en…» del
+    // administrador, solo con sus ventas), avisar y que lo de hoy salga.
+    var vend=_miVendedor(),cVen='';
+    if(vend&&finLectura){
+      var mes=_ventasDe(vend).filter(function(r){return extractMonthFromDate(r.fecha_creacion||r.fecha)===currentMonthName();});
+      cVen=caja('Vendiste en '+mesNom,fmtCLP(mes.reduce(function(s,r){return s+(Number(r.total)||0);},0)),mes.length+(mes.length===1?' venta':' ventas'),'_verVentasMes()');
+    }
+    el.classList.toggle('cuatro',!!cVen);
     var its=_dashItems();
     var nAv=its.filter(function(it){return it.tipo==='avisar';}).length;
     var nDe=its.filter(function(it){return it.tipo==='despachar';}).length;
-    el.innerHTML=caja('Por avisar',nAv,nAv===1?'cliente':'clientes','setDashFiltro(\'avisar\')')+
+    el.innerHTML=cVen+caja('Por avisar',nAv,nAv===1?'cliente':'clientes','setDashFiltro(\'avisar\')')+
       caja('Por despachar',nDe,nDe===1?'pedido':'pedidos','setDashFiltro(\'despachar\')')+cSale;
   }
 }
