@@ -1000,16 +1000,28 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-ph > span { font-size:12.5px;color:var(--z-sec);min-width:0; }
 .f2-ph > .f2-chip { margin-left:auto;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:99px;background:#E2E9DC;color:#38482F;white-space:nowrap; }
 .f2-ph > .f2-chip.am { background:#F6E3D5;color:var(--z-terra); }
-.f2-sec { display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 14px;padding:10px 16px;border-bottom:1px solid var(--z-linea); }
-.f2-sec > b { font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--z-sec);padding-top:5px; }
-.f2-fal > b { color:var(--z-terra); }
+/* Una fila por tema (22-12-2026): ícono, qué es y cómo va, y su botón. */
+.f2-tema { display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 12px;padding:12px 16px;border-bottom:1px solid #EFE9DE; }
+.f2-ic { width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F6E3D5;color:#8A4318; }
+.f2-ic.ok { background:#E2E9DC;color:#38482F; }
+.f2-ic svg { width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round; }
+.f2-fila { display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:8px 12px;align-items:center;min-height:36px; }
+.f2-fila + .f2-fila { margin-top:10px; }
+.f2-txt { font-size:13px;overflow-wrap:anywhere; }
+.f2-txt b { display:block;font-weight:600; }
+.f2-txt small { display:block;font-size:12px;color:var(--z-sec); }
+.f2-txt small em { font-style:normal;color:var(--z-rojo); }
+.f2-bar { height:5px;border-radius:9px;background:#E9E2D5;margin-top:6px;max-width:260px;overflow:hidden; }
+.f2-bar span { display:block;height:5px;background:#48593C; }
+.f2-bts { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px; }
+.f2-bts .f2-b { height:36px;padding:0 4px; }
+.f2-bts .f2-b.p { background:#A65722;border-color:#A65722; }
+.f2-tema .f2-ed { margin:10px 0 0; }
 .f2-ln { display:flex;align-items:center;gap:10px;padding:3px 0;font-size:13px; }
 .f2-ln .d { flex:1;min-width:0;overflow-wrap:anywhere; }
 .f2-ln .d b { font-weight:600; }
-.f2-ya .f2-ln { font-size:12.5px;color:var(--z-sec);padding:2px 0; }
-.f2-ya .f2-ln .d b { color:var(--z-tinta); }
 .f2-link { border:0;background:none;padding:0;font:12px 'Poppins',sans-serif;color:var(--z-verde);text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap; }
-.f2-pie { display:flex;flex-wrap:wrap;gap:20px;padding:8px 16px 9px 126px;background:#FAF7F1; }
+.f2-pie { display:flex;flex-wrap:wrap;gap:20px;padding:10px 16px;background:#FAF7F1; }
 .f2-lat { background:#fff;border:1px solid var(--z-linea);border-radius:12px;padding:10px 14px;margin-bottom:9px;font-size:13px; }
 .f2-lat h5 { display:flex;justify-content:space-between;align-items:center;margin:0 0 5px;font:600 10.5px 'Poppins',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--z-sec); }
 .f2-lat h5 .f2-link { text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:500; }
@@ -1033,9 +1045,9 @@ body.f2-on .modal-bg { z-index:230; }
   .f2-volver { font-size:14px;padding:8px 0; }
   .f2-cab h3 { font-size:21px; }
   .f2-cab .f2-b { width:100%;padding:11px; }
-  .f2-sec { grid-template-columns:minmax(0,1fr); }
-  .f2-sec > b { padding:0 0 3px; }
-  .f2-pie { padding-left:16px; }
+  .f2-fila { grid-template-columns:minmax(0,1fr); }
+  .f2-bts { margin-left:-46px; }   /* a todo el ancho, también bajo el ícono */
+  .f2-bts .f2-b { height:44px;font-size:14px; }
   .f2-ln { flex-wrap:wrap; }
   .f2-ln .d { flex:1 1 170px; }
   .f2-b.ch { padding:9px 12px;font-size:13px; }
@@ -39032,8 +39044,8 @@ window.addEventListener('message',function(ev){
 window.addEventListener('resize',function(){if(_paginaActiva()==='pan')_panPintar();});
 
 // ── FICHA NUEVA DEL CLIENTE (14-12-2026) ──────────────────────────────────────
-// Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido con
-// lo que falta y lo que ya está. Solo admin y con el interruptor encendido en
+// Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido, con
+// una fila por tema (lo pendiente arriba, lo listo abajo). Solo admin y con el interruptor encendido en
 // este equipo (localStorage zaru_ficha); apagado, todo sigue con la de siempre.
 var F2={num:null,ver:{},pago:null,fecha:null,aviso:{},marcando:false};
 var _f2Pend=null,_f2Av=[];
@@ -39209,39 +39221,92 @@ function _f2SaldoHoy(d){
   var env=d.s?fechaEnvioPedido(d.s):(d.p?fechaEnvioPedido({dia_envio:d.p.dia_envio,semana:d.p.envio}):null);
   return!!env&&_isoLocal(env)<=hoy;
 }
-// Lo pendiente de un pedido. Cada fila: texto, si toca hoy, sus botones y lo que
-// se despliega debajo.
-function _f2Falta(d){
+// La tarjeta va por temas (22-12-2026): cada uno sale una sola vez, lo pendiente
+// arriba y lo listo abajo. Un tema trae: ic (ícono), falta (pendiente), hoy (toca
+// hoy) y sus filas; cada fila: t (título), s (estado), b (botones), bajo (lo que se
+// despliega) y barra (avance del pago).
+function _f2Temas(d){
+  var temas=[_f2TemaDocs(d),_f2TemaPago(d),_f2TemaAviso(d),_f2TemaEnvio(d),_f2TemaTaller(d),_f2TemaPV(d)].filter(Boolean);
+  return temas.filter(function(x){return x.falta;}).concat(temas.filter(function(x){return!x.falta;}));
+}
+function _f2Falta(d){return _f2Temas(d).filter(function(x){return x.falta;});}
+function _f2TemaDocs(d){
+  var f=d.f;if(!f)return null;
   var q="'"+d.n+"'";
   var filas=d.docs.map(function(dn){
-    var clave=d.n+'_'+dn,boton;
-    var tipo=_celTipoDoc(d.f,dn).toLowerCase();
-    if(d.f['doc'+dn+'_procesando'])boton={l:'Verificar',on:'verificarFinDoc('+q+','+dn+')'};
-    else if(finEmitiendo[clave])boton={l:'Emitiendo…',on:'',off:true};
+    var boton,tipo=_celTipoDoc(f,dn).toLowerCase(),estado='Falta emitir';
+    if(f['doc'+dn+'_procesando']){boton={l:'Verificar',on:'verificarFinDoc('+q+','+dn+')'};estado='En proceso en Wasabil';}
+    else if(finEmitiendo[d.n+'_'+dn]){boton={l:'Emitiendo…',on:'',off:true};estado='Emitiendo';}
     else boton={l:'Emitir '+tipo,on:'f2Emitir('+q+','+dn+')'};
-    var proc=d.f['doc'+dn+'_procesando']?' · en proceso en Wasabil':'';
-    return{t:'<b>'+_f2DocNombre(d.f,dn)+'</b> · '+fmtCLP(_montoSugeridoDoc(d.f,dn))+proc,hoy:true,b:[boton]};
+    return{t:_f2DocNombre(f,dn),s:estado+' · '+fmtCLP(_montoSugeridoDoc(f,dn)),b:[boton]};
   });
-  if(d.saldo){
-    var cuando=d.f.cobrar_desde&&d.f.cobrar_desde>_isoLocal(new Date())?' · se cobra desde el '+esc(fechaLarga(d.f.cobrar_desde)):(d.despachado?'':' · se cobra al despachar');
-    var editando=F2.pago&&F2.pago.num===d.n;
-    filas.push({t:'<b>Saldo por cobrar</b> · '+fmtCLP(d.saldo)+cuando,hoy:_f2SaldoHoy(d),
-      b:editando?[]:[{l:'Anotar pago',on:'f2AbrirPago('+q+')'}],bajo:editando?_f2EditorPago(d):''});
-  }
-  var etq=_f2FilaEtiqueta(d);if(etq)filas.push(etq);
-  var av=_f2FilaAviso(d);if(av)filas.push(av);
-  return filas;
+  var vistos={},puestos=0;
+  [1,2,3].forEach(function(dn){
+    if(!f['doc'+dn+'_emitida'])return;
+    var regs=docRecords.filter(function(x){return String(x.num||'')===d.n&&Number(x.doc_num)===dn;});
+    // Anulado y vuelto a emitir: el que vale es el vivo.
+    var reg=regs.find(function(x){return!x.anulada;})||regs[0]||{};
+    var folio=String(f['doc'+dn+'_num']||reg.folio||''),clave=_celTipoDoc(f,dn)+'|'+folio;
+    // Un abono «incluido en la boleta» anterior no tiene folio propio.
+    if((folio&&vistos[clave])||(!folio&&puestos))return;
+    vistos[clave]=1;puestos++;
+    var pdf=f['doc'+dn+'_pdf_url']||reg.pdf_url||'';
+    filas.push({t:_celTipoDoc(f,dn)+(folio?' N° '+esc(folio):''),s:reg.anulada?'<em>Anulada</em>':'Emitida',b:pdf?[{l:'Ver',href:esc(pdf)}]:[]});
+  });
+  if(!filas.length&&_esVentaWeb(f))filas.push({t:'Boleta',s:'Venta web: la emite Shopify',b:[]});
+  return filas.length?{ic:'doc',falta:!!d.docs.length,hoy:!!d.docs.length,filas:filas}:null;
 }
-// La etiqueta se pide mientras el pedido no haya salido.
-function _f2FilaEtiqueta(d){
-  if(d.despachado||(!d.p&&!d.f))return null;
-  var q="'"+d.n+"'",of=_ofStarken(d.n),botones=[];
-  if(d.p)botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
-  if(d.f)botones.push({l:d.p?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
+function _f2TemaPago(d){
+  var f=d.f;if(!f)return null;
+  var total=Number(f.total)||0,pagado=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
+  if(!d.saldo&&!(pagado>0))return null;
+  var ultimo=f.fecha_abono3||f.fecha_abono2||f.fecha_abono1||'';
+  var s=['Pagó '+(pagado>0?fmtCLP(pagado):'$0')+' de '+(total>0?fmtCLP(total):'$0')];
+  if(pagado>total)s.push(fmtCLP(pagado-total)+' de más');
+  if(d.saldo){
+    if(f.cobrar_desde&&f.cobrar_desde>_isoLocal(new Date()))s.push('se cobra desde el '+esc(fechaLarga(f.cobrar_desde)));
+    else if(!d.despachado)s.push('se cobra al despachar');
+  }
+  if(pagado>0&&ultimo)s.push('último pago '+esc(String(ultimo).replace(/^\d{4}-(\d\d)-(\d\d)$/,'$2-$1')));
+  var editando=!!(d.saldo&&F2.pago&&F2.pago.num===d.n);
+  return{ic:'pago',falta:!!d.saldo,hoy:!!d.saldo&&_f2SaldoHoy(d),filas:[{
+    t:d.saldo?'Faltan '+fmtCLP(d.saldo):(pagado>=total?'Pagado completo':'Abonado'),s:s.join(' · '),
+    barra:total>0?Math.min(100,pagado/total*100):null,
+    b:d.saldo&&!editando?[{l:'Anotar pago',on:'f2AbrirPago(\''+d.n+'\')'}]:[],bajo:editando?_f2EditorPago(d):''}]};
+}
+// La etiqueta se pide mientras el pedido no haya salido; con la OF emitida ya está
+// lista, y los botones quedan para reimprimirla. Después es el envío.
+function _f2TemaEnvio(d){
+  var q="'"+d.n+"'",of=_ofStarken(d.n),s=[],botones=[];
+  if(!d.despachado){
+    if(d.p)botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
+    if(d.f)botones.push({l:d.p?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
+    if(!botones.length&&!of)return null;
+    s.push(of?'Starken OF '+esc(of):'Sin emitir');
+  }else{
+    s.push(d.recibido?'Recibido por el cliente':'Despachado');
+    if(of)s.push('Starken OF '+esc(of));
+  }
+  if(d.f&&Number(d.f.val_envio))s.push('envío cobrado '+fmtCLP(Number(d.f.val_envio)));
+  var falta=!d.despachado&&!of;
   var env=d.s?fechaEnvioPedido(d.s):(d.p?fechaEnvioPedido({dia_envio:d.p.dia_envio,semana:d.p.envio}):null);
   var cerca=(d.p&&d.p.estado==='Listo')||(!!env&&_isoLocal(env)<=_isoLocal(_sumarDias(new Date(),2)));
-  var dato=of?' · OF '+esc(of)+' emitida':(d.f&&Number(d.f.val_envio)?' · envío cobrado '+fmtCLP(Number(d.f.val_envio)):'');
-  return{t:'<b>Etiqueta de envío</b>'+dato,hoy:cerca,b:botones};
+  return{ic:'envio',falta:falta,hoy:falta&&cerca,filas:[{t:d.despachado?'Envío':'Etiqueta de envío',s:s.join(' · '),b:botones}]};
+}
+function _f2TemaTaller(d){
+  var p=d.p;if(!p)return null;
+  var piezas=(p.lineas||[]).filter(function(l){return!l._vacia;});
+  var marca=piezas.length===1?_cmdBadge(p,piezas[0],false):'';
+  return{ic:'taller',filas:[{t:'Taller',
+    s:esc(p.estado||'En taller')+(p.envio?' · '+esc(_titMay(String(p.envio).replace(/^SEMANA\s+/i,'semana '))):'')+marca,
+    b:piezas.length?[{l:'Ver comanda',on:'f2Comanda(\''+d.n+'\')'}]:[]}]};
+}
+function _f2TemaPV(d){
+  var casos=_f2Casos(d.n);if(!casos.length)return null;
+  casos=casos.filter(function(c){return c.estado!=='cerrado';}).concat(casos.filter(function(c){return c.estado==='cerrado';}));
+  return{ic:'pv',falta:casos[0].estado!=='cerrado',filas:casos.map(function(c){
+    return{t:'Post venta · caso '+esc(c.id),s:esc(_pvEstadoTxt(c.estado)),b:[{l:'Ver caso',on:'abrirCasoPV('+Number(c.id)+')'}]};
+  })};
 }
 // El aviso que sigue en la cadena: el del cambio de fecha primero; si no, el
 // comprobante; si no, el primero de la cadena que todavía está a tiempo; y si
@@ -39263,18 +39328,24 @@ function _f2AvisoSiguiente(d){
 }
 // El aviso nunca se marca solo: el botón abre WhatsApp con el mensaje y la fila
 // pregunta si se envió.
-function _f2FilaAviso(d){
-  var a=_f2AvisoSiguiente(d);if(!a)return null;
-  var q="'"+d.n+"'",qa="'"+a.avisoId+"'",nombre=F2_AVISO[a.avisoId][0];
+function _f2TemaAviso(d){
+  var a=_f2AvisoSiguiente(d);
+  var hechos=[['aviso_sem','en producción'],['aviso_lun','semana de envío'],['aviso_dia','día previo'],['comprobante','comprobante'],['recibido','recibido']]
+    .filter(function(x){return d.ck[x[0]];}).map(function(x){return x[1];}).join(', ');
+  if(!a)return hechos?{ic:'aviso',filas:[{t:'Avisos',s:'Hechos: '+hechos,b:[]}]}:null;
+  var q="'"+d.n+"'",qa="'"+a.avisoId+"'",nombre=F2_AVISO[a.avisoId][0],fila;
+  var ya=hechos?' · ya van: '+hechos:'';
   if(F2.aviso[d.n]===a.avisoId){
-    return{t:'<b>¿Lo enviaste?</b> · '+nombre.toLowerCase(),hoy:true,
+    fila={t:'¿Lo enviaste?',s:nombre,
       b:[{l:'Sí, marcar',on:'f2Marcar('+q+','+qa+')',off:F2.marcando},{l:'Todavía no',on:'f2NoAviso('+q+')',off:F2.marcando}]};
+  }else{
+    var cuando=a.avisoId==='cambio'?a.sub:(a.atrasado||a.falta>0?a.sub:'Toca hoy');
+    var cel=_celDePedido(d.n)||_fcDatosCliente(d.n).celular;
+    if(!/^\d{9}$/.test(cel))fila={t:nombre,s:esc(cuando)+' · <em>falta el celular</em>'+ya,b:d.f?[{l:'Corregir',on:'f2Editar('+q+')'}]:[]};
+    else fila={t:nombre,s:esc(cuando)+ya,
+      b:[{l:'Avisar por WhatsApp',href:'https://wa.me/56'+cel+'?text='+encodeURIComponent(a.msg),on:'f2Aviso('+q+','+qa+')'}]};
   }
-  var cuando=a.avisoId==='cambio'?a.sub:(a.atrasado?a.sub.toLowerCase():(a.falta<=0?'toca hoy':a.sub.toLowerCase()));
-  var cel=_celDePedido(d.n)||_fcDatosCliente(d.n).celular;
-  if(!/^\d{9}$/.test(cel))return{t:'<b>'+nombre+'</b> · '+esc(cuando)+' · falta el celular',hoy:true,b:d.f?[{l:'Corregir',on:'f2Editar('+q+')'}]:[]};
-  return{t:'<b>'+nombre+'</b> · '+esc(cuando),hoy:true,
-    b:[{l:'Avisar por WhatsApp',href:'https://wa.me/56'+cel+'?text='+encodeURIComponent(a.msg),on:'f2Aviso('+q+','+qa+')'}]};
+  return{ic:'aviso',falta:true,hoy:true,filas:[fila]};
 }
 function f2Aviso(numStr,avisoId){
   F2.aviso[numStr]=avisoId;
@@ -39318,17 +39389,30 @@ async function f2GuardarFecha(numStr){
   if(F2.fecha===x&&o&&o.dia_envio===nuevo)F2.fecha=null;
   f2Render();
 }
-// La primera fila que toca hoy lleva el botón destacado.
-function _f2Filas(filas){
-  var puesto=false;
-  return filas.map(function(x){
-    var primero=!puesto&&x.hoy&&(x.b||[]).length;if(primero)puesto=true;
-    var bots=(x.b||[]).map(function(b,i){
-      var clase='f2-b ch'+(primero&&i===0?' p':'');
-      if(b.href)return'<a class="'+clase+'" href="'+b.href+'" target="_blank" rel="noopener" onclick="'+b.on+'">'+b.l+'</a>';
-      return'<button type="button" class="'+clase+'"'+(b.off?' disabled':'')+' onclick="'+b.on+'">'+b.l+'</button>';
+var F2_IC={
+  doc:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  pago:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
+  aviso:'<path d="M5 5h14v10H9l-4 4z"/>',
+  envio:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  taller:'<path d="M14 6l4 4M4 20l9-9M12 4l8 8-3 3-8-8z"/>',
+  pv:'<path d="M4 9h11a5 5 0 0 1 0 10H9"/><path d="M8 5L4 9l4 4"/>'};
+// Un solo botón destacado por tarjeta: lo primero que toca hoy. Con un editor
+// abierto, el destacado es su «Guardar».
+function _f2Filas(d,temas){
+  var puesto=!!((F2.pago&&F2.pago.num===d.n)||(F2.fecha&&F2.fecha.num===d.n));
+  return temas.map(function(x){
+    var filas=x.filas.map(function(l){
+      var primero=!puesto&&x.hoy&&l.b.length&&!l.b[0].off;if(primero)puesto=true;
+      var bots=l.b.map(function(b,i){
+        var clase='f2-b'+(primero&&i===0?' p':'');
+        if(b.href)return'<a class="'+clase+'" href="'+b.href+'" target="_blank" rel="noopener"'+(b.on?' onclick="'+b.on+'"':'')+'>'+b.l+'</a>';
+        return'<button type="button" class="'+clase+'"'+(b.off?' disabled':'')+' onclick="'+b.on+'">'+b.l+'</button>';
+      }).join('');
+      var barra=l.barra==null?'':'<div class="f2-bar"><span style="width:'+l.barra.toFixed(1)+'%"></span></div>';
+      return'<div class="f2-fila"><div class="f2-txt"><b>'+l.t+'</b><small>'+l.s+'</small>'+barra+'</div>'+
+        (bots?'<div class="f2-bts">'+bots+'</div>':'')+'</div>'+(l.bajo||'');
     }).join('');
-    return _f2Ln(x.t,bots)+(x.bajo||'');
+    return'<div class="f2-tema"><span class="f2-ic'+(x.falta?'':' ok')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+F2_IC[x.ic]+'</svg></span><div>'+filas+'</div></div>';
   }).join('');
 }
 function _f2EditorPago(d){
@@ -39382,61 +39466,15 @@ function _f2Refrescar(){
     f2Render();
   },60);
 }
-function _f2YaEsta(d){
-  var f=d.f,p=d.p,filas=[];
-  if(f){
-    var total=Number(f.total)||0,pagado=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
-    var cuando=f.fecha_abono3||f.fecha_abono2||f.fecha_abono1||'';
-    if(pagado>0){
-      var txt=pagado>=total?'<b>Pagado completo</b> · '+fmtCLP(total):'<b>Abonado</b> · '+fmtCLP(pagado)+' de '+fmtCLP(total);
-      if(pagado>total)txt+=' · '+fmtCLP(pagado-total)+' de más';
-      if(cuando)txt+=' · '+esc(cuando);
-      filas.push(_f2Ln(txt));
-    }
-    var vistos={},puestos=0;
-    [1,2,3].forEach(function(dn){
-      if(!f['doc'+dn+'_emitida'])return;
-      var reg=docRecords.find(function(x){return String(x.num||'')===d.n&&Number(x.doc_num)===dn;})||{};
-      var folio=String(f['doc'+dn+'_num']||reg.folio||''),clave=_celTipoDoc(f,dn)+'|'+folio;
-      // Un abono «incluido en la boleta» anterior no tiene folio propio.
-      if((folio&&vistos[clave])||(!folio&&puestos))return;
-      vistos[clave]=1;puestos++;
-      var pdf=f['doc'+dn+'_pdf_url']||reg.pdf_url||'';
-      var nombre='<b>'+_celTipoDoc(f,dn)+'</b>'+(folio?' N° '+esc(folio):' emitida')+(reg.anulada?' · anulada':'');
-      filas.push(_f2Ln(nombre,pdf?'<a class="f2-link" href="'+esc(pdf)+'" target="_blank" rel="noopener">Ver</a>':''));
-    });
-  }
-  if(p){
-    var piezas=(p.lineas||[]).filter(function(l){return!l._vacia;});
-    var marca=piezas.length===1?_cmdBadge(p,piezas[0],false):'';
-    filas.push(_f2Ln('<b>Taller</b> · '+esc(p.estado||'En taller')+(p.envio?' · '+esc(_titMay(String(p.envio).replace(/^SEMANA\s+/i,'semana '))):'')+marca,
-      piezas.length?'<button type="button" class="f2-link" onclick="f2Comanda(\''+d.n+'\')">Comanda</button>':''));
-  }
-  var avisos=[['aviso_sem','en producción'],['aviso_lun','semana de envío'],['aviso_dia','día previo'],['comprobante','comprobante'],['recibido','recibido']]
-    .filter(function(a){return d.ck[a[0]];}).map(function(a){return a[1];});
-  if(avisos.length)filas.push(_f2Ln('<b>Avisos</b> · '+avisos.join(', ')));
-  var of=_ofStarken(d.n),envio=[];
-  if(d.despachado)envio.push(d.recibido?'recibido por el cliente':'despachado');
-  if(of)envio.push('OF Starken '+esc(of));
-  if(f&&Number(f.val_envio))envio.push('envío cobrado '+fmtCLP(Number(f.val_envio)));
-  if(envio.length)filas.push(_f2Ln('<b>Envío</b> · '+envio.join(' · ')));
-  _f2Casos(d.n).forEach(function(c){
-    filas.push(_f2Ln('<b>Post venta</b> · caso '+esc(c.id)+' · '+esc(_pvEstadoTxt(c.estado))));
-  });
-  return filas;
-}
 function _f2Tarjeta(d){
-  var falta=_f2Falta(d),ya=_f2YaEsta(d);
   var cambiar=(d.s&&!d.despachado)?'<button type="button" class="f2-b ch" onclick="f2AbrirFecha(\''+d.n+'\')">Cambiar fecha</button>':'';
   var cab='<div class="f2-ph"><b>#'+esc(d.n)+'</b><span>'+esc(_f2Producto(d))+(d.tipo!=='VENTA'?' · '+esc(_titMay(d.tipo)):'')+'</span>'+_f2Chip(d)+cambiar+'</div>'+
     (cambiar&&F2.fecha&&F2.fecha.num===d.n?_f2EditorFecha(d):'');
-  var secFalta='<div class="f2-sec f2-fal"><b>Falta</b><div>'+(falta.length?_f2Filas(falta):_f2Ln('Nada pendiente'))+'</div></div>';
-  var secYa=ya.length?'<div class="f2-sec f2-ya"><b>Ya está</b><div>'+ya.join('')+'</div></div>':'';
   var abierto=_f2Casos(d.n).some(function(c){return c.estado!=='cerrado';});
   var pie='<div class="f2-pie">'+
     (d.f?'<button type="button" class="f2-link" onclick="f2Editar(\''+d.n+'\')">Corregir el pedido</button>':'')+
     '<button type="button" class="f2-link" onclick="f2PostVenta(\''+d.n+'\')">'+(abierto?'Ver post venta':'Abrir post venta')+'</button></div>';
-  return'<div class="f2-ped">'+cab+secFalta+secYa+pie+'</div>';
+  return'<div class="f2-ped">'+cab+_f2Filas(d,_f2Temas(d))+pie+'</div>';
 }
 function f2Render(){_f2CotRepintar(_f2Pintar);}
 function _f2Pintar(){
