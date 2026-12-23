@@ -1029,6 +1029,8 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-tip { font-size:11.5px;color:var(--z-sec);margin-top:3px; }
 /* Cotizaciones en la ficha y en el buscador (22-12-2026) */
 .f2-cot { padding:6px 0;border-top:1px solid var(--z-linea); }
+.f2-cot > .f2-link { display:block;padding:5px 0 3px;font-weight:600; }
+.f2-ped + .f2-lat { margin-top:10px; }
 .f2-ce { font-weight:600;margin-left:6px; } .f2-ce.a { color:var(--z-terra); } .f2-ce.g { color:var(--z-verde); }
 .f2-cseg { padding-bottom:9px;font-size:12.5px; } .f2-cseg .f2-b { margin-top:7px;text-decoration:none; }
 .f2-cent { display:flex;flex-direction:column;gap:7px;margin-top:8px; }
@@ -1619,6 +1621,11 @@ tr.fin-no-venta:hover td { opacity:1; }
 .pan-lk { display: flex; gap: 18px; font-size: 13px; white-space: nowrap; }
 .pan-lk a { color: var(--z-sec); text-underline-offset: 3px; }
 .pan-cuerpo { flex: 1; min-height: 0; display: flex; }
+#pan-ventas { flex-shrink: 0; max-height: 34vh; overflow-y: auto; padding: 0 32px; background: #EEF3EA; border-bottom: 1px solid var(--z-linea); font-size: 13.5px; }
+.pan-vta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.pan-vta + .pan-vta { border-top: 1px solid var(--z-linea); }
+.pan-vta span { min-width: 0; overflow-wrap: anywhere; }
+.pan-vta button { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 1px solid #A65722; border-radius: 8px; background: #A65722; color: #fff; font-size: 13px; font-weight: 500; }
 #pan-marco { flex: 1; min-width: 0; }
 #pan-marco iframe { display: block; width: 100%; height: 100%; border: 0; }
 #pan-hoy { display: none; overflow-y: auto; }
@@ -1637,6 +1644,8 @@ tr.fin-no-venta:hover td { opacity:1; }
 @media (max-width: 768px) {
   #page-pan.active { height: calc(100dvh - 115px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .pan-cab { padding: 6px 8px; }
+  #pan-ventas { padding: 0 12px; }
+  .pan-vta button { min-height: 44px; }
   .pan-seg { flex: 1; }
   .pan-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; min-height: 44px; font-size: 13px; }
   .pan-lk { display: none; }
@@ -26938,6 +26947,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     </div>
     <div class="pan-lk"><a id="pan-cotizar" target="_blank" rel="noopener">Nueva cotización</a><a id="pan-todo" target="_blank" rel="noopener">Panel completo</a></div>
   </div>
+  <div id="pan-ventas" hidden></div>
   <div class="pan-cuerpo"><section id="pan-hoy" aria-label="Para hoy"></section><div id="pan-marco"></div></div>
 </div>
 
@@ -30324,6 +30334,7 @@ async function confirmOrder(){
     try{await sbUpdate('ventas_por_cargar',o._vpc_id,{estado:'cargada',pedido_num:numStr});}
     catch(e){console.error('ventas_por_cargar',e);showToast('⚠️ El pedido se guardó, pero la ficha del Cotizador sigue en «Por cargar»: '+String(e.message||e).slice(0,80),true);}
     vpcCargar();
+    _panDecir({tipo:'cargada'});   // el panel anota el N° de pedido en la cotización
   }
   prodPending=null;document.getElementById('prev').classList.remove('on');document.getElementById('fi').value='';vpcNotaFicha(null);
   renderProd();updateProdStats();renderFin();renderPixel();renderCost();
@@ -30332,6 +30343,7 @@ async function confirmOrder(){
   // muestrario o una devolución no se facturan al alta. Se abre el panel de
   // revisión, que NO emite: la emisión sigue siendo un clic aparte.
   if(tipoSel==='VENTA'&&(Number(abono)||0)>0)setTimeout(function(){prepararDocumento(numStr);},400);
+  else if(o._vpc_id&&_f2Puede())f2Abrir(numStr);   // vino de una cotización: sigue en la ficha del cliente
 }
 function cancelPrev(){prodPending=null;document.getElementById('prev').classList.remove('on');document.getElementById('fi').value='';vpcNotaFicha(null);}
 
@@ -30345,10 +30357,12 @@ function cancelPrev(){prodPending=null;document.getElementById('prev').classList
 // pagó. Se marca cuando llega la plata.
 var VPC=[];
 async function vpcCargar(){
-  if(usuarioRol!=='admin'){VPC=[];vpcPintar();return;}
+  if(usuarioRol!=='admin'){VPC=[];vpcPintar();_panVentas();return;}
   try{VPC=await sbGet('ventas_por_cargar','select=*&estado=eq.por_cargar&order=recibida_at.asc');}
   catch(e){console.error('ventas_por_cargar',e);VPC=[];}
   vpcPintar();
+  _panVentas();
+  if(F2.num||F2.per)f2Render();
 }
 function _vpcFecha(iso){if(!iso)return'';var d=new Date(iso);return d.getDate()+'/'+(d.getMonth()+1);}
 function vpcPintar(){
@@ -38955,7 +38969,7 @@ function renderFichaCliente(){
 // muda a esta página mientras está abierta. Solo admin y con el interruptor encendido en
 // este equipo (localStorage zaru_panel); apagado, no se crea el marco ni cambia nada.
 var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
-var PAN={v:'seg',adentro:'seg',cli:'',seg:null,wa:null};
+var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null};
 function _panPref(){try{return localStorage.getItem('zaru_panel')==='1';}catch(e){return false;}}
 function _panPuede(){return !EMBED&&usuarioRol==='admin'&&_panPref();}
 function _panMarco(){return document.querySelector('#pan-marco iframe');}
@@ -39001,15 +39015,15 @@ function _panPagina(p){
       document.getElementById('pan-marco').appendChild(f);
     }
     _panPintar();
-    if(DB_URL)Promise.all([loadFin(),loadProd()]).then(renderPara);else renderPara();
+    if(DB_URL)Promise.all([loadFin(),loadProd()]).then(renderPara);else renderPara();   // loadProd trae también las ventas por cargar
   }else if(para.parentNode!==cols)cols.insertBefore(para,cols.firstChild);
   _panDecir({tipo:'visible',visible:p==='pan'});
 }
-function panIr(v,cli){
+function panIr(v,cli,ficha){
   if(!_panPuede())return;
-  PAN.v=v;PAN.adentro=v==='seg'?'seg':'wa';PAN.cli=cli||'';
+  PAN.v=v;PAN.adentro=v==='seg'?'seg':'wa';PAN.cli=cli||'';PAN.ficha=!!ficha;
   if(_paginaActiva()!=='pan')goToPage('pan');else _panPintar();
-  _panDecir({tipo:'ver',vista:PAN.adentro,cli:PAN.cli});
+  _panDecir({tipo:'ver',vista:PAN.adentro,cli:PAN.cli,ficha:PAN.ficha});
 }
 function _panPintar(){
   document.getElementById('page-pan').setAttribute('data-v',PAN.v);
@@ -39032,8 +39046,10 @@ window.addEventListener('message',function(ev){
   if(!f||ev.origin!==PAN_ORIGEN||ev.source!==f.contentWindow||!d||d.app!=='zaru-seg')return;
   if(d.tipo==='listo'){       // recién cargó: se le dice qué mostrar y qué ya está en «Para hoy»
     _panDecir({tipo:'visible',visible:_paginaActiva()==='pan'});
-    _panDecir({tipo:'ver',vista:PAN.adentro==='wa'?'wa':'seg',cli:PAN.cli||''});
-    PAN.cli='';_panLista();
+    _panDecir({tipo:'ver',vista:PAN.adentro==='wa'?'wa':'seg',cli:PAN.cli||'',ficha:PAN.ficha});
+    PAN.cli='';PAN.ficha=false;_panLista();
+  }else if(d.tipo==='venta'){       // un cliente confirmó su ficha de venta: queda por cargar
+    vpcCargar();
   }else if(d.tipo==='numeros'){
     PAN.seg=Number(d.seg)||0;PAN.wa=d.wa===null?null:Number(d.wa)||0;
     var a=d.vista==='seg'||d.vista==='wa'?d.vista:'otra';
@@ -39097,6 +39113,7 @@ function f2Abrir(numStr){
   // Se releen sus pedidos; los documentos y la post venta no siempre están cargados.
   var tareas=_fcDatosCliente(numStr).lista.map(_f2Releer).concat([loadDocumentos()]);
   if(!pvCargado)tareas.push(loadPostventa());
+  if(DB_URL)vpcCargar();
   Promise.all(tareas).then(function(){if(F2.num===numStr)f2Render();});
 }
 function f2Cerrar(){
@@ -39506,6 +39523,7 @@ function _f2Pintar(){
     '<div class="f2-quien"><h3>'+esc(nombre)+'</h3><small>'+resumen+'</small></div>'+
     (cel?'<a class="f2-b" href="https://wa.me/56'+cel+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+'</div>';
   var tarjetas=curso.concat(antes.filter(function(d){return F2.ver[d.n];})).map(_f2Tarjeta).join('');
+  tarjetas=_f2VentasCaja()+tarjetas;
   if(!tarjetas)tarjetas='<div class="f2-lat">No tiene pedidos en curso.</div>';
   // El valor viaja en data-v: así no hay que escaparlo dentro del onclick.
   var dato=function(v,vacio){
@@ -39531,7 +39549,7 @@ function _f2Pintar(){
 var COT_URL='https://cmxqorsyxoltrakxawro.supabase.co';
 var COT_KEY='sb_publishable_Z4Bu9BnRkjiKmuCUzUGz0Q_hwxOc-Go';   // llave pública, la misma del cotizador
 var COT_SESION='zaru_sesion_coti';
-var COT_CAMPOS='id,numero,cliente,contacto,producto,total_bajo,total_alto,estado,fecha_creacion,seg_etapa,seg_proxima,seg_historial,motivo_pausa,motivo_perdida,monto_cierre,link,interesado';
+var COT_CAMPOS='id,numero,cliente,contacto,producto,total_bajo,total_alto,estado,fecha_creacion,seg_etapa,seg_proxima,seg_historial,motivo_pausa,motivo_perdida,monto_cierre,link,interesado,ficha:ficha_venta->>estado,pedido:ficha_venta->>pedido';
 var COT_PROD={cubierta:'Cubierta',mesa:'Mesa',banca:'Banca',peldano:'Peldaños',maciza:'Puerta maciza',granero:'Puerta granero',vidrios:'Puerta con vidrio',repisa:'Repisa',revestimiento:'Revestimiento',mampara:'Mampara',especial:'Cotización especial',revlibre:'Revestimiento'};
 var _cotRenueva=null;
 function _cotSesion(){try{return JSON.parse(localStorage.getItem(COT_SESION)||'null');}catch(e){return null;}}
@@ -39646,13 +39664,52 @@ function _cotFecha(v){
   return isNaN(d)||!s?'':d.toLocaleDateString('es-CL',{day:'numeric',month:'short',year:d.getFullYear()===new Date().getFullYear()?undefined:'2-digit'});
 }
 function _cotProducto(p){return String(p||'').split('+').map(function(x){return COT_PROD[x]||_titMay(x);}).join(' y ')||'Cotización';}
+// ── De cotización a pedido (etapa 3) ──
+// Un solo camino, el de siempre: la ficha de venta se arma y se confirma en el panel, llega a
+// ventas_por_cargar y se carga con la vista previa de Producción. Acá solo están los accesos.
+function f2Vender(id){panIr('seg',id,true);}
+async function f2CargarVenta(id){
+  goToPage('prod');
+  await Promise.all([loadProd(),loadFin()]);   // el N° que sigue sale de los pedidos de recién
+  await vpcCargar();
+  if(_paginaActiva()!=='prod')return;
+  if(VPC.some(function(v){return Number(v.id)===Number(id);}))vpcAbrir(id);
+  else showToast('Esa venta ya no está por cargar: puede que se haya cargado en otro equipo',true);
+}
+// Las ventas por cargar de quien está abierto en la ficha: por su cotización, celular o correo.
+function _f2Ventas(){
+  var ids=((F2.cot&&F2.cot.filas)||[]).map(function(x){return x.id;}),p=F2.per,c=p?null:_fcDatosCliente(F2.num);
+  var t8=String(p?p.tel:/^\d{9}$/.test(c.celular)?c.celular:'').slice(-8),correo=String((p?p.correo:c.email)||'').trim().toLowerCase();
+  return VPC.filter(function(v){
+    return ids.indexOf(v.cotizacion_id)>=0||(t8.length===8&&_cotTel(v.contacto).slice(-8)===t8)||(correo&&_cotCorreo(v.contacto)===correo);
+  });
+}
+function _f2VentasCaja(){
+  return _f2Ventas().map(function(v){
+    var f=v.ficha||{},que=String(f.items||'').split('\n').filter(Boolean).map(esc).join(' · ')+(f.madera?' · '+esc(f.madera):'');
+    return'<div class="f2-ped"><div class="f2-ph"><b>Venta confirmada</b><span>'+esc(v.cotizacion_num||'')+'</span><span class="f2-chip am">Por cargar</span></div>'+
+      '<div class="f2-tema"><span class="f2-ic"><svg viewBox="0 0 24 24" aria-hidden="true">'+F2_IC.doc+'</svg></span><div><div class="f2-fila"><div class="f2-txt"><b>'+fmtCLP(v.total)+'</b><small>'+que+'</small></div>'+
+      '<div class="f2-bts"><button type="button" class="f2-b p" onclick="f2CargarVenta('+Number(v.id)+')">Cargar pedido</button></div></div></div></div></div>';
+  }).join('');
+}
+// Las mismas, arriba de Seguimiento: se confirma una venta y se carga ahí mismo.
+function _panVentas(){
+  var el=document.getElementById('pan-ventas');if(!el)return;
+  el.hidden=!(_panPuede()&&VPC.length);
+  el.innerHTML=el.hidden?'':VPC.map(function(v){
+    return'<div class="pan-vta"><span><b>'+esc(v.cliente)+'</b> · '+fmtCLP(v.total)+' · venta por cargar</span><button type="button" onclick="f2CargarVenta('+Number(v.id)+')">Cargar pedido</button></div>';
+  }).join('');
+}
 function _f2CotFila(x){
   var est=x.estado||'enviada',a=Number(x.total_bajo)||0,b=Number(x.total_alto)||0;
   var valor=est==='ganado'&&Number(x.monto_cierre)?fmtCLP(Number(x.monto_cierre)):(a&&b&&a!==b?fmtCLP(a)+' a '+fmtCLP(b):fmtCLP(b||a));
   var estado=est==='ganado'?'<span class="f2-ce g">Ganada</span>':est==='perdida'?'<span class="f2-ce">Perdida'+(x.motivo_perdida?' · '+esc(x.motivo_perdida):'')+'</span>':'<span class="f2-ce a">Abierta</span>';
+  var tiene=x.pedido&&(_prodDe(x.pedido)||finRecords.some(function(r){return String(r.num||'')===String(x.pedido);}));
+  if(est==='ganado'&&tiene)estado+=' <button type="button" class="f2-link" onclick="f2Abrir('+_celQ(x.pedido)+')">Pedido '+esc(x.pedido)+'</button>';
+  var vender=est==='enviada'&&_panPuede()?'<button type="button" class="f2-link" onclick="f2Vender('+_celQ(x.id)+')">'+(x.ficha==='enviada'?'¿Confirmó la ficha de venta?':x.ficha==='borrador'?'Terminar la ficha de venta':'Vendida: armar la ficha')+'</button>':'';
   var link=/^https:\/\//.test(x.link||'')?'<a class="f2-link" href="'+esc(x.link)+'" target="_blank" rel="noopener">Ver</a>':'';
   return'<div class="f2-cot"><div class="f2-ln"><span class="d"><b>'+esc(_cotProducto(x.producto))+'</b> · '+valor+'</span>'+link+'</div>'+
-    '<div class="f2-tip">'+[esc(x.numero||''),_cotFecha(x.fecha_creacion)].filter(Boolean).join(' · ')+' '+estado+'</div></div>';
+    '<div class="f2-tip">'+[esc(x.numero||''),_cotFecha(x.fecha_creacion)].filter(Boolean).join(' · ')+' '+estado+'</div>'+vender+'</div>';
 }
 // En qué va el seguimiento, con la regla del panel: manda la cotización más nueva; si
 // ya se cerró, el cliente sigue solo por una abierta marcada como interesado.
@@ -39697,6 +39754,7 @@ function f2AbrirPersona(nombre,contacto){
   _f2CotCargar();
   var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
   f2Render();el.scrollTop=0;
+  if(DB_URL)vpcCargar();
 }
 function _f2RenderPersona(box){
   var p=F2.per,nombre=p.nombre||p.contacto||'Sin nombre';
@@ -39705,7 +39763,7 @@ function _f2RenderPersona(box){
   box.innerHTML='<div class="f2-in"><button type="button" class="f2-volver" onclick="f2Cerrar()">‹ Volver</button>'+
     '<div class="f2-cab"><div class="f2-ini">'+esc(ini)+'</div><div class="f2-quien"><h3>'+esc(nombre)+'</h3><small>Cotizó, todavía no compra</small></div>'+
     (p.tel?'<a class="f2-b" href="https://wa.me/'+p.tel+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+'</div>'+
-    '<div class="f2-dos"><div>'+_f2CotCaja()+'</div><div><div class="f2-lat"><h5>Contacto</h5>'+dato(p.contacto||'Sin contacto')+'<div class="f2-tip">Se copia al tocar el dato</div></div></div></div></div>';
+    '<div class="f2-dos"><div>'+_f2VentasCaja()+_f2CotCaja()+'</div><div><div class="f2-lat"><h5>Contacto</h5>'+dato(p.contacto||'Sin contacto')+'<div class="f2-tip">Se copia al tocar el dato</div></div></div></div></div>';
 }
 
 // ── En el buscador: los que cotizaron y no tienen pedido ──
