@@ -980,6 +980,27 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-ed { display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:4px 0 8px;padding:8px 10px;background:#FAF7F1;border:1px solid var(--z-linea);border-radius:9px; }
 .f2-ed label { display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--z-sec); }
 .f2-ed input { width:140px;padding:5px 8px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--z-tinta);font:13px 'Poppins',sans-serif; }
+.f2-pl { display:flex;justify-content:space-between;gap:12px;max-width:340px;margin-top:5px;font-size:12.5px;color:var(--z-sec); }
+.f2-txt .f2-pl b { display:inline;color:var(--z-tinta);white-space:nowrap;font-variant-numeric:tabular-nums; }
+.f2-pl.am,.f2-txt .f2-pl.am b { color:#8A4B12; }
+/* Pago confirmado (23-12-2026): carga de la venta y panel de emisión */
+.pg-caja { width:100%;max-width:520px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:4px; }
+.pg-rot { font-size:12.5px;font-weight:600;color:var(--text-2); }
+.pg-seg { display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border-md);border-radius:10px;overflow:hidden; }
+.pg-seg button { min-height:44px;border:0;background:var(--surface);color:var(--text-2);font:500 13.5px 'Inter',sans-serif;cursor:pointer; }
+.pg-seg button + button { border-left:1px solid var(--border-md); }
+.pg-seg button[aria-pressed=true] { background:var(--brand);color:#fff; }
+.pg-seg button:focus-visible { outline:3px solid var(--brand-hi);outline-offset:-3px; }
+.pg-dos { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px; }
+.pg-dos[hidden],.pg-av[hidden] { display:none; }
+.pg-dos label { display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;font-size:12px;color:var(--text-2); }
+.pg-dos input { width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--border-md);border-radius:8px;background:var(--surface);color:var(--text);font:16px 'Inter',sans-serif; }
+.pg-av { border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5; }
+.pg-av b { display:block;font-size:13.5px; }
+.pg-av.ok { background:#E2E9DC;color:#38482F; } .pg-av.am { background:#FBEBDD;color:#8A4B12; } .pg-av.ro { background:#F9E4E0;color:#8F2418; }
+#pd-pago { display:grid;grid-template-columns:minmax(0,1fr);gap:10px; }
+#pd-pie { flex-wrap:wrap; } #pd-pie .btn-pri { margin-left:auto; }
+@media (max-width:768px) { #pd-pie { flex-direction:column-reverse;align-items:stretch; } #pd-pie button,#pd-pie .btn-pri { min-height:44px;margin:0; } }
 .f2-dos { display:grid;grid-template-columns:minmax(0,1fr) 322px;gap:18px;align-items:start; }
 .f2-ped { background:#fff;border:1px solid var(--z-linea);border-radius:12px;overflow:hidden; }
 .f2-ped + .f2-ped { margin-top:10px; }
@@ -27034,10 +27055,6 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
         <label style="font-size:11px;color:var(--text-3)">Comisión</label>
         <input type="number" id="pf-vc" min="0" step="100" oninput="recalcPrevFin()" style="width:100px;padding:6px 10px;border:1px solid var(--border-md);border-radius:var(--radius);font-size:14px;background:var(--surface)">
       </div>
-      <div style="display:flex;flex-direction:column;gap:3px">
-        <label style="font-size:11px;color:var(--text-3)">Abono 1</label>
-        <input type="number" id="pf-a1" min="0" step="100" oninput="recalcPrevFin()" style="width:110px;padding:6px 10px;border:1px solid var(--border-md);border-radius:var(--radius);font-size:14px;background:var(--surface)">
-      </div>
       <div style="display:flex;flex-direction:column;gap:3px;margin-left:8px">
         <label style="font-size:11px;color:var(--text-3)">Total</label>
         <div id="pf-total" style="font-size:18px;font-weight:700;color:var(--brand);min-width:110px;line-height:1;padding:7px 0">—</div>
@@ -27045,6 +27062,20 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
       <div style="display:flex;flex-direction:column;gap:3px;margin-left:8px">
         <label style="font-size:11px;color:var(--text-3)">Neto que recibís</label>
         <div id="pf-neto" style="font-size:16px;font-weight:700;color:var(--green);min-width:110px;line-height:1;padding:8px 0">—</div>
+      </div>
+      <!-- El abono solo se anota si la plata ya entró (23-12-2026) -->
+      <div class="pg-caja">
+        <div class="pg-rot">¿Ya entró el abono?</div>
+        <input type="hidden" id="pf-pago" value="no">
+        <div class="pg-seg" role="group" aria-label="¿Ya entró el abono?">
+          <button type="button" id="pf-pago-si" onclick="pagoPrev('si')">Sí, ya entró</button>
+          <button type="button" id="pf-pago-no" onclick="pagoPrev('no')">Todavía no</button>
+        </div>
+        <div class="pg-dos" id="pf-pago-datos" hidden>
+          <label>Monto que entró<input type="number" id="pf-a1" min="0" step="1" inputmode="numeric"></label>
+          <label>Fecha del pago<input type="date" id="pf-a1-fecha"></label>
+        </div>
+        <div class="pg-av am" id="pf-pactado"></div>
       </div>
     </div>
 
@@ -29966,7 +29997,23 @@ function recalcPrevFin(){
   document.getElementById('pf-total').textContent=c.total?'$'+c.total.toLocaleString('es-CL'):'—';
   var netoEl=document.getElementById('pf-neto');
   if(netoEl)netoEl.textContent=c.total?'$'+c.neto.toLocaleString('es-CL'):'—';
+  var pacEl=document.getElementById('pf-pactado'),pct=_pctPactado();
+  if(pacEl)pacEl.innerHTML='<b>Abono pactado: '+fmtCLP(Math.round((c.total||0)*pct/100))+' ('+pct+' %)</b>Queda como «por confirmar». No cuenta como pagado.';
   if(prodPending){prodPending._finanzas=prodPending._finanzas||{};prodPending._finanzas.valor_producto=vp;prodPending._finanzas.valor_envio=ve;prodPending._finanzas.valor_comision=vc;}
+}
+// Lo pactado para partir: 70 %, salvo que la ficha del Cotizador diga otra cosa o
+// sea una venta web, que se paga entera.
+function _pctPactado(){
+  if((document.getElementById('pp-canal')||{}).value==='WEB_SHOPIFY')return 100;
+  return Number(((prodPending||{})._finanzas||{}).abono_pct)||70;
+}
+// ¿Ya entró el abono? Con «Todavía no» no se anota ningún pago (23-12-2026): lo
+// pactado escrito como abono hizo salir boletas por plata que no había entrado.
+function pagoPrev(v){
+  document.getElementById('pf-pago').value=v;
+  ['si','no'].forEach(function(x){document.getElementById('pf-pago-'+x).setAttribute('aria-pressed',String(x===v));});
+  document.getElementById('pf-pago-datos').hidden=v!=='si';
+  document.getElementById('pf-pactado').hidden=v==='si';
 }
 // Propone descuento y comisiones según la forma de pago (todo queda editable).
 function aplicarCanalPrev(){
@@ -30018,7 +30065,9 @@ function renderPrevProd(o){
   var a1=fin.abono1!=null?Number(fin.abono1):0;
   var inpA1=document.getElementById('pf-a1');
   inpA1.value=a1||'';
-  inpA1.placeholder=(vp+ve+vc)?('sugerido 70%: '+Math.round((vp+ve+vc)*0.7)):'0';
+  var inpF1=document.getElementById('pf-a1-fecha');
+  inpF1.max=fechaISO;inpF1.value=fin.abono1_fecha||o.fecha_venta||fechaISO;
+  pagoPrev(a1>0?'si':'no');
   // Documento y direcciones: arrancan en boleta, con lo que se haya detectado
   // del pantallazo. Se limpian en cada carga para no arrastrar la venta anterior.
   var cli=o._cliente||{};
@@ -30103,6 +30152,12 @@ async function confirmOrder(){
     showToast('❌ Falta «¿Cómo nos conoció?»',true);
     return;
   }
+  // Un abono se anota con su monto y su fecha, o no se anota.
+  const _pagoSi=document.getElementById('pf-pago').value==='si',_a1Fecha=document.getElementById('pf-a1-fecha').value;
+  if(_pagoSi){
+    if(!(Number(document.getElementById('pf-a1').value)>0)){showToast('❌ Falta el monto del abono que entró',true);return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(_a1Fecha)||_a1Fecha>_isoLocal(new Date())){showToast('❌ Revisa la fecha del pago: falta o es futura',true);return;}
+  }
   const yaExiste=prodOrders.some(p=>String(p.pedido||'')===numStr)||finRecords.some(r=>String(r.num||'')===numStr);
   if(yaExiste){if(!confirm('⚠️ Ya existe un pedido con el N° '+numStr+' en el sistema.\n\n¿Seguro que quieres sobreescribirlo? Si es un pedido nuevo, cambia el número arriba antes de continuar.'))return;}
   var _h=new Date(),_hoyISO=_h.getFullYear()+'-'+String(_h.getMonth()+1).padStart(2,'0')+'-'+String(_h.getDate()).padStart(2,'0');
@@ -30159,7 +30214,7 @@ async function confirmOrder(){
   const vp=Number(document.getElementById('pf-vp').value)||Number(fin.valor_producto)||0;
   const ve=Number(document.getElementById('pf-ve').value)||Number(fin.valor_envio)||0;
   const vc=Number(document.getElementById('pf-vc').value)||Number(fin.valor_comision)||0;
-  const a1manual=Number(document.getElementById('pf-a1').value);
+  const a1manual=_pagoSi?Math.round(Number(document.getElementById('pf-a1').value)):0;
   // Cómo pagó: descuento y costos de plataforma cargados en el panel de arriba.
   const canalPago=document.getElementById('pp-canal').value;
   const descPct=_numPrev('pp-desc'),costoMp=_numPrev('pp-mp'),costoShop=_numPrev('pp-shop');
@@ -30188,6 +30243,11 @@ async function confirmOrder(){
   const existFin=finRecords.find(r=>String(r.num||'')===numStr);
   const finData={num:numStr,fecha_creacion:o.fecha_creacion||fechaFromSemana(o.envio||''),semana:o.envio||'',nombre:o.comprador||'',apellido:o.apellido||'',email:fmtEmail(cli.email),celular:fmtPhone(cli.phone),rut:(document.getElementById('pp-rut').value.trim()||cli.rut||''),producto:(o.lineas&&o.lineas[0])?o.lineas[0].producto:'',medio_pago:fin.medio_pago||'TRANSFERENCIA',val_prod:vp,val_envio:ve,val_comision:vc,total,abono_monto:abono,saldo_monto:saldo,sin_com:sincom,sin_iva:siniva,abono1:existFin?(existFin.abono1||0):(abono||0),abono2:existFin?(existFin.abono2||0):0,abono3:existFin?(existFin.abono3||0):0,doc1_tipo:docTipo,doc2_tipo:docTipo,doc1_num:existFin?(existFin.doc1_num||''):'',doc2_num:existFin?(existFin.doc2_num||''):'',doc1_emitida:existFin?(existFin.doc1_emitida||false):false,doc2_emitida:existFin?(existFin.doc2_emitida||false):false,como:(((document.getElementById('pp-como')||{}).value)||(existFin?(existFin.como||''):'')),como_codigo:((document.getElementById('pp-como')||{}).value?((document.getElementById('pp-como-cod')||{}).value||''):(existFin?(existFin.como_codigo||''):'')),como_ubicacion:_comoExtra('pp-como-ubi','como_ubicacion',existFin),como_campana:_comoExtra('pp-como-camp','como_campana',existFin),como_anuncio:_comoExtra('pp-como-anun','como_anuncio',existFin),como_propuesto:_comoPropuesto(existFin),fecha:o.fecha_creacion||fechaFromSemana(o.envio||'')};
   Object.assign(finData,datosDoc);
+  // Lo pactado va en su propio campo; el abono lleva fecha solo si entró.
+  if(tipoSel==='VENTA'&&!existFin){
+    finData.abono_pactado=Math.round(total*_pctPactado()/100);
+    if(abono>0)finData.fecha_abono1=_fechaDeIso(_a1Fecha);
+  }
   // Volver a guardar desde Producción no borra nada de los documentos (folio,
   // PDF, monto facturado, «en proceso», doc 3).
   if(existFin)Object.keys(existFin).forEach(function(k){if(/^doc[123]_/.test(k)&&!(k in finData))finData[k]=existFin[k];});
@@ -30344,6 +30404,7 @@ function vpcAbrir(id){
                medio_pago:(f.pago==='link'||f.pago==='link3')?'MERCADO PAGO':'TRANSFERENCIA'},
     _cliente:{phone:v.contacto||'',direccion:f.direccion||'',ct:env.comuna||'',st:'',rut:esFactura?'':(doc.rut||''),fn:nom.fn,ln:nom.ln,country:'CL'},
     _factura:{doc_tipo:esFactura?'FACTURA':'BOLETA',razon_social:doc.razon||'',rut_empresa:esFactura?(doc.rut||''):''}};
+  if(Number(f.abono_pct)>0)pedidoData._finanzas.abono_pct=Number(f.abono_pct);
   if(f.prof&&f.prof.rut)pedidoData._finanzas.prof={rut:String(f.prof.rut),nombre:String(f.prof.nombre||''),
     pago:f.pago||'',comision_pct:Number(c.comision_pct)||0,comision:Number(c.comision)||0,cotizacion:v.cotizacion_num||''};
   pedidoData.fecha=todayStr;
@@ -32012,7 +32073,7 @@ function calcFinPreview(){
 function _montoSugeridoDoc(r,dn){
   var total=Number(r.total)||0,a1=Number(r.abono1)||0,a2=Number(r.abono2)||0,a3=Number(r.abono3)||0;
   dn=Number(dn);
-  if(dn===1)return a1||total;
+  if(dn===1)return a1||Number(r.abono_pactado)||total;
   if(dn===3)return a3||Math.max(0,total-a1-a2);
   return a2||Math.max(0,total-a1-a3);
 }
@@ -32028,6 +32089,58 @@ function _doc3Requerido(r){
     if(!m2||m2>=(Number(r.abono2)||0)+a3)return false;
   }
   return true;
+}
+// ── Pago confirmado = abono con fecha (23-12-2026) ──────────────────────────
+// Tres boletas salieron por un monto distinto del que entró (1511, 1540, 1596):
+// se emitió por lo pactado o con el monto mal escrito. Un abono sin fecha puede
+// ser solo lo pactado; por eso antes de emitir se compara con el pago.
+function _pagoDoc(r,dn){
+  var m=Number(r['abono'+dn])||0,f=String(r['fecha_abono'+dn]||'');
+  return{monto:m,fecha:f,ok:m>0&&!!f};
+}
+// Abonos sin fecha cuyo documento todavía falta. Lo ya emitido no se vuelve a pedir.
+function _abonosPorConfirmar(r){
+  if(!r||(r.tipo&&r.tipo!=='VENTA'))return[];
+  return _f2DocsPend(r).filter(function(k){return(Number(r['abono'+k])||0)>0&&!r['fecha_abono'+k]&&!r['doc'+k+'_procesando'];});
+}
+// Compara el monto del documento con el pago anotado. c: ok, am (no calza), ro (sin pago).
+function _avisoPagoDoc(r,dn,monto){
+  var p=_pagoDoc(r,dn),pac=Number(r.abono_pactado)||0,dif=Math.round(monto-p.monto);
+  if(!p.ok)return{c:'ro',pago:p,t:'No hay un pago anotado',
+    s:p.monto>0?'El abono '+dn+' dice '+fmtCLP(p.monto)+', pero sin fecha: no se sabe si entró.'
+               :'El monto de abajo es '+(dn===1&&pac?'lo pactado':'lo que falta')+', no lo que entró.'};
+  if(dif)return{c:'am',pago:p,t:'El documento no calza con el pago',
+    s:'Entraron '+fmtCLP(p.monto)+' y el documento dice '+fmtCLP(monto)+': '+fmtCLP(Math.abs(dif))+(dif>0?' de más.':' de menos.')};
+  return{c:'ok',pago:p,t:'Calza con el pago',
+    s:fmtCLP(p.monto)+', pagado el '+String(p.fecha).replace(/^(\d{4})-(\d\d)-(\d\d)$/,'$3/$2/$1')+'.'+
+      (dn===1&&pac>p.monto?' Es '+fmtCLP(pac-p.monto)+' menos que lo pactado; queda en el saldo.':'')};
+}
+// Escribe un pago en SU casillero, con la fecha en que entró. Relee antes, cambia
+// solo esos dos campos y vuelve a leer. Sirve también para confirmar un abono sin fecha.
+async function _pagoEnAbono(numStr,k,monto,fecha,desde){
+  numStr=String(numStr);monto=Math.round(Number(monto)||0);
+  if(!(monto>0)){showToast('Escribe el monto del pago',true);return null;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||fecha>_isoLocal(new Date())){showToast('Revisa la fecha del pago: falta o es futura',true);return null;}
+  if(!DB_URL){showToast('Sin conexión: no se anotó nada',true);return null;}
+  var i=finRecords.findIndex(function(x){return String(x.num||'')===numStr;}),visto=i>=0?finRecords[i]:{};
+  var r=await _releerFinanzas(numStr);
+  if(!r||!r.num){showToast('No pude leer el pedido '+numStr+'. No se anotó nada.',true);return null;}
+  var antes=Number(r['abono'+k])||0;
+  if(antes!==(Number(visto['abono'+k])||0)||(antes>0&&r['fecha_abono'+k])){
+    if(i>=0)finRecords[i]=Object.assign({},finRecords[i],r);
+    renderFin();showToast('Ese abono cambió en otro equipo. Ya se actualizó: revísalo antes de seguir.',true);return null;
+  }
+  var resta=(Number(r.total)||0)-[1,2,3].reduce(function(s,x){return s+(x===k?0:(Number(r['abono'+x])||0));},0);
+  if(!confirm('¿Anotar el abono '+k+' = '+fmtCLP(monto)+', pagado el '+_fechaDeIso(fecha)+', en el pedido '+numStr+' ('+((r.nombre||'')+' '+(r.apellido||'')).trim()+')?'+
+    (antes&&antes!==monto?'\n\nHoy dice '+fmtCLP(antes)+'.':'')+(monto>resta?'\n\nOjo: quedarían '+fmtCLP(monto-resta)+' a favor del cliente.':'')))return null;
+  var cambio={};cambio['abono'+k]=monto;cambio['fecha_abono'+k]=_fechaDeIso(fecha);
+  var v=null;
+  try{await api('finanzas/'+numStr,'PATCH',cambio);v=await _releerFinanzas(numStr);}catch(e){console.error('anotar pago',e);}
+  if(!v||(Number(v['abono'+k])||0)!==monto||v['fecha_abono'+k]!==cambio['fecha_abono'+k]){showToast('El pago no quedó guardado. Revisa el pedido en Finanzas antes de reintentar.',true);return null;}
+  logHistorial(numStr,'Abono '+k+(antes?' confirmado':' anotado')+' desde '+desde+': '+fmtCLP(monto)+(antes&&antes!==monto?' (decía '+fmtCLP(antes)+')':'')+', pagado el '+cambio['fecha_abono'+k]);
+  if(i>=0)finRecords[i]=Object.assign({},finRecords[i],v);
+  renderFin();
+  return{num:numStr,abono:k};
 }
 function _docsListos(r){
   return !!(r.doc1_emitida&&r.doc2_emitida&&(!_doc3Requerido(r)||r.doc3_emitida));
@@ -32199,12 +32312,13 @@ function prepararDocumento(numStr,docNum){
         'Está todo sugerido desde la venta. Revisalo y corregí lo que haga falta — '+
         '<strong>preparar no emite nada</strong>, la emisión es el botón de abajo.</div>'+
       '<div style="display:flex;flex-direction:column;gap:12px">'+
+        '<div id="pd-pago" role="status"></div>'+
         '<div><label style="font-size:11px;font-weight:600;color:var(--text-3)">Tipo de documento</label>'+
           '<select id="pd-tipo" style="'+st+'">'+
             '<option value="BOLETA"'+(esFactura?'':' selected')+'>Boleta</option>'+
             '<option value="FACTURA"'+(esFactura?' selected':'')+'>Factura</option></select></div>'+
         '<div><label style="font-size:11px;font-weight:600;color:var(--text-3)">Monto a facturar</label>'+
-          '<input type="number" id="pd-monto" value="'+abono+'" style="'+st+';font-size:18px;font-weight:700">'+
+          '<input type="number" id="pd-monto" value="'+abono+'" oninput="_pdPago(\''+numStr+'\','+dn+')" style="'+st+';font-size:18px;font-weight:700">'+
           '<div style="font-size:11px;color:var(--text-3);margin-top:3px">'+notaMonto+'</div></div>'+
         '<div><label style="font-size:11px;font-weight:600;color:var(--text-3)">A nombre de</label>'+
           '<input type="text" id="pd-nombre" value="'+esc(nombreSug)+'" style="'+st+'">'+
@@ -32223,13 +32337,41 @@ function prepararDocumento(numStr,docNum){
           '<div style="font-size:11px;color:var(--text-3);margin-top:3px">Ej: "Abono 60%", "Saldo final". Va como detalle bajo el producto.</div></div>'+
       '</div>'+
     '</div>'+
-    '<div class="modal-footer">'+
-      '<button class="btn-sec" onclick="cerrarPrepDoc()">Después</button>'+
-      '<button class="btn-pri" onclick="emitirDesdePrep(\''+numStr+'\','+dn+')">Emitir ahora</button>'+
-    '</div></div>';
+    '<div class="modal-footer" id="pd-pie"></div></div>';
   var bg=document.getElementById('modal-prepdoc-bg');
   if(!bg){bg=document.createElement('div');bg.className='modal-bg';bg.id='modal-prepdoc-bg';document.body.appendChild(bg);}
   bg.innerHTML=html;bg.classList.add('open');
+  _pdPago(String(numStr),dn);
+  // El pago pudo anotarse en otro equipo: se relee y se vuelve a comparar.
+  if(DB_URL)_f2Releer(numStr).then(function(ok){if(ok&&bg.classList.contains('open')&&!document.getElementById('pd-pg-monto'))_pdPago(String(numStr),dn);});
+}
+// Compara lo escrito en «Monto a facturar» con el pago y deja los botones que tocan.
+function _pdPago(numStr,dn,anotar){
+  var r=finRecords.find(function(x){return String(x.num||'')===numStr;}),caja=document.getElementById('pd-pago'),inp=document.getElementById('pd-monto');
+  if(!r||!caja||!inp)return;
+  var monto=Number(inp.value)||0,a=_avisoPagoDoc(r,dn,monto),q="('"+numStr+"',"+dn,h;
+  h='<div class="pg-av '+a.c+'"><b>'+a.t+'</b>'+a.s+'</div>';
+  if(anotar)h+='<div class="pg-dos"><label>Monto que entró<input type="number" inputmode="numeric" id="pd-pg-monto" value="'+(a.pago.monto||monto||'')+'"></label>'+
+    '<label>Fecha del pago<input type="date" id="pd-pg-fecha" max="'+_isoLocal(new Date())+'"></label></div>';
+  caja.innerHTML=h;
+  var b=['<button class="btn-sec" onclick="cerrarPrepDoc()">Después</button>'],emitir='emitirDesdePrep'+q+')';
+  if(anotar)b.push('<button class="btn-sec" onclick="_pdPago'+q+')">Volver</button>','<button class="btn-pri" id="pd-pg-ok" onclick="_pdGuardarPago'+q+')">Guardar pago</button>');
+  else if(a.c==='ro')b.push('<button class="btn-sec" onclick="'+emitir+'">Emitir igual, sin pago</button>','<button class="btn-pri" onclick="_pdPago'+q+',true)">Anotar pago primero</button>');
+  else if(a.c==='am')b.push('<button class="btn-sec" onclick="'+emitir+'">Emitir por '+fmtCLP(monto)+'</button>','<button class="btn-pri" onclick="_pdUsarPago'+q+')">Usar '+fmtCLP(a.pago.monto)+'</button>');
+  else b.push('<button class="btn-pri" onclick="'+emitir+'">Emitir ahora</button>');
+  document.getElementById('pd-pie').innerHTML=b.join('');
+  if(anotar)caja.scrollIntoView({block:'center'});
+}
+function _pdUsarPago(numStr,dn){
+  var r=finRecords.find(function(x){return String(x.num||'')===numStr;});if(!r)return;
+  document.getElementById('pd-monto').value=_pagoDoc(r,dn).monto;_pdPago(numStr,dn);
+}
+async function _pdGuardarPago(numStr,dn){
+  var ok=document.getElementById('pd-pg-ok');if(ok.disabled)return;
+  ok.disabled=true;
+  var res=await _pagoEnAbono(numStr,dn,document.getElementById('pd-pg-monto').value,document.getElementById('pd-pg-fecha').value,'la emisión');
+  if(res){_pdUsarPago(numStr,dn);showToast('✓ Pago anotado. Todavía no se emitió nada.');}
+  else if(document.getElementById('pd-pg-ok'))document.getElementById('pd-pg-ok').disabled=false;
 }
 function cerrarPrepDoc(){_f2Refrescar();var b=document.getElementById('modal-prepdoc-bg');if(b)b.classList.remove('open');}
 // Puente del botón "— Pendiente": intenta la revisión en pantalla y, sólo si no
@@ -32262,7 +32404,11 @@ async function emitirDesdePrep(numStr,docNum){
   // Si facturan a otro nombre, ese nombre es la razón social del documento;
   // el cliente que compró no se toca.
   if(tipo==='FACTURA')r.razon_social=nombre;
-  await _guardarFinanzasFirme(numStr,r);
+  // Solo lo revisado acá: guardar el pedido entero podía borrar un pago recién
+  // anotado en otro equipo.
+  var rev={rut:rut};rev['doc'+dn+'_tipo']=tipo;if(tipo==='FACTURA')rev.razon_social=nombre;
+  try{if(DB_URL)await api('finanzas/'+numStr,'PATCH',rev);}
+  catch(e){showToast('No se pudo guardar lo revisado. No se emitió nada.',true);return;}
   cerrarPrepDoc();
   renderFin();
   toggleFinDoc(numStr,dn,{monto:monto,detalle:detalle,producto:prodDoc});
@@ -32375,6 +32521,9 @@ async function toggleFinDoc(numStr,docNum,pre){
     alert('Este documento ya figura '+(servidor[emitidaKey]?'EMITIDO (N° '+(servidor[numKey]||'—')+')':'en proceso de emisión')+' en el servidor.\n\nNo se emitió nada nuevo. La pantalla se acaba de actualizar.');
     return;
   }
+  // Más abajo se guarda el pedido entero: que lleve los pagos recién leídos y no
+  // los de una pantalla vieja.
+  [1,2,3].forEach(function(k){['abono'+k,'fecha_abono'+k].forEach(function(c){if(servidor[c]!==undefined)r[c]=servidor[c];});});
   var tipo=r[tipoKey]||r.doc1_tipo||'BOLETA'; // un doc 3 nuevo sale del mismo tipo que el doc 1
   var faltan=_datosFaltantesParaEmitir(r,tipo);
   if(faltan.length){
@@ -32399,7 +32548,9 @@ async function toggleFinDoc(numStr,docNum,pre){
   // y antes emitir pisaba el abono, borrando el registro de lo que entró.
   r['doc'+docNum+'_monto']=monto;
   finSave(numStr);renderFin();
-  if(!confirm('Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+').\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
+  // Se compara con lo recién leído del servidor, por cualquier camino que se llegue.
+  var avPago=_esVentaWeb(servidor)?{c:'ok'}:_avisoPagoDoc(servidor,docNum,monto);
+  if(!confirm((avPago.c==='ok'?'':'⚠️ '+avPago.t.toUpperCase()+'\n'+(avPago.c==='ro'?'El abono '+docNum+' no tiene un pago con fecha.':avPago.s)+'\n\n')+'Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+').\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
   // La función de Wasabil solo emite para una sesión de administrador. Se asegura
   // ACÁ, antes de marcar nada: si el token está por vencer se renueva, y si no se
   // puede, la emisión se corta sin dejar "Procesando" ni candado puestos.
@@ -34520,6 +34671,8 @@ async function _mdCruceMarcar(it,op){
   if(!r||!r.num){avisar('No pude leer el pedido '+esc(num)+' desde la base. No se marcó nada.');return null;}
   var ab=[1,2,3].map(function(k){return Number(r['abono'+k])||0;});
   var ya=ab.indexOf(monto);
+  // Ya estaba, pero sin fecha: el banco lo confirma y se le anota.
+  if(ya>=0&&!(op&&op.repetible)&&!r['fecha_abono'+(ya+1)]&&/^\d{4}-\d{2}-\d{2}$/.test(p.fecha||'')&&_abonosPorConfirmar(r).indexOf(ya+1)>=0)return _pagoEnAbono(num,ya+1,monto,p.fecha,desde);
   if(ya>=0&&!(op&&op.repetible))return{num:num,abono:ya+1,ya:true};   // ya estaba: no se escribe de nuevo
   var libre=ab.indexOf(0);
   if(libre<0){avisar('El pedido '+esc(num)+' ya tiene los tres abonos usados. Hay que revisarlo en Finanzas.');return null;}
@@ -39094,19 +39247,28 @@ function _f2TemaPago(d){
   var f=d.f;if(!f)return null;
   var total=Number(f.total)||0,pagado=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
   if(!d.saldo&&!(pagado>0))return null;
+  // Lo pactado, lo pagado y lo que nadie confirmó, cada uno en su línea.
+  var pend=d.tipo==='VENTA'?_abonosPorConfirmar(f):[],sinConf=pend.reduce(function(s,k){return s+(Number(f['abono'+k])||0);},0);
+  var pac=Number(f.abono_pactado)||0,linea=function(t,m,c){return'<div class="f2-pl'+(c||'')+'"><span>'+t+'</span><b>'+(m>0?fmtCLP(m):'$0')+'</b></div>';};
+  var det=(pac&&d.saldo&&!(Number(f.abono2)>0)?linea('Pactado para partir',pac):'')+(d.saldo||sinConf?linea('Pagado',pagado-sinConf):'')+
+    (sinConf?linea('Por confirmar: abono '+pend.join(' y ')+' sin fecha',sinConf,' am'):'');
   var ultimo=f.fecha_abono3||f.fecha_abono2||f.fecha_abono1||'';
-  var s=['Pagó '+(pagado>0?fmtCLP(pagado):'$0')+' de '+(total>0?fmtCLP(total):'$0')];
+  var deTotal=total>0?fmtCLP(total):'$0',s=[det?'Total '+deTotal:'Pagó '+fmtCLP(pagado)+' de '+deTotal];
   if(pagado>total)s.push(fmtCLP(pagado-total)+' de más');
   if(d.saldo){
     if(f.cobrar_desde&&f.cobrar_desde>_isoLocal(new Date()))s.push('se cobra desde el '+esc(fechaLarga(f.cobrar_desde)));
     else if(!d.despachado)s.push('se cobra al despachar');
   }
   if(pagado>0&&ultimo)s.push('último pago '+esc(String(ultimo).replace(/^\d{4}-(\d\d)-(\d\d)$/,'$2-$1')));
-  var editando=!!(d.saldo&&F2.pago&&F2.pago.num===d.n);
-  return{ic:'pago',falta:!!d.saldo,hoy:!!d.saldo&&_f2SaldoHoy(d),filas:[{
+  var editando=!!((d.saldo||sinConf)&&F2.pago&&F2.pago.num===d.n),botones=[];
+  if(!editando&&_f2Admin()){
+    if(sinConf)botones.push({l:'Confirmar pago',on:'f2AbrirPago(\''+d.n+'\','+pend[0]+')'});
+    else if(d.saldo)botones.push({l:'Anotar pago',on:'f2AbrirPago(\''+d.n+'\')'});
+  }
+  return{ic:'pago',falta:!!(d.saldo||sinConf),hoy:!!d.saldo&&_f2SaldoHoy(d),filas:[{
     t:d.saldo?'Faltan '+fmtCLP(d.saldo):(pagado>=total?'Pagado completo':'Abonado'),s:s.join(' · '),
-    barra:total>0?Math.min(100,pagado/total*100):null,
-    b:d.saldo&&!editando&&_f2Admin()?[{l:'Anotar pago',on:'f2AbrirPago(\''+d.n+'\')'}]:[],bajo:editando?_f2EditorPago(d):''}]};
+    barra:total>0?Math.min(100,(pagado-sinConf)/total*100):null,det:det,
+    b:botones,bajo:editando?_f2EditorPago(d):''}]};
 }
 // La etiqueta se pide mientras el pedido no haya salido; con la OF emitida ya está
 // lista, y los botones quedan para reimprimirla. Después es el envío.
@@ -39243,7 +39405,7 @@ function _f2Filas(d,temas){
         return'<button type="button" class="'+clase+'"'+(b.off?' disabled':'')+' onclick="'+b.on+'">'+b.l+'</button>';
       }).join('');
       var barra=l.barra==null?'':'<div class="f2-bar"><span style="width:'+l.barra.toFixed(1)+'%"></span></div>';
-      return'<div class="f2-fila"><div class="f2-txt"><b>'+l.t+'</b><small>'+l.s+'</small>'+barra+'</div>'+
+      return'<div class="f2-fila"><div class="f2-txt"><b>'+l.t+'</b>'+(l.s?'<small>'+l.s+'</small>':'')+barra+(l.det||'')+'</div>'+
         (bots?'<div class="f2-bts">'+bots+'</div>':'')+'</div>'+(l.bajo||'');
     }).join('');
     return'<div class="f2-tema"><span class="f2-ic'+(x.falta?'':' ok')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+F2_IC[x.ic]+'</svg></span><div>'+filas+'</div></div>';
@@ -39253,14 +39415,16 @@ function _f2EditorPago(d){
   var p=F2.pago;
   return'<div class="f2-ed">'+
     '<label>Monto del pago<input type="text" inputmode="numeric" id="f2-pago-monto" value="'+esc(p.monto)+'" onfocus="this.select()"></label>'+
-    '<label>Fecha<input type="date" id="f2-pago-fecha" value="'+esc(p.fecha)+'"></label>'+
+    '<label>Fecha<input type="date" id="f2-pago-fecha" max="'+_isoLocal(new Date())+'" value="'+esc(p.fecha)+'"></label>'+
     '<button type="button" class="f2-b ch p"'+(p.guardando?' disabled':'')+' onclick="f2GuardarPago(\''+d.n+'\')">'+(p.guardando?'Guardando…':'Guardar pago')+'</button>'+
     '<button type="button" class="f2-b ch"'+(p.guardando?' disabled':'')+' onclick="f2AbrirPago(null)">Cancelar</button></div>';
 }
-function f2AbrirPago(numStr){
+// Con k se confirma ESE abono (está sin fecha); sin k va al primer casillero libre.
+function f2AbrirPago(numStr,k){
   if(F2.pago&&F2.pago.guardando)return;
   var d=numStr?_f2Datos(String(numStr)):null;
-  F2.pago=d?{num:d.n,monto:fmtCLP(d.saldo),fecha:_isoLocal(new Date()),guardando:false}:null;
+  var f=(d&&d.f)||{},sinPagos=!(Number(f.abono1)||Number(f.abono2)||Number(f.abono3));
+  F2.pago=d?{num:d.n,k:k||0,monto:fmtCLP(k?f['abono'+k]:((sinPagos&&Number(f.abono_pactado))||d.saldo)),fecha:k?'':_isoLocal(new Date()),guardando:false}:null;
   f2Render();
 }
 // Es plata: va por el mismo camino que «Mi día» (relee, primer abono libre,
@@ -39275,7 +39439,7 @@ async function f2GuardarPago(numStr){
   if(!DB_URL){showToast('Sin conexión: no se anotó nada',true);return;}
   p.guardando=true;f2Render();
   try{
-    var res=await _mdCruceMarcar({pago:{num:numStr,monto:monto,fecha:fecha}},
+    var res=p.k?await _pagoEnAbono(numStr,p.k,monto,fecha,'la ficha'):await _mdCruceMarcar({pago:{num:numStr,monto:monto,fecha:fecha}},
       {desde:'la ficha',repetible:true,toast:function(h){showToast(h.replace(/<[^>]+>/g,''),true);}});
     if(res){
       if(F2.pago===p)F2.pago=null;
