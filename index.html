@@ -1015,6 +1015,16 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-lat h5 .f2-link { text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:500; }
 .f2-dato { display:block;width:100%;text-align:left;border:0;background:none;padding:3px 0;font:13px 'Poppins',sans-serif;color:var(--z-tinta);overflow-wrap:anywhere;cursor:pointer; }
 .f2-tip { font-size:11.5px;color:var(--z-sec);margin-top:3px; }
+/* Cotizaciones en la ficha y en el buscador (22-12-2026) */
+.f2-cot { padding:6px 0;border-top:1px solid var(--z-linea); }
+.f2-ce { font-weight:600;margin-left:6px; } .f2-ce.a { color:var(--z-terra); } .f2-ce.g { color:var(--z-verde); }
+.f2-cseg { padding-bottom:9px;font-size:12.5px; } .f2-cseg .f2-b { margin-top:7px;text-decoration:none; }
+.f2-cent { display:flex;flex-direction:column;gap:7px;margin-top:8px; }
+.f2-cent input { padding:8px 10px;border:1px solid #CFC7B8;border-radius:8px;background:#fff;color:var(--z-tinta);font:16px 'Poppins',sans-serif;min-width:0; }
+.gs-cot-t { padding:9px 14px;font-size:12px;color:var(--z-sec);background:var(--z-papel); }
+.gs-cot { display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--z-linea);background:none;padding:10px 14px;cursor:pointer;font-family:inherit; }
+.gs-cot:hover { background:var(--z-papel); }
+.gs-cot b { display:block;font-size:13.5px;font-weight:600;color:var(--z-tinta); } .gs-cot span { font-size:12px;color:var(--z-sec); }
 @media (max-width:900px) { .f2-dos { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:768px) {
   .f2 { left:0; }
@@ -28186,7 +28196,7 @@ function showPage(p,btn){
   // dashboard (restaurarPagina). En localStorage y no en la URL para no
   // ensuciar los links que se comparten.
   try{localStorage.setItem('zaru_pagina',p);}catch(e){}
-  if(window.F2&&F2.num)f2Cerrar();   // cambiar de sección cierra la ficha nueva
+  if(window.F2&&(F2.num||F2.per))f2Cerrar();   // cambiar de sección cierra la ficha nueva
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-'+p).classList.add('active');
@@ -28597,7 +28607,7 @@ function mostrarLogin(msg){
   if(msg){var e=document.getElementById('login-err');e.textContent=msg;e.style.display='block';}
   if(EMBED)_embedAlto();
 }
-function cerrarSesion(){guardarSesion(null);DB_URL='';location.reload();}
+function cerrarSesion(){guardarSesion(null);_cotGuardar(null);DB_URL='';location.reload();}
 async function hacerLogin(){
   var btn=document.getElementById('login-btn'),err=document.getElementById('login-err');
   var em=document.getElementById('login-email').value.trim(),pw=document.getElementById('login-pass').value;
@@ -28609,6 +28619,9 @@ async function hacerLogin(){
     document.getElementById('login-overlay').style.display='none';
     document.getElementById('loading').style.display='flex';
     await arrancarApp();
+    // Un solo ingreso: la misma cuenta abre también las cotizaciones. Si allá la
+    // clave es otra, la ficha la pide una vez.
+    if(_f2Puede())_cotEntrar(em,pw).catch(function(){});
   }catch(e){
     err.textContent=(String(e.message).indexOf('Invalid')>=0)?'Correo o contraseña incorrectos.':e.message;
     err.style.display='block';
@@ -38601,7 +38614,7 @@ document.getElementById('modal-hist-bg').addEventListener('click',function(e){if
 function renderGlobalSearch(){
   var q=(document.getElementById('global-search').value||'').trim().toLowerCase();
   var box=document.getElementById('global-results');
-  if(!q){box.style.display='none';return;}
+  if(!q){box.style.display='none';_gsCotizaron('',{});return;}
   var results=[],porNum={};
   // Un resultado por pedido (07-12-2026): abre la ficha del cliente, que junta
   // Seguimiento, Finanzas y Producción. Antes salían hasta tres filas del mismo
@@ -38627,7 +38640,7 @@ function renderGlobalSearch(){
     var hay=(r.email||'').toLowerCase().includes(q)||(r.fn||'').toLowerCase().includes(q)||(r.ln||'').toLowerCase().includes(q)||(r.order_id||'').toLowerCase().includes(q);
     if(hay&&!porNum[String(r.order_id||'').replace(/^WTSP/,'')])results.push({icon:'📊',label:(r.fn||'')+' '+(r.ln||'')+' '+(r.email||''),sub:'Pixel · '+(r.order_id||''),page:'pixel'});
   });
-  if(!results.length){box.style.display='block';box.innerHTML='<div style="padding:12px 16px;font-size:13px;color:var(--z-sec)">Sin resultados para «'+esc(q)+'»</div>';return;}
+  if(!results.length){box.style.display='block';box.innerHTML='<div style="padding:12px 16px;font-size:13px;color:var(--z-sec)">Sin resultados para «'+esc(q)+'»</div>';_gsCotizaron(q,porNum);return;}
   results=results.slice(0,12);
   box.style.display='block';
   // Sin emojis (06-11-2026): la sección ya va escrita en la segunda línea.
@@ -38637,6 +38650,7 @@ function renderGlobalSearch(){
       '<div style="font-size:13.5px;font-weight:600;color:var(--z-tinta)">'+esc(r.label)+'</div>'+
       '<div style="font-size:12px;color:var(--z-sec)">'+esc(r.sub)+'</div></div>';
   }).join('');
+  _gsCotizaron(q,porNum);
 }
 document.addEventListener('click',function(e){
   var box=document.getElementById('global-results'),inp=document.getElementById('global-search');
@@ -38910,7 +38924,8 @@ function f2Abrir(numStr){
   cerrarFichaCliente();
   if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
   _cmdEstadoSiFalta();
-  F2.num=numStr;F2.ver={};F2.pago=null;F2.fecha=null;F2.aviso={};
+  F2.num=numStr;F2.per=null;F2.cotVer=false;F2.ver={};F2.pago=null;F2.fecha=null;F2.aviso={};
+  _f2CotCargar();
   // Si se abrió desde un pedido ya terminado, ese se muestra desplegado.
   if(_f2Datos(numStr).anterior)F2.ver[numStr]=true;
   var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
@@ -38921,13 +38936,13 @@ function f2Abrir(numStr){
   Promise.all(tareas).then(function(){if(F2.num===numStr)f2Render();});
 }
 function f2Cerrar(){
-  if(!F2||!F2.num)return;
-  F2.num=null;
+  if(!F2||(!F2.num&&!F2.per))return;
+  F2.num=null;F2.per=null;F2.cot=null;
   document.getElementById('f2').hidden=true;document.body.classList.remove('f2-on');
 }
 // En captura: si hay una ventana encima, Escape es de ella y la ficha se queda.
 document.addEventListener('keydown',function(e){
-  if(e.key==='Escape'&&F2.num&&!document.querySelector('.modal-bg.open'))f2Cerrar();
+  if(e.key==='Escape'&&(F2.num||F2.per)&&!document.querySelector('.modal-bg.open'))f2Cerrar();
 },true);
 function f2Ver(numStr){numStr=String(numStr);F2.ver[numStr]=!F2.ver[numStr];f2Render();}
 async function _f2Releer(num){
@@ -39271,8 +39286,11 @@ function _f2Tarjeta(d){
     '<button type="button" class="f2-link" onclick="f2PostVenta(\''+d.n+'\')">'+(abierto?'Ver post venta':'Abrir post venta')+'</button></div>';
   return'<div class="f2-ped">'+cab+secFalta+secYa+pie+'</div>';
 }
-function f2Render(){
-  var box=document.getElementById('f2');if(!box||!F2.num)return;
+function f2Render(){_f2CotRepintar(_f2Pintar);}
+function _f2Pintar(){
+  var box=document.getElementById('f2');if(!box)return;
+  if(F2.per){_f2RenderPersona(box);return;}
+  if(!F2.num)return;
   var c=_fcDatosCliente(F2.num);
   var datos=c.lista.map(_f2Datos);
   // Lo que ya está escrito en el editor de pago no se pierde al repintar.
@@ -39311,7 +39329,241 @@ function f2Render(){
     return _f2Ln(esc(d.n)+' · '+esc(_f2Producto(d))+' · '+(d.recibido?'recibido':'despachado'),
       '<button type="button" class="f2-link" onclick="f2Ver(\''+d.n+'\')">'+(F2.ver[d.n]?'Ocultar':'Ver')+'</button>');
   }).join('')+'</div>':'';
-  box.innerHTML='<div class="f2-in">'+cabecera+'<div class="f2-dos"><div>'+tarjetas+'</div><div>'+contacto+anteriores+'</div></div></div>';
+  box.innerHTML='<div class="f2-in">'+cabecera+'<div class="f2-dos"><div>'+tarjetas+'</div><div>'+contacto+_f2CotCaja()+anteriores+'</div></div></div>';
+}
+
+// ── COTIZACIONES DEL CLIENTE EN LA FICHA (22-12-2026) ─────────────────────────
+// Etapa 1 de juntar la Gestión con el Cotizador. Las cotizaciones viven en el otro
+// proyecto de Supabase, con su propia cuenta: acá solo se LEEN, con la sesión del
+// usuario y los permisos de allá. Marcar toques, posponer o cerrar sigue teniendo un
+// solo camino, el panel («Abrir en Seguimiento»). Todo va con el interruptor de la
+// ficha nueva: apagado, no se conecta ni consulta nada.
+var COT_URL='https://cmxqorsyxoltrakxawro.supabase.co';
+var COT_KEY='sb_publishable_Z4Bu9BnRkjiKmuCUzUGz0Q_hwxOc-Go';   // llave pública, la misma del cotizador
+var COT_SESION='zaru_sesion_coti';
+var COT_CAMPOS='id,numero,cliente,contacto,producto,total_bajo,total_alto,estado,fecha_creacion,seg_etapa,seg_proxima,seg_historial,motivo_pausa,motivo_perdida,monto_cierre,link,interesado';
+var COT_PROD={cubierta:'Cubierta',mesa:'Mesa',banca:'Banca',peldano:'Peldaños',maciza:'Puerta maciza',granero:'Puerta granero',vidrios:'Puerta con vidrio',repisa:'Repisa',revestimiento:'Revestimiento',mampara:'Mampara',especial:'Cotización especial',revlibre:'Revestimiento'};
+var _cotRenueva=null;
+function _cotSesion(){try{return JSON.parse(localStorage.getItem(COT_SESION)||'null');}catch(e){return null;}}
+function _cotGuardar(s){try{if(s)localStorage.setItem(COT_SESION,JSON.stringify(s));else localStorage.removeItem(COT_SESION);}catch(e){}}
+function _cotError(msg,sin){var e=new Error(msg);e.sin=!!sin;return e;}   // sin = falta entrar
+async function _cotAuth(tipo,cuerpo){
+  var r=await fetch(COT_URL+'/auth/v1/token?grant_type='+tipo,{method:'POST',headers:{'apikey':COT_KEY,'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
+  var j=await r.json().catch(function(){return{};});
+  if(!r.ok||!j.access_token){
+    // Solo un rechazo de la cuenta pide entrar de nuevo; una caída del servidor, no.
+    if(r.status===400||r.status===401||r.status===403)throw _cotError('Correo o contraseña incorrectos.',true);
+    throw _cotError('El Cotizador no respondió ('+r.status+').');
+  }
+  return{access_token:j.access_token,refresh_token:j.refresh_token,vence:Date.now()+(Number(j.expires_in)||3600)*1000,email:(j.user&&j.user.email)||''};
+}
+function _cotRenovar(){
+  if(_cotRenueva)return _cotRenueva;
+  var s=_cotSesion();
+  if(!s||!s.refresh_token)return Promise.reject(_cotError('sin sesión',true));
+  _cotRenueva=_cotAuth('refresh_token',{refresh_token:s.refresh_token}).then(function(n){_cotGuardar(n);return n;},function(e){
+    if(e.sin){
+      // Otra pestaña pudo renovarla recién: esa es la que vale.
+      var o=_cotSesion();
+      if(o&&o.refresh_token!==s.refresh_token)return o;
+      _cotGuardar(null);
+    }
+    throw e;
+  }).finally(function(){_cotRenueva=null;});
+  return _cotRenueva;
+}
+async function _cotLeer(consulta){
+  var s=_cotSesion();
+  if(!s)throw _cotError('sin sesión',true);
+  if(s.vence-Date.now()<60000)s=await _cotRenovar();
+  var pedir=function(t){return fetch(COT_URL+'/rest/v1/cotizaciones?'+consulta,{headers:{'apikey':COT_KEY,'Authorization':'Bearer '+t}});};
+  var r=await pedir(s.access_token);
+  if(r.status===401){s=await _cotRenovar();r=await pedir(s.access_token);}
+  if(!r.ok)throw _cotError('El Cotizador no respondió ('+r.status+').');
+  return await r.json();
+}
+// Entra con la cuenta del panel. La contraseña no se guarda: queda solo la sesión.
+async function _cotEntrar(correo,clave){
+  var s=await _cotAuth('password',{email:correo,password:clave});
+  var r=await fetch(COT_URL+'/rest/v1/cotizaciones?select=id&limit=1',{headers:{'apikey':COT_KEY,'Authorization':'Bearer '+s.access_token}});
+  if(!r.ok)throw _cotError('El Cotizador no respondió ('+r.status+').');
+  if(!(await r.json()).length)throw _cotError('Esa cuenta no tiene permiso para ver las cotizaciones.',true);
+  _cotGuardar(s);
+}
+// Teléfono para WhatsApp (con 56) desde el contacto, que viene escrito de mil formas.
+function _cotTel(contacto){
+  var m=String(contacto||'').match(/\+?\d[\d\s().-]{6,}\d/);if(!m)return'';
+  var d=m[0].replace(/\D/g,''),c=d.match(/569(\d{8})$/);
+  if(c)return'569'+c[1];
+  if(d.length===9)return'56'+d;
+  if(d.length===8)return'569'+d;
+  return d.length>=10?d:'';
+}
+function _cotCorreo(contacto){var m=String(contacto||'').match(/[^\s,;"]+@[^\s,;"]+/);return m?m[0].toLowerCase():'';}
+function _cotClave(x){
+  var t=_cotTel(x.contacto);if(t)return't'+t.slice(-8);
+  var c=_cotCorreo(x.contacto);if(c)return'e'+c;
+  return'c'+String(x.contacto||x.id).trim().toLowerCase();
+}
+function _cotValor(v){return'"'+String(v).replace(/["\\]/g,'')+'"';}
+function _cotLimpias(filas){return(filas||[]).filter(function(x){return!/^Prueba/.test(x.motivo_perdida||'');});}
+// Todas las cotizaciones de una persona, por su teléfono o su correo.
+async function _cotDePersona(tel,correo,exacto){
+  var t8=String(tel||'').replace(/\D/g,'').slice(-8),cond=[];
+  if(t8.length===8)cond.push('contacto.ilike.'+_cotValor('*'+t8.split('').join('*')+'*'));
+  if(correo)cond.push('contacto.ilike.'+_cotValor('*'+correo+'*'));
+  if(!cond.length&&exacto)cond.push('contacto.eq.'+_cotValor(exacto));
+  if(!cond.length)return[];
+  var filas=await _cotLeer('select='+COT_CAMPOS+'&eliminada=not.is.true&or='+encodeURIComponent('('+cond.join(',')+')')+'&order=fecha_creacion.desc&limit=60');
+  // Los comodines entre dígitos dejan pasar de más: se confirma acá.
+  return _cotLimpias(filas).filter(function(x){
+    return(t8.length===8&&_cotTel(x.contacto).slice(-8)===t8)||(correo&&_cotCorreo(x.contacto)===correo)||(exacto&&x.contacto===exacto);
+  });
+}
+
+// ── En la ficha ──
+F2.per=null;    // cliente que cotizó y no tiene pedidos: {nombre,contacto,tel,correo}
+F2.cot=null;    // {estado:'cargando'|'ok'|'sin'|'error',filas,msg}
+F2.cotVer=false;
+var _f2CotSeq=0;
+function _f2CotCargar(){
+  var turno=++_f2CotSeq,p;
+  if(F2.per)p=_cotDePersona(F2.per.tel,F2.per.correo,F2.per.contacto);
+  else{var c=_fcDatosCliente(F2.num);p=_cotDePersona(/^\d{9}$/.test(c.celular)?c.celular:'',String(c.email||'').trim().toLowerCase());}
+  F2.cot={estado:'cargando',filas:[]};
+  p.then(function(f){return{estado:'ok',filas:f};},function(e){return{estado:e.sin?'sin':'error',filas:[],msg:e.sin?'':String(e.message||e)};})
+    .then(function(r){if(turno!==_f2CotSeq||(!F2.num&&!F2.per))return;F2.cot=r;f2Render();});
+}
+function f2CotReintentar(){_f2CotCargar();f2Render();}
+function f2CotMas(){F2.cotVer=!F2.cotVer;f2Render();}
+async function f2CotConectar(){
+  var c=document.getElementById('f2-cot-correo'),k=document.getElementById('f2-cot-clave'),b=document.getElementById('f2-cot-btn');
+  if(!c||!k||(b&&b.disabled))return;
+  if(!c.value.trim()||!k.value){showToast('Escribe el correo y la contraseña',true);return;}
+  if(b){b.disabled=true;b.textContent='Entrando…';}
+  try{await _cotEntrar(c.value.trim(),k.value);}
+  catch(e){
+    showToast(String(e.message||e),true);
+    b=document.getElementById('f2-cot-btn');if(b){b.disabled=false;b.textContent='Conectar';}
+    return;
+  }
+  k=document.getElementById('f2-cot-clave');if(k)k.value='';
+  showToast('✓ Cotizador conectado en este equipo');
+  if(F2.num||F2.per){_f2CotCargar();f2Render();}
+}
+function _cotFecha(v){
+  var s=String(v||''),d=new Date(s.length===10?s+'T12:00:00':s);
+  return isNaN(d)||!s?'':d.toLocaleDateString('es-CL',{day:'numeric',month:'short',year:d.getFullYear()===new Date().getFullYear()?undefined:'2-digit'});
+}
+function _cotProducto(p){return String(p||'').split('+').map(function(x){return COT_PROD[x]||_titMay(x);}).join(' y ')||'Cotización';}
+function _f2CotFila(x){
+  var est=x.estado||'enviada',a=Number(x.total_bajo)||0,b=Number(x.total_alto)||0;
+  var valor=est==='ganado'&&Number(x.monto_cierre)?fmtCLP(Number(x.monto_cierre)):(a&&b&&a!==b?fmtCLP(a)+' a '+fmtCLP(b):fmtCLP(b||a));
+  var estado=est==='ganado'?'<span class="f2-ce g">Ganada</span>':est==='perdida'?'<span class="f2-ce">Perdida'+(x.motivo_perdida?' · '+esc(x.motivo_perdida):'')+'</span>':'<span class="f2-ce a">Abierta</span>';
+  var link=/^https:\/\//.test(x.link||'')?'<a class="f2-link" href="'+esc(x.link)+'" target="_blank" rel="noopener">Ver</a>':'';
+  return'<div class="f2-cot"><div class="f2-ln"><span class="d"><b>'+esc(_cotProducto(x.producto))+'</b> · '+valor+'</span>'+link+'</div>'+
+    '<div class="f2-tip">'+[esc(x.numero||''),_cotFecha(x.fecha_creacion)].filter(Boolean).join(' · ')+' '+estado+'</div></div>';
+}
+// En qué va el seguimiento, con la regla del panel: manda la cotización más nueva; si
+// ya se cerró, el cliente sigue solo por una abierta marcada como interesado.
+function _f2CotSegui(filas){
+  var abierta=function(q){return(q.estado||'enviada')==='enviada';};
+  var x=abierta(filas[0])?filas[0]:filas.find(function(q){return abierta(q)&&q.interesado;});
+  if(!x)return'';
+  var n=Number(x.seg_etapa)||0,h=(Array.isArray(x.seg_historial)?x.seg_historial:[]).filter(function(t){return t&&t.etapa>0&&t.fecha;});
+  var ult=h.map(function(t){return String(t.fecha).slice(0,10);}).sort().pop();
+  var t=n?(n===1?'1 toque hecho':n+' toques hechos')+(ult?', el último el '+_cotFecha(ult):''):'Todavía no se le ha escrito';
+  if(x.seg_proxima)t+=' · agendado para el '+_cotFecha(String(x.seg_proxima).slice(0,10));
+  return'<div class="f2-cseg"><div>'+t+'</div><a class="f2-b" href="'+APP2_PANEL+'?panel=zr25&cli='+encodeURIComponent(x.id)+'" target="_blank" rel="noopener">Abrir en Seguimiento</a></div>';
+}
+function _f2CotCaja(){
+  var c=F2.cot,cuerpo;
+  if(!c||c.estado==='cargando')cuerpo='<div class="f2-tip">Buscando…</div>';
+  else if(c.estado==='sin')cuerpo='<div class="f2-tip">Entra una vez con tu cuenta del panel del Cotizador. Queda conectado en este equipo.</div>'+
+    '<form class="f2-cent" onsubmit="event.preventDefault();f2CotConectar()"><input id="f2-cot-correo" type="email" autocomplete="username" placeholder="Correo" aria-label="Correo" value="'+esc(usuarioEmail)+'">'+
+    '<input id="f2-cot-clave" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña"><button id="f2-cot-btn" type="submit" class="f2-b">Conectar</button></form>';
+  else if(c.estado==='error')cuerpo='<div class="f2-tip">'+esc(c.msg||'No se pudo leer.')+'</div><button type="button" class="f2-link" onclick="f2CotReintentar()">Reintentar</button>';
+  else if(!c.filas.length)cuerpo='<div class="f2-tip">No hay cotizaciones con este celular o correo.</div>';
+  else{
+    var ver=F2.cotVer?c.filas:c.filas.slice(0,3);
+    cuerpo=_f2CotSegui(c.filas)+ver.map(_f2CotFila).join('')+
+      (c.filas.length>3?'<button type="button" class="f2-link" onclick="f2CotMas()">'+(F2.cotVer?'Ver menos':'Ver las '+c.filas.length)+'</button>':'');
+  }
+  return'<div class="f2-lat"><h5>Cotizaciones'+(c&&c.estado==='ok'&&c.filas.length?' · '+c.filas.length:'')+'</h5>'+cuerpo+'</div>';
+}
+// Lo que se está escribiendo para conectar no se pierde si la ficha se repinta.
+function _f2CotRepintar(pintar){
+  var ids=['f2-cot-correo','f2-cot-clave'],antes=ids.map(function(i){var e=document.getElementById(i);return e?e.value:null;});
+  var foco=document.activeElement&&document.activeElement.id;
+  pintar();
+  ids.forEach(function(i,k){var e=document.getElementById(i);if(e&&antes[k]!==null){e.value=antes[k];if(foco===i)e.focus();}});
+}
+// La ficha de quien cotizó y todavía no compra.
+function f2AbrirPersona(nombre,contacto){
+  cerrarFichaCliente();
+  if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
+  F2.num=null;F2.ver={};F2.pago=null;F2.fecha=null;F2.aviso={};F2.cotVer=false;
+  F2.per={nombre:nombre,contacto:contacto,tel:_cotTel(contacto),correo:_cotCorreo(contacto)};
+  _f2CotCargar();
+  var el=document.getElementById('f2');el.hidden=false;document.body.classList.add('f2-on');
+  f2Render();el.scrollTop=0;
+}
+function _f2RenderPersona(box){
+  var p=F2.per,nombre=p.nombre||p.contacto||'Sin nombre';
+  var ini=nombre.split(/\s+/).slice(0,2).map(function(x){return x.charAt(0);}).join('').toUpperCase();
+  var dato=function(v){return'<button type="button" class="f2-dato" data-v="'+esc(v)+'" onclick="_fcCopiar(this.dataset.v)">'+esc(v)+'</button>';};
+  box.innerHTML='<div class="f2-in"><button type="button" class="f2-volver" onclick="f2Cerrar()">‹ Volver</button>'+
+    '<div class="f2-cab"><div class="f2-ini">'+esc(ini)+'</div><div class="f2-quien"><h3>'+esc(nombre)+'</h3><small>Cotizó, todavía no compra</small></div>'+
+    (p.tel?'<a class="f2-b" href="https://wa.me/'+p.tel+'" target="_blank" rel="noopener">Abrir WhatsApp</a>':'')+'</div>'+
+    '<div class="f2-dos"><div>'+_f2CotCaja()+'</div><div><div class="f2-lat"><h5>Contacto</h5>'+dato(p.contacto||'Sin contacto')+'<div class="f2-tip">Se copia al tocar el dato</div></div></div></div></div>';
+}
+
+// ── En el buscador: los que cotizaron y no tienen pedido ──
+var _gsCotSeq=0,_gsCotT=null,_gsCotFilas=[];
+function _gsCotizaron(q,porNum){
+  clearTimeout(_gsCotT);
+  var turno=++_gsCotSeq,box=document.getElementById('global-results');
+  if(!_f2Puede()||q.length<3)return;
+  var caja=document.createElement('div');caja.id='gs-coti';box.appendChild(caja);
+  var linea=function(t){caja.innerHTML='<div class="gs-cot-t">'+t+'</div>';};
+  if(!_cotSesion()){linea('Para buscar también a los que cotizaron, conecta el Cotizador desde la ficha de cualquier cliente.');return;}
+  linea('Buscando en cotizaciones…');
+  _gsCotT=setTimeout(function(){
+    var texto=q.replace(/[*%_"\\(),]/g,' ').trim(),dig=q.replace(/\D/g,''),cond=[];
+    if(texto.length>=3){
+      cond.push('cliente.ilike.'+_cotValor('*'+texto.split(/\s+/).join('*')+'*'));
+      cond.push('contacto.ilike.'+_cotValor('*'+texto+'*'));
+      cond.push('numero.ilike.'+_cotValor('*'+texto+'*'));
+    }
+    if(dig.length>=6&&/^[\d\s+().-]+$/.test(q))cond.push('contacto.ilike.'+_cotValor('*'+dig.replace(/^56(?=\d{9}$)/,'').split('').join('*')+'*'));
+    if(!cond.length){caja.innerHTML='';return;}
+    _cotLeer('select=id,cliente,contacto,producto,total_alto,estado,motivo_perdida,fecha_creacion&eliminada=not.is.true&or='+encodeURIComponent('('+cond.join(',')+')')+'&order=fecha_creacion.desc&limit=60').then(function(filas){
+      if(turno!==_gsCotSeq)return;
+      var tels={},vistos={};
+      finRecords.forEach(function(r){var t=fmtPhone(r.celular);if(!r.num)return;if(/^\d{9}$/.test(t))tels['t'+t.slice(-8)]=String(r.num);var c=_cotCorreo(r.email);if(c)tels['e'+c]=String(r.num);});
+      _gsCotFilas=[];
+      _cotLimpias(filas).forEach(function(x){
+        var k=_cotClave(x);if(vistos[k]){vistos[k].n++;return;}
+        var num=tels[k];
+        vistos[k]={x:x,n:1,num:num||''};
+        if(!num||!porNum[num])_gsCotFilas.push(vistos[k]);   // el que ya salió arriba no se repite
+      });
+      _gsCotFilas=_gsCotFilas.slice(0,8);
+      caja.innerHTML=_gsCotFilas.length?'<div class="gs-cot-t"><b>Cotizaciones</b></div>'+_gsCotFilas.map(function(f,i){
+        var x=f.x,est=f.num?'pedido #'+esc(f.num):x.estado==='ganado'?'ganada':x.estado==='perdida'?'perdida':'abierta';
+        return'<button type="button" class="gs-cot" onclick="gsAbrirCot('+i+')"><b>'+esc(x.cliente||x.contacto||'Sin nombre')+'</b><span>'+
+          esc(_cotProducto(x.producto))+' · '+fmtCLP(Number(x.total_alto)||0)+' · '+_cotFecha(x.fecha_creacion)+' · '+est+(f.n>1?' · '+f.n+' cotizaciones':'')+'</span></button>';
+      }).join(''):'<div class="gs-cot-t">Nadie más en las cotizaciones.</div>';
+    }).catch(function(e){
+      if(turno!==_gsCotSeq)return;
+      linea(e.sin?'La conexión con el Cotizador venció: entra de nuevo desde la ficha de cualquier cliente.':'No pude buscar en las cotizaciones. Revisa la conexión.');
+    });
+  },350);
+}
+function gsAbrirCot(i){
+  var f=_gsCotFilas[i];if(!f)return;
+  document.getElementById('global-search').value='';document.getElementById('global-results').style.display='none';
+  if(f.num)abrirFichaPedido(f.num);else f2AbrirPersona(f.x.cliente||'',f.x.contacto||'');
 }
 
 // ── EXPORTAR TODO A EXCEL ─────────────────────────────────────────────────────
