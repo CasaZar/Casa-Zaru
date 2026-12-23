@@ -1610,6 +1610,8 @@ tr.fin-no-venta:hover td { opacity:1; }
    mide justo la pantalla: el que se desplaza es el panel, para que sus avisos y ventanas
    queden siempre a la vista. */
 #page-pan { background: var(--z-papel); font-family: 'Poppins', sans-serif; color: var(--z-tinta); font-size: 15px; line-height: 1.45; }
+#ver-como { position: fixed; right: 16px; bottom: 16px; z-index: 232; border: 0; border-radius: 20px; padding: 9px 16px; background: #A65722; color: #fff; font: 600 13px 'Poppins', sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,.25); cursor: pointer; }
+@media (max-width: 768px) { #ver-como { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } }
 #page-pan.active { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 #page-pan button { font-family: inherit; cursor: pointer; }
 .pan-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 32px; border-bottom: 1px solid var(--z-linea); background: #fff; flex-shrink: 0; }
@@ -26926,6 +26928,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <button class="sb-export" type="button" id="sb-app2" onclick="app2Interruptor()" title="El menú y el Inicio nuevos, solo en este equipo" hidden>App nueva: apagada</button>
     <button class="sb-export" type="button" id="sb-ficha" onclick="f2Interruptor()" title="La ficha nueva del cliente, solo en este equipo" hidden>Ficha nueva: apagada</button>
     <button class="sb-export" type="button" id="sb-panel" onclick="panInterruptor()" title="El seguimiento de cotizaciones y WhatsApp al día dentro de la Gestión, solo en este equipo" hidden>Seguimiento adentro: apagado</button>
+    <button class="sb-export" type="button" id="sb-ver" onclick="verComo(true)" title="La app como la vería César, solo en esta pestaña" hidden>Ver como César</button>
     <button class="sb-export" type="button" onclick="exportTodoXLSX()">Exportar todo a Excel</button>
     <button class="sb-export" type="button" onclick="if(confirm('¿Cerrar la sesión en este equipo?'))cerrarSesion()">Cerrar sesión</button>
     <div class="sb-version">v2.8 · 6 nov 2026</div>
@@ -28336,7 +28339,7 @@ function armarNavMovil(){
   var rol=document.getElementById('sb-rol');
   if(rol){rol.textContent=ROL_TXT[usuarioRol]||'';rol.title=usuarioEmail||'';}
   var sbc=document.getElementById('sb-correo');if(sbc)sbc.textContent=usuarioEmail||'';
-  _f2Boton();
+  _f2Boton();_verComoPintar();
   try{app2Aplicar();}catch(e){console.error('app nueva',e);}   // un error acá no puede botar el arranque
   // Aunque no sobren secciones, "Más" queda: ahí están buscar, Excel y salir.
   window._navExtra=extra;
@@ -28362,7 +28365,7 @@ function abrirMasMovil(){
   var volverCel=(usuarioRol==='admin'&&_celPref()==='off')?'<button type="button" class="m-mas-fila" onclick="celEncender()"><span class="m-mas-ic">'+_IC_LINEA.dia+'</span>Modo celular</button>':'';
   document.getElementById('m-mas').innerHTML='<div class="m-mas-asa"></div>'+volverCel+filas+(filas?'<div class="m-mas-sep"></div>':'')+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();abrirBusquedaMovil()"><span class="m-mas-ic">'+_IC_LINEA.buscar+'</span>Buscar en todo</button>'+
-    _f2FilaMas()+_panFilaMas()+
+    _f2FilaMas()+_panFilaMas()+_app2FilaMas()+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();exportTodoXLSX()"><span class="m-mas-ic">'+_IC_LINEA.excel+'</span>Exportar todo a Excel</button>'+
     '<button type="button" class="m-mas-fila salir" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()"><span class="m-mas-ic">'+_IC_LINEA.salir+'</span>Cerrar sesión</button>'+
     '<div class="m-mas-pie">'+esc(usuarioEmail||'')+(ver?' · '+esc(ver.textContent):'')+'</div>';
@@ -28476,6 +28479,25 @@ window.addEventListener('unhandledrejection',function(ev){
 });
 var sesion=null; try{sesion=JSON.parse(localStorage.getItem(SESION_KEY)||'null');}catch(e){sesion=null;}
 var usuarioEmail='',usuarioRol='',usuarioDueno=false;
+// «Ver como César» (22-12-2026): el administrador mira la app con el rol de vendedor, solo en
+// esta pestaña (sessionStorage) y con todo lo nuevo encendido. Quita permisos en pantalla, nunca
+// agrega: la cuenta sigue siendo la suya, así que lo que se marque queda guardado de verdad.
+var VER_COMO=false;
+function _verComoPref(){try{return sessionStorage.getItem('zaru_ver')==='vendedor';}catch(e){return false;}}
+function verComo(on){
+  try{if(on)sessionStorage.setItem('zaru_ver','vendedor');else sessionStorage.removeItem('zaru_ver');}
+  catch(e){showToast('No pude cambiar la vista en este equipo',true);return;}
+  location.reload();
+}
+function _verComoPintar(){
+  var b=document.getElementById('sb-ver'),v=document.getElementById('ver-como');
+  if(b)b.hidden=EMBED||usuarioRol!=='admin';
+  if(!VER_COMO||v)return;
+  v=document.createElement('button');v.type='button';v.id='ver-como';
+  v.textContent='Viendo como César · Volver';v.title='Lo que marques queda guardado de verdad';
+  v.addEventListener('click',function(){verComo(false);});
+  document.body.appendChild(v);
+}
 // Solo las colecciones {num, data jsonb} que habla api(). El módulo de gastos
 // NO está acá: sus siete tablas son relacionales, con id numérico y llaves
 // foráneas, y se hablan por PostgREST directo (ver sbGet/sbInsert más abajo).
@@ -28686,7 +28708,7 @@ function mostrarLogin(msg){
   if(msg){var e=document.getElementById('login-err');e.textContent=msg;e.style.display='block';}
   if(EMBED)_embedAlto();
 }
-function cerrarSesion(){guardarSesion(null);_cotGuardar(null);DB_URL='';if(_panSalir())setTimeout(function(){location.reload();},700);else location.reload();}
+function cerrarSesion(){try{sessionStorage.removeItem('zaru_ver');}catch(e){}guardarSesion(null);_cotGuardar(null);DB_URL='';if(_panSalir())setTimeout(function(){location.reload();},700);else location.reload();}
 async function hacerLogin(){
   var btn=document.getElementById('login-btn'),err=document.getElementById('login-err');
   var em=document.getElementById('login-email').value.trim(),pw=document.getElementById('login-pass').value;
@@ -28729,6 +28751,8 @@ async function cargarPermisos(){
     try{var dd=await sbJson(SB_URL+'/rest/v1/gestion_usuarios?select=dueno&email=eq.'+encodeURIComponent(usuarioEmail));usuarioDueno=!!(dd&&dd[0]&&dd[0].dueno);}
     catch(e){usuarioDueno=false;}
   }
+  VER_COMO=!EMBED&&usuarioRol==='admin'&&_verComoPref();
+  if(VER_COMO){usuarioRol='vendedor';usuarioDueno=false;}
   aplicarPermisos();
 }
 // Oculta lo que el usuario no puede usar. Es solo cosmético: la protección real
@@ -38966,12 +38990,15 @@ function renderFichaCliente(){
 // El panel del Cotizador en un marco (?panel=zr25&app=1): son sus mismas pantallas, su
 // sesión y sus reglas, así que lo que se marca acá es lo mismo que se marca allá. No hay
 // copia de datos entre los dos proyectos. «Para hoy» es el bloque del Inicio, que se
-// muda a esta página mientras está abierta. Solo admin y con el interruptor encendido en
-// este equipo (localStorage zaru_panel); apagado, no se crea el marco ni cambia nada.
+// muda a esta página mientras está abierta. Con el interruptor encendido en este equipo: el del
+// admin (localStorage zaru_panel) o, para el vendedor, «App nueva»; apagado, no se crea el marco.
 var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
 var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null};
-function _panPref(){try{return localStorage.getItem('zaru_panel')==='1';}catch(e){return false;}}
-function _panPuede(){return !EMBED&&usuarioRol==='admin'&&_panPref();}
+function _panPref(){if(usuarioRol==='vendedor')return _app2Pref();try{return localStorage.getItem('zaru_panel')==='1';}catch(e){return false;}}
+function _panPuede(){return !EMBED&&_app2Puede()&&_panPref();}
+function _panCodigo(){return usuarioRol==='vendedor'?'cesar':'zr25';}   // cada uno ve su propio panel
+// Desde el modo celular se sale a la pantalla completa, como hace su «Más».
+function _panIrA(p){if(document.body.classList.contains('cel-on'))celIrA(p);else goToPage(p);}
 function _panMarco(){return document.querySelector('#pan-marco iframe');}
 // El Inicio o la página de WhatsApp: donde se ve «Para hoy».
 function _paraALaVista(){var p=_paginaActiva();return p==='dash'||p==='pan';}
@@ -39007,11 +39034,11 @@ function _panPagina(p){
   if(p==='pan'){
     document.getElementById('pan-hoy').appendChild(para);
     document.getElementById('pan-cotizar').href=APP2_PANEL+'?pro=zr';
-    document.getElementById('pan-todo').href=APP2_PANEL+'?panel=zr25';
+    document.getElementById('pan-todo').href=APP2_PANEL+'?panel='+_panCodigo();
     if(!_panMarco()){
       var f=document.createElement('iframe');
       f.title='Seguimiento y WhatsApp al día';f.allow='clipboard-write';
-      f.src=PAN_ORIGEN+'/?panel=zr25&app=1';
+      f.src=PAN_ORIGEN+'/?panel='+_panCodigo()+'&app=1';
       document.getElementById('pan-marco').appendChild(f);
     }
     _panPintar();
@@ -39022,7 +39049,7 @@ function _panPagina(p){
 function panIr(v,cli,ficha){
   if(!_panPuede())return;
   PAN.v=v;PAN.adentro=v==='seg'?'seg':'wa';PAN.cli=cli||'';PAN.ficha=!!ficha;
-  if(_paginaActiva()!=='pan')goToPage('pan');else _panPintar();
+  if(_paginaActiva()!=='pan'||document.body.classList.contains('cel-on'))_panIrA('pan');else{f2Cerrar();_panPintar();}
   _panDecir({tipo:'ver',vista:PAN.adentro,cli:PAN.cli,ficha:PAN.ficha});
 }
 function _panPintar(){
@@ -39061,16 +39088,20 @@ window.addEventListener('resize',function(){if(_paginaActiva()==='pan')_panPinta
 
 // ── FICHA NUEVA DEL CLIENTE (14-12-2026) ──────────────────────────────────────
 // Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido, con
-// una fila por tema (lo pendiente arriba, lo listo abajo). Solo admin y con el interruptor encendido en
-// este equipo (localStorage zaru_ficha); apagado, todo sigue con la de siempre.
+// una fila por tema (lo pendiente arriba, lo listo abajo). Con el interruptor encendido en este
+// equipo: el del admin (localStorage zaru_ficha) o, para el vendedor, «App nueva» (zaru_app).
+// Apagado, todo sigue con la de siempre.
 var F2={num:null,ver:{},pago:null,fecha:null,aviso:{},marcando:false};
 var _f2Pend=null,_f2Av=[];
 // Cómo se llama en la ficha cada aviso, y su lugar en la cadena.
 var F2_AVISO={cambio:['Aviso del cambio de fecha',9],aviso_sem:['Aviso lunes de producción',1],aviso_lun:['Aviso lunes de envío',2],
   aviso_dia:['Aviso del día previo',3],comprobante:['Aviso de envío',4],recibido:['Preguntar si lo recibió',5]};
 var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
-function _f2Pref(){try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
-function _f2Puede(){return !EMBED&&usuarioRol==='admin'&&_f2Pref();}
+function _f2Pref(){if(usuarioRol==='vendedor')return _app2Pref();try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
+function _f2Puede(){return !EMBED&&_app2Puede()&&_f2Pref();}
+// Emitir, anotar pagos, Starken y corregir Finanzas son del administrador: la base tampoco
+// se lo permite al vendedor. Él ve en qué va cada cosa, sin el botón.
+function _f2Admin(){return usuarioRol==='admin';}
 function _f2Boton(){
   var b=document.getElementById('sb-ficha');if(!b)return;
   b.hidden=usuarioRol!=='admin';
@@ -39255,7 +39286,7 @@ function _f2TemaDocs(d){
     if(f['doc'+dn+'_procesando']){boton={l:'Verificar',on:'verificarFinDoc('+q+','+dn+')'};estado='En proceso en Wasabil';}
     else if(finEmitiendo[d.n+'_'+dn]){boton={l:'Emitiendo…',on:'',off:true};estado='Emitiendo';}
     else boton={l:'Emitir '+tipo,on:'f2Emitir('+q+','+dn+')'};
-    return{t:_f2DocNombre(f,dn),s:estado+' · '+fmtCLP(_montoSugeridoDoc(f,dn)),b:[boton]};
+    return{t:_f2DocNombre(f,dn),s:estado+' · '+fmtCLP(_montoSugeridoDoc(f,dn)),b:_f2Admin()?[boton]:[]};
   });
   var vistos={},puestos=0;
   [1,2,3].forEach(function(dn){
@@ -39289,15 +39320,15 @@ function _f2TemaPago(d){
   return{ic:'pago',falta:!!d.saldo,hoy:!!d.saldo&&_f2SaldoHoy(d),filas:[{
     t:d.saldo?'Faltan '+fmtCLP(d.saldo):(pagado>=total?'Pagado completo':'Abonado'),s:s.join(' · '),
     barra:total>0?Math.min(100,pagado/total*100):null,
-    b:d.saldo&&!editando?[{l:'Anotar pago',on:'f2AbrirPago(\''+d.n+'\')'}]:[],bajo:editando?_f2EditorPago(d):''}]};
+    b:d.saldo&&!editando&&_f2Admin()?[{l:'Anotar pago',on:'f2AbrirPago(\''+d.n+'\')'}]:[],bajo:editando?_f2EditorPago(d):''}]};
 }
 // La etiqueta se pide mientras el pedido no haya salido; con la OF emitida ya está
 // lista, y los botones quedan para reimprimirla. Después es el envío.
 function _f2TemaEnvio(d){
   var q="'"+d.n+"'",of=_ofStarken(d.n),s=[],botones=[];
   if(!d.despachado){
-    if(d.p)botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
-    if(d.f)botones.push({l:d.p?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
+    if(d.p&&_f2Admin())botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
+    if(d.f)botones.push({l:botones.length?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
     if(!botones.length&&!of)return null;
     s.push(of?'Starken OF '+esc(of):'Sin emitir');
   }else{
@@ -39489,7 +39520,7 @@ function _f2Tarjeta(d){
     (cambiar&&F2.fecha&&F2.fecha.num===d.n?_f2EditorFecha(d):'');
   var abierto=_f2Casos(d.n).some(function(c){return c.estado!=='cerrado';});
   var pie='<div class="f2-pie">'+
-    (d.f?'<button type="button" class="f2-link" onclick="f2Editar(\''+d.n+'\')">Corregir el pedido</button>':'')+
+    (d.f&&_f2Admin()?'<button type="button" class="f2-link" onclick="f2Editar(\''+d.n+'\')">Corregir el pedido</button>':'')+
     '<button type="button" class="f2-link" onclick="f2PostVenta(\''+d.n+'\')">'+(abierto?'Ver post venta':'Abrir post venta')+'</button></div>';
   return'<div class="f2-ped">'+cab+_f2Filas(d,_f2Temas(d))+pie+'</div>';
 }
@@ -39529,7 +39560,7 @@ function _f2Pintar(){
   var dato=function(v,vacio){
     return v?'<button type="button" class="f2-dato" data-v="'+esc(v)+'" onclick="_fcCopiar(this.dataset.v)">'+esc(v)+'</button>':'<div class="f2-tip">'+vacio+'</div>';
   };
-  var contacto='<div class="f2-lat"><h5>Contacto'+(c.conFin?'<button type="button" class="f2-link" onclick="f2Editar(\''+c.conFin+'\')">Corregir</button>':'')+'</h5>'+
+  var contacto='<div class="f2-lat"><h5>Contacto'+(c.conFin&&_f2Admin()?'<button type="button" class="f2-link" onclick="f2Editar(\''+c.conFin+'\')">Corregir</button>':'')+'</h5>'+
     dato(c.celular,'Sin celular')+dato(c.email,'Sin correo')+dato(c.dir,'Sin dirección')+
     (c.razon?dato(c.razon,''):'')+(c.rut?dato(c.rut,''):'')+
     '<div class="f2-tip">Se copia al tocar el dato</div></div>';
@@ -39669,7 +39700,7 @@ function _cotProducto(p){return String(p||'').split('+').map(function(x){return 
 // ventas_por_cargar y se carga con la vista previa de Producción. Acá solo están los accesos.
 function f2Vender(id){panIr('seg',id,true);}
 async function f2CargarVenta(id){
-  goToPage('prod');
+  _panIrA('prod');
   await Promise.all([loadProd(),loadFin()]);   // el N° que sigue sale de los pedidos de recién
   await vpcCargar();
   if(_paginaActiva()!=='prod')return;
@@ -39706,6 +39737,7 @@ function _f2CotFila(x){
   var estado=est==='ganado'?'<span class="f2-ce g">Ganada</span>':est==='perdida'?'<span class="f2-ce">Perdida'+(x.motivo_perdida?' · '+esc(x.motivo_perdida):'')+'</span>':'<span class="f2-ce a">Abierta</span>';
   var tiene=x.pedido&&(_prodDe(x.pedido)||finRecords.some(function(r){return String(r.num||'')===String(x.pedido);}));
   if(est==='ganado'&&tiene)estado+=' <button type="button" class="f2-link" onclick="f2Abrir('+_celQ(x.pedido)+')">Pedido '+esc(x.pedido)+'</button>';
+  else if(est==='ganado'&&x.ficha==='confirmada'&&!x.pedido)estado+=' · por cargar';
   var vender=est==='enviada'&&_panPuede()?'<button type="button" class="f2-link" onclick="f2Vender('+_celQ(x.id)+')">'+(x.ficha==='enviada'?'¿Confirmó la ficha de venta?':x.ficha==='borrador'?'Terminar la ficha de venta':'Vendida: armar la ficha')+'</button>':'';
   var link=/^https:\/\//.test(x.link||'')?'<a class="f2-link" href="'+esc(x.link)+'" target="_blank" rel="noopener">Ver</a>':'';
   return'<div class="f2-cot"><div class="f2-ln"><span class="d"><b>'+esc(_cotProducto(x.producto))+'</b> · '+valor+'</span>'+link+'</div>'+
@@ -39721,7 +39753,7 @@ function _f2CotSegui(filas){
   var ult=h.map(function(t){return String(t.fecha).slice(0,10);}).sort().pop();
   var t=n?(n===1?'1 toque hecho':n+' toques hechos')+(ult?', el último el '+_cotFecha(ult):''):'Todavía no se le ha escrito';
   if(x.seg_proxima)t+=' · agendado para el '+_cotFecha(String(x.seg_proxima).slice(0,10));
-  return'<div class="f2-cseg"><div>'+t+'</div>'+(_panPuede()?'<button type="button" class="f2-b" onclick="panIr(\'seg\','+_celQ(x.id)+')">Abrir en Seguimiento</button></div>':'<a class="f2-b" href="'+APP2_PANEL+'?panel=zr25&cli='+encodeURIComponent(x.id)+'" target="_blank" rel="noopener">Abrir en Seguimiento</a></div>');
+  return'<div class="f2-cseg"><div>'+t+'</div>'+(_panPuede()?'<button type="button" class="f2-b" onclick="panIr(\'seg\','+_celQ(x.id)+')">Abrir en Seguimiento</button></div>':'<a class="f2-b" href="'+APP2_PANEL+'?panel='+_panCodigo()+'&cli='+encodeURIComponent(x.id)+'" target="_blank" rel="noopener">Abrir en Seguimiento</a></div>');
 }
 function _f2CotCaja(){
   var c=F2.cot,cuerpo;
@@ -40435,12 +40467,23 @@ function _refrescarDash(){
 // _dashItems, y «Decidir» de Mi día y de Post venta.
 var APP2_PANEL='https://cotizador.casazaru.cl/';
 var APP2_MAS=['cli','emp','seg','midia','gastos','madera','cost','pixel','origen'];
-function _app2Pref(){try{return localStorage.getItem('zaru_app')==='1';}catch(e){return false;}}
+function _app2Pref(){if(VER_COMO)return true;try{return localStorage.getItem('zaru_app')==='1';}catch(e){return false;}}
 function _app2On(){return !EMBED&&usuarioRol==='admin'&&_app2Pref()&&!_esMovil();}
 // La app de César (14-12-2026): construida y apagada. Con `true` aparece en su
 // sesión el botón «App nueva», que igual parte apagado en cada equipo.
 var APP2_VENDEDOR=false;
-function _app2Puede(){return usuarioRol==='admin'||(APP2_VENDEDOR&&usuarioRol==='vendedor');}
+function _vendApp(){return usuarioRol==='vendedor'&&(APP2_VENDEDOR||VER_COMO);}
+function _app2Puede(){return usuarioRol==='admin'||_vendApp();}
+// En el teléfono de César, el mismo interruptor (el menú nuevo es solo del computador;
+// la ficha y el seguimiento, de los dos). Para el administrador, ver como César. «Cotizar»
+// va acá porque en el teléfono no está el botón del menú nuevo.
+function appCotizar(){window.open(APP2_PANEL+'?pro=zr','_blank','noopener');}
+function _app2FilaMas(){
+  var ic=_tabDe('cli').querySelector('.tab-icon').innerHTML,fila=function(on,txt){return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();'+on+'"><span class="m-mas-ic">'+ic+'</span>'+txt+'</button>';};
+  var cot=_panPuede()?fila('appCotizar()','Cotizar'):'';
+  if(usuarioRol==='admin')return cot+fila('verComo(true)','Ver como César');
+  return cot+(_vendApp()&&!VER_COMO?fila('app2Interruptor()','App nueva: '+(_app2Pref()?'encendida':'apagada')):'');
+}
 function _a2Activa(){return _app2Puede()&&_app2Pref()&&!_esMovil();}
 function _app2Menu(){
   var nav=document.querySelector('.nav-tabs');
@@ -40494,7 +40537,7 @@ function _app2Rotulo(p,texto){
 }
 function app2Aplicar(){
   var btn=document.getElementById('sb-app2');
-  if(btn){btn.hidden=!_app2Puede();btn.textContent='App nueva: '+(_app2Pref()?'encendida':'apagada');}
+  if(btn){btn.hidden=!_app2Puede()||VER_COMO;btn.textContent='App nueva: '+(_app2Pref()?'encendida':'apagada');}
   var on=_a2Activa(),estaba=document.body.classList.contains('app2');
   if(on)_app2Menu();
   document.body.classList.toggle('app2',on);
@@ -40516,7 +40559,10 @@ function app2Interruptor(){
   try{localStorage.setItem('zaru_app',on?'1':'');}
   catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
   dashFiltro='todo';dashVerTodo=false;
-  app2Aplicar();
+  if(usuarioRol==='vendedor'){          // César tiene un solo interruptor: también la ficha y el seguimiento
+    if(!on){f2Cerrar();if(_paginaActiva()==='pan')goToPage('dash');}
+    armarNavMovil();
+  }else app2Aplicar();
   showToast(on?'App nueva encendida en este equipo':'App nueva apagada');
 }
 window.addEventListener('resize',function(){
@@ -41243,6 +41289,7 @@ function _celFicha(n){
     else if(est==='Listo'&&!(e&&e.estado==='emitida'))h+='<div class="c-kv"><span>¿Lo retiraron o salió por otro lado?</span><button type="button" class="c-b g" onclick="celEntregado('+q+')">Entregado</button></div>';
     h+='</div>';
   }
+  if(_f2Puede())h+='<button type="button" class="c-gi" style="width:100%;margin-top:12px" onclick="f2Abrir('+q+')">'+_CEL_IC.buscar+'<div>Ficha del cliente<small>avisos, pagos, comanda y cotizaciones</small></div></button>';
   h+='<div class="c-grid">'+
     (cel?'<a class="c-gi" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'">'+_CEL_IC.wa+'WhatsApp</a>':'<div class="c-gi" style="color:#7A746C">'+_CEL_IC.wa+'Sin celular</div>')+
     (p&&(p.lineas||[]).length?'<button type="button" class="c-gi" onclick="CEL.piezas=!CEL.piezas;celPintar()">'+_CEL_IC.piezas+(CEL.piezas?'Ocultar piezas':'Ver piezas')+'</button>':'')+
@@ -41283,6 +41330,8 @@ function _celMas(){
   return'<div class="c-h"><span>Revisar</span></div><div class="c-grid">'+
       '<button type="button" class="c-gi" onclick="celIrTab(\'cobrar\')">'+_CEL_IC.plata+'<div>Por cobrar<small>'+fmtCLP(c.total)+' · '+c.nPend+'</small></div></button>'+
       '<button type="button" class="c-gi" onclick="abrirPiso()">'+_CEL_IC.piezas+'<div>Piso de precio<small>hasta dónde bajar</small></div></button>'+
+      (_panPuede()?'<button type="button" class="c-gi" onclick="panIr(\'seg\')">'+_CEL_IC.wa+'<div>Seguimiento<small>cotizaciones y WhatsApp</small></div></button>'+
+        '<button type="button" class="c-gi" onclick="appCotizar()">'+_CEL_IC.doc+'<div>Cotizar<small>abre el Cotizador</small></div></button>':'')+
       gi('seg',_CEL_IC.wa,'Avisos','a clientes')+
       gi('midia',_IC_LINEA.dia,'Mi día','')+
       gi('pv',_CEL_IC.check,'Postventa','')+
@@ -41297,6 +41346,9 @@ function _celMas(){
       gi('cost',_CEL_IC.plata,'Costos','')+
     '</div>'+
     '<div class="c-grid" style="margin-top:14px">'+
+      '<button type="button" class="c-gi" onclick="f2Interruptor();celPintar()">'+_CEL_IC.buscar+'<div>Ficha nueva<small>'+(_f2Pref()?'encendida':'apagada')+'</small></div></button>'+
+      '<button type="button" class="c-gi" onclick="panInterruptor();celPintar()">'+_CEL_IC.wa+'<div>Seguimiento adentro<small>'+(_panPref()?'encendido':'apagado')+'</small></div></button>'+
+      '<button type="button" class="c-gi" onclick="verComo(true)">'+_CEL_IC.piezas+'<div>Ver como César<small>en esta pestaña</small></div></button>'+
       '<button type="button" class="c-gi" onclick="celApagar()">'+_CEL_IC.pc+'<div>Versión completa<small>la de antes</small></div></button>'+
       '<button type="button" class="c-gi" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()">'+_CEL_IC.salir+'<div>Cerrar sesión</div></button>'+
     '</div>'+
