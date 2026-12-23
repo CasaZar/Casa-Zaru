@@ -41,7 +41,6 @@ archivo que no le pertenecía):
 ```
 Casa Zaru - Claude/          <- SOLO la Gestión   (Supabase padntt…)
   index.html
-  copiloto-cesar.html        <- copiloto de ventas (Supabase cmxqor…)
 Casa Zaru - Claude/cotizador-clientes.html
                              <- OJO: existe pero es un REDIRECT de 1 KB al
                                 dominio (links viejos); la app NO vive ahí
