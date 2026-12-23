@@ -954,19 +954,7 @@ body.rol-vendedor #cli-stats .stat-card:nth-child(4) { display:none !important; 
 .cli-card .cn { font-weight:600;color:var(--text);font-size:14px; }
 .cli-card .cs { font-size:12px;color:var(--text-3);margin-top:2px; }
 .cli-nom { cursor:pointer; } .cli-nom:hover { text-decoration:underline; }
-.fc-sec { border-top:1px solid var(--border-md);margin-top:12px;padding-top:10px; }
-.fc-tit { font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px; }
-.fc-fila { display:flex;align-items:center;gap:8px;font-size:13.5px;padding:3px 0;color:var(--text); }
-.fc-fila .fc-t { flex:1;min-width:0;word-break:break-word; }
-.fc-mini { border:none;background:var(--surface2);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--text-2);cursor:pointer;white-space:nowrap;text-decoration:none; }
-.fc-ped { background:var(--surface2);border-radius:10px;padding:10px 12px;margin-top:8px; }
-.fc-ped-h { display:flex;justify-content:space-between;align-items:baseline;gap:8px; }
-.fc-plata { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px; }
-.fc-plata div { background:var(--surface);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--text-3); }
-.fc-plata b { display:block;font-size:13.5px;color:var(--text); }
-.fc-acc { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px; }
-.fc-acc button { margin:0;font-size:12.5px;padding:7px 8px; }
-body.rol-vendedor .fc-plata, body.rol-vendedor .fc-solo-admin, body.rol-taller .fc-plata, body.rol-taller .fc-solo-admin { display:none !important; }
+
 /* ── FICHA NUEVA DEL CLIENTE (14-12-2026): solo admin y con el interruptor
    encendido. Va sobre la sección abierta y bajo las ventanas (Starken, documento,
    comanda, editar), que se abren encima sin cerrarla. ── */
@@ -1637,7 +1625,6 @@ tr.fin-no-venta:hover td { opacity:1; }
 #pan-hoy .ini-fila { flex-wrap: wrap; }
 #pan-hoy .ini-fila .t { flex: 1 1 calc(100% - 130px); }
 #pan-hoy .ini-bts { flex: 1 1 100%; flex-wrap: wrap; padding-left: 48px; }
-#sb-panel { text-align: left; }
 @media (min-width: 1200px) {
   .pan-seg button[data-v="hoy"] { display: none; }
   #page-pan[data-v="wa"] #pan-hoy, #page-pan[data-v="hoy"] #pan-hoy { display: block; flex: 0 0 42%; max-width: 520px; padding: 20px 20px 32px 32px; border-right: 1px solid var(--z-linea); }
@@ -1652,22 +1639,7 @@ tr.fin-no-venta:hover td { opacity:1; }
   .pan-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; min-height: 44px; font-size: 13px; }
   .pan-lk { display: none; }
 }
-body.pan-on .nav-tabs .app2-o-coti { display: none !important; }
 
-/* «Para hoy» dentro del panel del Cotizador (?embed=hoy, 22-12-2026): solo la lista */
-body.solo-hoy { display: block; min-height: 0; background: transparent; }
-html:has(body.solo-hoy) { scrollbar-gutter: auto; background: transparent; }
-body.solo-hoy > .app-header, body.solo-hoy .ini-cab, body.solo-hoy .ini-tres, body.solo-hoy .ini-der,
-body.solo-hoy .m-barra, body.solo-hoy #m-velo, body.solo-hoy #m-mas, body.solo-hoy > .toast { display: none !important; }
-body.solo-hoy .app-body { display: block; min-height: 0; margin: 0; padding: 0; overflow: visible; }
-body.solo-hoy #page-dash { min-height: 0; background: transparent; }
-body.solo-hoy #page-dash .main { max-width: none; padding: 0; }
-body.solo-hoy .ini-cols { display: block; }
-body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
-@media (max-width: 420px) {   /* los tres botones en una línea dentro del panel, en el celular */
-  body.solo-hoy .ini-bts { flex-wrap: wrap; gap: 5px; }
-  body.solo-hoy .ini-bts .ini-acc { padding: 0 6px; font-size: 12.5px; }
-}
 /* Avisos: «Ya avisé» y «Cambiar fecha» al lado de Escribir (05-12-2026) */
 .ini-bts { display: flex; gap: 6px; flex-shrink: 0; }
 .ini-acc.on { border-color: var(--z-tinta); }
@@ -1742,7 +1714,7 @@ body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
   body.app2 .app2-o-cot { order: 0; }
   body.app2 .app2-o-dash { order: 1; }
   body.app2 .app2-o-prod { order: 2; }
-  body.app2 .app2-o-coti, body.app2 .app2-o-pan { order: 3; }
+  body.app2 .app2-o-pan { order: 3; }
   body.app2 .app2-o-fin { order: 4; }
   body.app2 .app2-o-pv { order: 5; }
   body.app2 .app2-o-mas { order: 6; }
@@ -1771,8 +1743,6 @@ body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
   .app2-tp { width: 72px; flex-shrink: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--z-sec); }
   .ini-fila.rojo .app2-tp { color: var(--z-rojo); }
   .ini-fila .n.app2-largo { white-space: normal; line-height: 1.35; }
-  .app2-abre-n { cursor: pointer; }
-  .app2-abre-n:hover { text-decoration: underline; text-underline-offset: 3px; }
   .app2-equipo { font-size: 13px; color: var(--z-sec); margin: 14px 2px 0; }
   .app2-equipo button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 }
@@ -1802,7 +1772,6 @@ body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
 @media (min-width: 769px) {
   /* La app de César: avisos arriba; post venta y finanzas pasan a «Más». */
   body.app2.app2-v .app2-o-seg { order: 2; }
-  body.app2.app2-v .app2-o-coti { order: 3; }
   body.app2.app2-v .app2-o-prod { order: 4; }
   body.app2.app2-v .app2-o-pv { order: 11; }
   body.app2.app2-v .app2-o-fin { order: 12; }
@@ -26925,9 +26894,6 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <div class="sync-row"><span class="sync-dot" id="sync-dot"></span><span class="sync-label" id="sync-label">Conectando...</span></div>
     <div class="sb-rol" id="sb-rol"></div>
     <div class="sb-correo" id="sb-correo"></div>
-    <button class="sb-export" type="button" id="sb-app2" onclick="app2Interruptor()" title="El menú y el Inicio nuevos, solo en este equipo" hidden>App nueva: apagada</button>
-    <button class="sb-export" type="button" id="sb-ficha" onclick="f2Interruptor()" title="La ficha nueva del cliente, solo en este equipo" hidden>Ficha nueva: apagada</button>
-    <button class="sb-export" type="button" id="sb-panel" onclick="panInterruptor()" title="El seguimiento de cotizaciones y WhatsApp al día dentro de la Gestión, solo en este equipo" hidden>Seguimiento adentro: apagado</button>
     <button class="sb-export" type="button" id="sb-ver" onclick="verComo(true)" title="La app como la vería César, solo en esta pestaña" hidden>Ver como César</button>
     <button class="sb-export" type="button" onclick="exportTodoXLSX()">Exportar todo a Excel</button>
     <button class="sb-export" type="button" onclick="if(confirm('¿Cerrar la sesión en este equipo?'))cerrarSesion()">Cerrar sesión</button>
@@ -27647,10 +27613,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
   <div id="cli-cards"></div>
 </div></div>
 
-<!-- FICHA DEL CLIENTE (07-12-2026): se abre desde Clientes y desde el buscador de arriba -->
-<div class="modal-bg" id="modal-cli-ficha-bg" onclick="if(event.target===this)cerrarFichaCliente()">
-  <div class="modal" style="width:min(560px,100%)" id="cli-ficha"></div>
-</div>
+<!-- FICHA DEL CLIENTE: se abre desde Clientes, los nombres de las listas y el buscador -->
 <div id="f2" class="f2" role="dialog" aria-label="Ficha del cliente" hidden></div>
 
 <!-- MODAL FICHA DE UN ÍTEM DE BODEGA -->
@@ -28269,7 +28232,7 @@ function esc(v){
   if(v===null||v===undefined)return'';
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
-function showToast(msg,isErr){if(EMBED){_embedPost({tipo:'aviso',texto:String(msg),error:!!isErr});return;}const t=document.getElementById('toast');t.textContent=msg;t.style.background=isErr?'var(--red)':'var(--brand)';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000);}
+function showToast(msg,isErr){const t=document.getElementById('toast');t.textContent=msg;t.style.background=isErr?'var(--red)':'var(--brand)';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),3000);}
 function showPage(p,btn){
   // recordar dónde está parado el usuario: al recargar se vuelve acá y no al
   // dashboard (restaurarPagina). En localStorage y no en la URL para no
@@ -28339,7 +28302,7 @@ function armarNavMovil(){
   var rol=document.getElementById('sb-rol');
   if(rol){rol.textContent=ROL_TXT[usuarioRol]||'';rol.title=usuarioEmail||'';}
   var sbc=document.getElementById('sb-correo');if(sbc)sbc.textContent=usuarioEmail||'';
-  _f2Boton();_verComoPintar();
+  _verComoPintar();
   try{app2Aplicar();}catch(e){console.error('app nueva',e);}   // un error acá no puede botar el arranque
   // Aunque no sobren secciones, "Más" queda: ahí están buscar, Excel y salir.
   window._navExtra=extra;
@@ -28365,7 +28328,7 @@ function abrirMasMovil(){
   var volverCel=(usuarioRol==='admin'&&_celPref()==='off')?'<button type="button" class="m-mas-fila" onclick="celEncender()"><span class="m-mas-ic">'+_IC_LINEA.dia+'</span>Modo celular</button>':'';
   document.getElementById('m-mas').innerHTML='<div class="m-mas-asa"></div>'+volverCel+filas+(filas?'<div class="m-mas-sep"></div>':'')+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();abrirBusquedaMovil()"><span class="m-mas-ic">'+_IC_LINEA.buscar+'</span>Buscar en todo</button>'+
-    _f2FilaMas()+_panFilaMas()+_app2FilaMas()+
+    _app2FilaMas()+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();exportTodoXLSX()"><span class="m-mas-ic">'+_IC_LINEA.excel+'</span>Exportar todo a Excel</button>'+
     '<button type="button" class="m-mas-fila salir" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()"><span class="m-mas-ic">'+_IC_LINEA.salir+'</span>Cerrar sesión</button>'+
     '<div class="m-mas-pie">'+esc(usuarioEmail||'')+(ver?' · '+esc(ver.textContent):'')+'</div>';
@@ -28480,7 +28443,7 @@ window.addEventListener('unhandledrejection',function(ev){
 var sesion=null; try{sesion=JSON.parse(localStorage.getItem(SESION_KEY)||'null');}catch(e){sesion=null;}
 var usuarioEmail='',usuarioRol='',usuarioDueno=false;
 // «Ver como César» (22-12-2026): el administrador mira la app con el rol de vendedor, solo en
-// esta pestaña (sessionStorage) y con todo lo nuevo encendido. Quita permisos en pantalla, nunca
+// esta pestaña (sessionStorage). Quita permisos en pantalla, nunca
 // agrega: la cuenta sigue siendo la suya, así que lo que se marque queda guardado de verdad.
 var VER_COMO=false;
 function _verComoPref(){try{return sessionStorage.getItem('zaru_ver')==='vendedor';}catch(e){return false;}}
@@ -28491,7 +28454,7 @@ function verComo(on){
 }
 function _verComoPintar(){
   var b=document.getElementById('sb-ver'),v=document.getElementById('ver-como');
-  if(b)b.hidden=EMBED||usuarioRol!=='admin';
+  if(b)b.hidden=usuarioRol!=='admin';
   if(!VER_COMO||v)return;
   v=document.createElement('button');v.type='button';v.id='ver-como';
   v.textContent='Viendo como César · Volver';v.title='Lo que marques queda guardado de verdad';
@@ -28706,7 +28669,6 @@ function mostrarLogin(msg){
   document.getElementById('loading').style.display='none';
   document.getElementById('login-overlay').style.display='flex';
   if(msg){var e=document.getElementById('login-err');e.textContent=msg;e.style.display='block';}
-  if(EMBED)_embedAlto();
 }
 function cerrarSesion(){try{sessionStorage.removeItem('zaru_ver');}catch(e){}guardarSesion(null);_cotGuardar(null);DB_URL='';if(_panSalir())setTimeout(function(){location.reload();},700);else location.reload();}
 async function hacerLogin(){
@@ -28751,7 +28713,7 @@ async function cargarPermisos(){
     try{var dd=await sbJson(SB_URL+'/rest/v1/gestion_usuarios?select=dueno&email=eq.'+encodeURIComponent(usuarioEmail));usuarioDueno=!!(dd&&dd[0]&&dd[0].dueno);}
     catch(e){usuarioDueno=false;}
   }
-  VER_COMO=!EMBED&&usuarioRol==='admin'&&_verComoPref();
+  VER_COMO=usuarioRol==='admin'&&_verComoPref();
   if(VER_COMO){usuarioRol='vendedor';usuarioDueno=false;}
   aplicarPermisos();
 }
@@ -28806,7 +28768,7 @@ function _pollPronto(){
 }
 async function poll(){
   if(pendingOps>0)return;
-  if((document.hidden||!_embedVisible)&&poll._t)return;
+  if(document.hidden&&poll._t)return;
   var v=_escrPedidos;
   try{var raw=await api('pedidos');
     poll._t=Date.now();
@@ -28835,7 +28797,6 @@ async function arrancarApp(){
     await cargarPermisos();
     DB_URL='supabase'; /* bandera de "conectado": mantiene funcionando los if(DB_URL) de toda la app */
     await init();
-    if(EMBED){await _embedModulos();return;}
     await initAllModules();
   }catch(e){
     guardarSesion(null);
@@ -28869,60 +28830,9 @@ async function guardarClave(){
     err.textContent=e.message;err.style.display='block';b.disabled=false;b.textContent='Guardar y entrar';
   }
 }
-// ── «Para hoy» dentro del panel del Cotizador (22-12-2026, pedido de Tomás) ──
-// El panel muestra esta misma lista en «WhatsApp al día» con un marco que carga
-// index.html?embed=hoy. No hay copia de datos ni de reglas: la sesión, los permisos
-// y las casillas son las de la Gestión, así que avisar desde allá marca «Avisos a
-// clientes». Solo arranca si quien lo muestra es el panel (o la prueba local), y
-// hacia afuera manda nada más que alto, cantidades y N° de pedido: nunca datos de clientes.
-var EMBED=/[?&]embed=hoy\b/.test(location.search),_embedOrigen='',_embedVisible=true;
-function _embedPost(m){
-  if(!EMBED||!_embedOrigen||window.parent===window)return;
-  m.app='zaru-hoy';window.parent.postMessage(m,_embedOrigen);
-}
-function _embedIniciar(){
-  document.body.classList.add('solo-hoy');
-  var o='';
-  try{o=(location.ancestorOrigins&&location.ancestorOrigins[0])||new URL(document.referrer).origin;}catch(e){}
-  if(window.parent===window||!(o==='https://cotizador.casazaru.cl'||/^http:\/\/localhost:\d+$/.test(o))){
-    document.getElementById('loading-text').textContent='Esta vista solo se abre desde el panel de Casa Zaru.';
-    return false;
-  }
-  _embedOrigen=o;
-  window.addEventListener('message',function(ev){
-    if(ev.source!==window.parent||ev.origin!==_embedOrigen||!ev.data||ev.data.app!=='zaru-panel')return;
-    var antes=_embedVisible;_embedVisible=!!ev.data.visible;
-    if(_embedVisible&&!antes&&pollInterval&&Date.now()-(poll._t||0)>5000){poll();_refrescarDash();}
-  });
-  if(window.ResizeObserver)new ResizeObserver(_embedAlto).observe(document.getElementById('dash-para'));
-  return true;
-}
-function _embedAlto(){
-  var login=document.getElementById('login-overlay').style.display!=='none';
-  var h=login?430:Math.ceil(document.getElementById('dash-para').getBoundingClientRect().height);
-  if(h)_embedPost({tipo:'alto',alto:h,login:login});
-}
-// Lo que hay por avisar, para el número del menú del panel y para que no repita la fila.
-function _embedLista(items){
-  if(!EMBED)return;
-  _embedPost({tipo:'lista',avisar:items.filter(function(it){return it.tipo==='avisar';}).map(function(it){return String(it.num);})});
-  setTimeout(_embedAlto,0);
-}
-// Solo lo que usa «Para hoy»: pedidos, Producción y Finanzas (o la vista segura del vendedor).
-async function _embedModulos(){
-  if(usuarioRol==='taller')throw new Error('Esta lista es para ventas.');
-  if(usuarioRol!=='admin')document.body.classList.add('rol-vendedor');
-  await Promise.all([loadProd(),loadFin()]);
-  if(!finRecords.length&&usuarioRol!=='admin')await loadClientesSeguro();
-  renderDash();
-  _refrescarDash._t=Date.now();
-  setInterval(_refrescarDash,30000);
-}
-// Lo que lleva a otra sección abre la Gestión completa en otra pestaña.
-function _embedAbrir(){window.open(location.origin+location.pathname,'_blank','noopener');}
-
 async function arranqueInicial(){
-  if(EMBED&&!_embedIniciar())return;
+  // Un panel del Cotizador que quedó abierto desde antes del 22-12-2026 todavía pide el marco «Para hoy».
+  if(/[?&]embed=hoy\b/.test(location.search)){document.getElementById('loading-text').textContent='Recarga la página: «Para hoy» ahora está en la Gestión.';return;}
   var tk=tokenDelCorreo();
   if(tk){
     guardarSesion({access_token:tk.access_token,refresh_token:tk.refresh_token,user:{email:''}});
@@ -29152,7 +29062,7 @@ async function toggleCheck(numStr,cid){
   if(cid==='aviso_lun'&&newVal&&o.cambio_fecha&&!o.checks.cambio){chk.cambio=true;o.checks.cambio=true;}
   renderSeg();
   pendingOps++;setSyncState('syncing');
-  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(newVal){if(EMBED)_embedPost({tipo:'avisado',num:String(numStr)});else _panDecir({tipo:'avisado',num:String(numStr)});}}
+  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(newVal)_panDecir({tipo:'avisado',num:String(numStr)});}
   catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');showToast('No se guardó la marca del pedido '+numStr+'. Intenta de nuevo.',true);if(_paraALaVista())renderDash();}finally{pendingOps--;}
 }
 // Orden cronológico de "SEMANA 03 AGOSTO": lo más antiguo arriba, que es
@@ -38869,73 +38779,16 @@ function renderClientes(){
 // Para sacar la dirección, el celular o una etiqueta había que pasar por
 // Producción, Finanzas y Seguimiento («quería la dirección de Pablo Achurra y
 // no está en ningún lado»: estaba en Finanzas, pero ninguna tabla la muestra).
-// La ficha junta al cliente y todos sus pedidos; los botones llaman a las mismas
-// funciones de siempre. No guarda nada propio: solo lee lo que ya existe.
-var fichaCliNum=null;
+// La ficha junta al cliente y todos sus pedidos. Desde el 22-12-2026 es una sola, la
+// de más abajo (f2*); acá quedan los datos del cliente que comparte.
 function _cliClave(nombre,apellido){return((nombre||'')+(apellido||'')).toLowerCase().replace(/\s/g,'');}
 function abrirFichaPedido(numStr){
   numStr=String(numStr||'');if(!numStr)return;
-  if(_f2Puede()){f2Abrir(numStr);return;}
-  fichaCliNum=numStr;_cmdEstadoSiFalta();renderFichaCliente();
-  document.getElementById('modal-cli-ficha-bg').classList.add('open');
+  if(usuarioRol!=='taller'){f2Abrir(numStr);return;}
+  goToPage('prod');   // el taller no usa la ficha
 }
-function cerrarFichaCliente(){fichaCliNum=null;document.getElementById('modal-cli-ficha-bg').classList.remove('open');}
 function _fcCopiar(txt){
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){showToast('✓ Copiado');},function(){showToast('No pude copiar: '+txt,true);});
-}
-// Los botones que abren otra ventana cierran la ficha primero: dos modales
-// abiertos a la vez se tapan entre sí.
-function fcIr(accion,numStr){
-  numStr=String(numStr);cerrarFichaCliente();
-  if(accion==='starken')abrirEnvioStarken(numStr);
-  else if(accion==='doc')prepararDocumento(numStr);
-  else if(accion==='editar'){var i=finRecords.findIndex(function(r){return String(r.num||'')===numStr;});if(i>=0)openFinModal(i);else showToast('El pedido '+numStr+' no está en Finanzas',true);}
-  else if(accion==='comanda'){
-    var o=prodOrders[_prodIdx(numStr)];
-    var refs=o?(o.lineas||[]).map(function(l,i){return l._vacia?null:{num:numStr,li:i};}).filter(Boolean):[];
-    if(refs.length)_cmdAbrir(refs,false);else showToast('El pedido '+numStr+' no tiene piezas en Producción',true);
-  }
-}
-var fcFechaAbierta=null;
-function fcAbrirFecha(numStr){fcFechaAbierta=fcFechaAbierta===String(numStr)?null:String(numStr);renderFichaCliente();var el=document.getElementById('fc-fecha-'+numStr);if(el)el.focus();}
-function _fcPedido(n,admin){
-  var f=finRecords.find(function(r){return String(r.num||'')===n;})||null;
-  var p=prodOrders.find(function(x){return String(x.pedido||'')===n;})||null;
-  var s=orders.find(function(x){return String(x.num||'')===n;})||null;
-  var tipo=(f&&f.tipo)||(p&&p.tipo)||'VENTA';
-  var sub=['Pedido '+n,(f&&f.orden_web)?'web #'+f.orden_web:'',(f&&f.vendedor)||'',tipo!=='VENTA'?_titMay(tipo):''].filter(Boolean).join(' · ');
-  var dia=(s&&s.dia_envio)||(p&&p.dia_envio)||'';
-  var sem=(p&&p.envio)||(s&&s.semana)||'';
-  // Los checks de Seguimiento: «comprobante» = salió con su comprobante, «recibido» = le llegó.
-  var ck=(s&&s.checks)||{},entregado=!!ck.recibido;
-  var chip=entregado?'<span class="zp ok">Recibido</span>':ck.comprobante?'<span class="zp ok">Despachado</span>':(dia?'<span class="zp pe">Envío '+esc(fechaLarga(dia))+'</span>':(sem?'<span class="zp pe">'+esc(_titMay(String(sem).replace(/^SEMANA\s+/i,'')))+'</span>':''));
-  var lineas=p?(p.lineas||[]).filter(function(l){return!l._vacia;}):[];
-  var piezas=lineas.length?lineas.map(function(l){
-    var cm=function(v){return String(Number(v)||0).replace('.',',');};
-    var med=(Number(l.largo)||Number(l.ancho))?' '+cm(l.largo)+'×'+cm(l.ancho):'';
-    return'<div class="fc-fila"><span class="fc-t">'+(Number(l.cantidad)||1)+' × '+esc(l.producto||'')+esc(med)+(l.madera?' · '+esc(_titMay(l.madera)):'')+'</span>'+_cmdBadge(p,l,false)+'</div>';
-  }).join(''):'<div class="fc-fila" style="color:var(--text-3)">'+esc((f&&f.producto)||(s&&s.producto)||'Sin piezas en Producción')+'</div>';
-  var plata='';
-  if(admin&&f){
-    var ep=estadoPagoFin(f),pag=(Number(f.abono1)||0)+(Number(f.abono2)||0)+(Number(f.abono3)||0);
-    var docs=_pastillasDocs({pedidos:[n]});
-    plata='<div class="fc-plata"><div>Total<b>'+fmtCLP(Number(f.total)||0)+'</b></div><div>Pagado<b>'+fmtCLP(pag)+'</b></div><div>Saldo<b style="color:'+ep.color+'">'+ep.txt+'</b></div></div>'+
-      '<div style="font-size:12px;color:var(--text-2);margin-top:6px">'+(Number(f.val_envio)?'Envío '+fmtCLP(Number(f.val_envio))+' · ':'')+esc(f.doc1_tipo==='FACTURA'?'Factura':'Boleta')+' '+docs+'</div>';
-  }
-  var fecha='';
-  if(fcFechaAbierta===n&&s){
-    fecha='<div style="display:flex;gap:6px;margin-top:8px"><input type="date" id="fc-fecha-'+n+'" value="'+esc(dia)+'" style="flex:1"><button class="btn-add" style="margin:0" onclick="dashGuardarFecha(\''+n+'\',\'fc-fecha-'+n+'\')">Guardar</button></div>';
-  }
-  var acc='<div class="fc-acc">'+
-    (p?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'starken\',\''+n+'\')">Etiqueta Starken</button>':'')+
-    (f?'<button class="btn-ghost" onclick="generarEtiqueta(\''+n+'\')">Etiqueta envío</button>':'')+
-    (lineas.length?'<button class="btn-ghost" onclick="fcIr(\'comanda\',\''+n+'\')">Comanda</button>':'')+
-    (f?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'doc\',\''+n+'\')">Documento</button>':'')+
-    (s&&!entregado&&!ck.comprobante?'<button class="btn-ghost" onclick="fcAbrirFecha(\''+n+'\')">Cambiar fecha</button>':'')+
-    (f?'<button class="btn-ghost fc-solo-admin" onclick="fcIr(\'editar\',\''+n+'\')">Editar datos</button>':'')+
-  '</div>';
-  return'<div class="fc-ped"><div class="fc-ped-h"><div style="font-size:13px;font-weight:600;color:var(--text)">'+esc(sub)+'</div>'+chip+'</div>'+
-    piezas+plata+fecha+acc+'</div>';
 }
 // El cliente de un pedido: nombre, todos sus pedidos y sus datos de contacto.
 // Lo usan las dos fichas, la de siempre y la nueva.
@@ -38967,35 +38820,14 @@ function _fcDatosCliente(n){
   return{nom:nom,ape:ape,lista:lista,celular:celular,email:email,dir:dir,comuna:comuna,
     rut:prim('rut'),razon:prim('razon_social'),conFin:conFin};
 }
-function renderFichaCliente(){
-  var box=document.getElementById('cli-ficha');if(!box||!fichaCliNum)return;
-  var admin=usuarioRol==='admin',c=_fcDatosCliente(fichaCliNum);
-  var nom=c.nom,ape=c.ape,lista=c.lista,celular=c.celular,email=c.email,dir=c.dir,rut=c.rut,razon=c.razon;
-  var fila=function(ic,txt,extra){return'<div class="fc-fila"><span style="width:18px;text-align:center;color:var(--text-3)">'+ic+'</span><span class="fc-t">'+txt+'</span>'+(extra||'')+'</div>';};
-  var q=function(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
-  var contacto=
-    fila('☎',celular?esc(celular):'<span style="color:var(--text-3)">Sin celular</span>',
-      celular?'<a class="fc-mini" href="https://wa.me/56'+esc(celular)+'" target="_blank" rel="noopener">WhatsApp</a><button class="fc-mini" onclick="_fcCopiar(\''+q(celular)+'\')">Copiar</button>':'')+
-    fila('@',email?esc(email):'<span style="color:var(--text-3)">Sin correo</span>',email?'<button class="fc-mini" onclick="_fcCopiar(\''+q(email)+'\')">Copiar</button>':'')+
-    fila('⌂',dir?esc(dir):'<span style="color:var(--text-3)">Sin dirección</span>',dir?'<button class="fc-mini" onclick="_fcCopiar(\''+q(dir)+'\')">Copiar</button>':'')+
-    ((rut||razon)?fila('#',esc([razon,rut].filter(Boolean).join(' · '))):'');
-  box.innerHTML='<div class="modal-header"><div><div class="modal-title">'+esc((nom||'')+' '+(ape||''))+'</div>'+
-      '<div style="font-size:12px;color:var(--text-3)">'+(lista.length>1?lista.length+' pedidos':'1 pedido')+'</div></div>'+
-      '<button class="btn-close" onclick="cerrarFichaCliente()">×</button></div>'+
-    '<div class="fc-tit">Contacto y dirección</div>'+contacto+
-    '<div class="fc-sec"><div class="fc-tit">Pedidos</div>'+lista.map(function(x){return _fcPedido(x,admin);}).join('')+'</div>';
-}
-
 // ── SEGUIMIENTO Y WHATSAPP AL DÍA, ADENTRO (22-12-2026, etapa 2 de la app única) ──
 // El panel del Cotizador en un marco (?panel=zr25&app=1): son sus mismas pantallas, su
 // sesión y sus reglas, así que lo que se marca acá es lo mismo que se marca allá. No hay
 // copia de datos entre los dos proyectos. «Para hoy» es el bloque del Inicio, que se
-// muda a esta página mientras está abierta. Con el interruptor encendido en este equipo: el del
-// admin (localStorage zaru_panel) o, para el vendedor, «App nueva»; apagado, no se crea el marco.
+// muda a esta página mientras está abierta. Para el administrador y el vendedor.
 var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
 var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null};
-function _panPref(){if(usuarioRol==='vendedor')return _app2Pref();try{return localStorage.getItem('zaru_panel')==='1';}catch(e){return false;}}
-function _panPuede(){return !EMBED&&_app2Puede()&&_panPref();}
+function _panPuede(){return _app2Puede();}
 function _panCodigo(){return usuarioRol==='vendedor'?'cesar':'zr25';}   // cada uno ve su propio panel
 // Desde el modo celular se sale a la pantalla completa, como hace su «Más».
 function _panIrA(p){if(document.body.classList.contains('cel-on'))celIrA(p);else goToPage(p);}
@@ -39007,27 +38839,7 @@ function _panDecir(m){
   m.app='zaru-gestion';f.contentWindow.postMessage(m,PAN_ORIGEN);return true;
 }
 function _panSalir(){return _panDecir({tipo:'salir'});}
-function _panAplicar(){
-  var on=_panPuede(),tab=_tabDe('pan'),b=document.getElementById('sb-panel');
-  if(tab)tab.style.display=on?'':'none';
-  if(b){b.hidden=EMBED||usuarioRol!=='admin';b.textContent='Seguimiento adentro: '+(_panPref()?'encendido':'apagado');}
-  document.body.classList.toggle('pan-on',on);
-  if(!on){_tabDe('origen').classList.remove('nav-extra');var f=_panMarco();if(f)f.remove();PAN.seg=PAN.wa=null;}
-}
-function _panFilaMas(){
-  if(usuarioRol!=='admin')return'';
-  var ic=_tabDe('pan').querySelector('.tab-icon');
-  return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();panInterruptor()"><span class="m-mas-ic">'+ic.innerHTML+'</span>Seguimiento adentro: '+(_panPref()?'encendido':'apagado')+'</button>';
-}
-function panInterruptor(){
-  if(usuarioRol!=='admin')return;
-  var on=!_panPref();
-  try{localStorage.setItem('zaru_panel',on?'1':'');}
-  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
-  if(!on&&_paginaActiva()==='pan')goToPage('dash');
-  armarNavMovil();
-  showToast(on?'Seguimiento y WhatsApp quedaron en el menú de este equipo':'Seguimiento adentro apagado');
-}
+function _panAplicar(){var tab=_tabDe('pan');if(tab)tab.style.display=_panPuede()?'':'none';}
 // Al entrar y salir de la página: «Para hoy» se muda y el panel sabe si está a la vista.
 function _panPagina(p){
   var para=document.getElementById('dash-para'),cols=document.querySelector('#page-dash .ini-cols');
@@ -39088,51 +38900,25 @@ window.addEventListener('resize',function(){if(_paginaActiva()==='pan')_panPinta
 
 // ── FICHA NUEVA DEL CLIENTE (14-12-2026) ──────────────────────────────────────
 // Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido, con
-// una fila por tema (lo pendiente arriba, lo listo abajo). Con el interruptor encendido en este
-// equipo: el del admin (localStorage zaru_ficha) o, para el vendedor, «App nueva» (zaru_app).
-// Apagado, todo sigue con la de siempre.
+// una fila por tema (lo pendiente arriba, lo listo abajo). Para el administrador
+// y el vendedor; el taller no la usa.
 var F2={num:null,ver:{},pago:null,fecha:null,aviso:{},marcando:false};
 var _f2Pend=null,_f2Av=[];
 // Cómo se llama en la ficha cada aviso, y su lugar en la cadena.
 var F2_AVISO={cambio:['Aviso del cambio de fecha',9],aviso_sem:['Aviso lunes de producción',1],aviso_lun:['Aviso lunes de envío',2],
   aviso_dia:['Aviso del día previo',3],comprobante:['Aviso de envío',4],recibido:['Preguntar si lo recibió',5]};
 var F2_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
-function _f2Pref(){if(usuarioRol==='vendedor')return _app2Pref();try{return localStorage.getItem('zaru_ficha')==='1';}catch(e){return false;}}
-function _f2Puede(){return !EMBED&&_app2Puede()&&_f2Pref();}
+function _f2Puede(){return _app2Puede();}
 // Emitir, anotar pagos, Starken y corregir Finanzas son del administrador: la base tampoco
 // se lo permite al vendedor. Él ve en qué va cada cosa, sin el botón.
 function _f2Admin(){return usuarioRol==='admin';}
-function _f2Boton(){
-  var b=document.getElementById('sb-ficha');if(!b)return;
-  b.hidden=usuarioRol!=='admin';
-  b.textContent='Ficha nueva: '+(_f2Pref()?'encendida':'apagada');
-}
-function _f2FilaMas(){
-  if(usuarioRol!=='admin')return'';
-  var t=_tabDe('cli'),ic=t&&t.querySelector('.tab-icon');
-  return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();f2Interruptor()"><span class="m-mas-ic">'+(ic?ic.innerHTML:'')+'</span>Ficha nueva: '+(_f2Pref()?'encendida':'apagada')+'</button>';
-}
-function f2Interruptor(){
-  if(usuarioRol!=='admin')return;
-  var on=!_f2Pref();
-  try{localStorage.setItem('zaru_ficha',on?'1':'');}
-  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
-  if(!on)f2Cerrar();
-  _f2Boton();
-  // Los nombres que abren la ficha se pintan junto con la lista.
-  var pag=_paginaActiva();
-  if(pag==='prod')renderProd();else if(pag==='fin')renderFin();else if(pag==='dash')renderDash();
-  showToast(on?'Ficha nueva encendida en este equipo':'Ficha nueva apagada');
-}
-// El nombre de un cliente en una lista, que abre su ficha nueva. Con el
-// interruptor apagado queda el texto solo, igual que antes.
+// El nombre de un cliente en una lista, que abre su ficha.
 function _f2Nom(num,html){
   if(!num||!_f2Puede())return html;
   return'<span class="f2-abre" title="Ver la ficha del cliente" onclick="event.stopPropagation();abrirFichaPedido('+_celQ(num)+')">'+html+'</span>';
 }
 function f2Abrir(numStr){
   numStr=String(numStr);
-  cerrarFichaCliente();
   if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
   _cmdEstadoSiFalta();
   F2.num=numStr;F2.per=null;F2.cotVer=false;F2.ver={};F2.pago=null;F2.fecha=null;F2.aviso={};
@@ -39779,7 +39565,6 @@ function _f2CotRepintar(pintar){
 }
 // La ficha de quien cotizó y todavía no compra.
 function f2AbrirPersona(nombre,contacto){
-  cerrarFichaCliente();
   if(_esMovil()){cerrarMasMovil();cerrarBusquedaMovil();}
   F2.num=null;F2.ver={};F2.pago=null;F2.fecha=null;F2.aviso={};F2.cotVer=false;
   F2.per={nombre:nombre,contacto:contacto,tel:_cotTel(contacto),correo:_cotCorreo(contacto)};
@@ -39958,7 +39743,6 @@ function _esEstaSemana(d){
 // Sin celular no hay a quién escribirle. En vez de un cartel muerto que dice
 // "Sin número", se lleva al usuario justo al lugar donde se carga.
 function irACargarCelular(numStr){
-  if(EMBED){_embedAbrir();return;}
   var idx=finRecords.findIndex(function(r){return String(r.num||'')===String(numStr);});
   if(idx<0){showToast('El pedido '+numStr+' no está en Finanzas');return;}
   // El botón de la pestaña se pasa para que quede marcada; showPage sin él
@@ -39985,7 +39769,6 @@ function irACargarCelular(numStr){
 // abierta (27-10-2026). Se limpia el filtro de las cajas de Finanzas, que podía
 // esconderlo, y la búsqueda por N° salta el filtro de mes.
 function irAFinanzas(numStr){
-  if(EMBED){_embedAbrir();return;}
   numStr=String(numStr);
   if(!finRecords.some(function(r){return String(r.num||'')===numStr;})){showToast('El pedido '+numStr+' no está en Finanzas',true);return;}
   showPage('fin',document.querySelector('.nav-tab[onclick*="\'fin\'"]'));
@@ -39999,7 +39782,6 @@ function irAFinanzas(numStr){
 // están sus checks, el comprobante y «Sale esta semana». La búsqueda por N°
 // salta el filtro de mes y las semanas anteriores escondidas.
 function irASeg(numStr){
-  if(EMBED){_embedAbrir();return;}
   showPage('seg',_tabDe('seg'));
   var b=document.getElementById('seg-search');
   if(b){b.value=String(numStr);renderSeg();}
@@ -40177,7 +39959,7 @@ function _dashFila(it){
     var abP=dashPlazoAbierto===it.num;
     acc='<div class="ini-bts">'+
       '<button type="button" class="ini-acc'+(abP?' on':'')+'" onclick="dashAbrirPlazo('+nq+')">Cambiar plazo</button>'+
-      (_app2On()&&_f2Puede()
+      (_app2On()
         ?'<button type="button" class="ini-acc" onclick="app2Pago('+nq+')">Anotar pago</button></div>'
         :'<button type="button" class="ini-acc" onclick="irAFinanzas('+nq+')">Cobrar</button></div>');
     varios=true;
@@ -40217,15 +39999,15 @@ function _dashFila(it){
     (it.et?'<span class="app2-tp">'+it.et+'</span>':'')+
     (it.titulo
       ?'<div class="t"><div class="n app2-largo">'+esc(it.titulo)+'</div><div class="d">'+esc(it.desc)+'</div></div>'
-      :'<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_app2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>')+
+      :'<div class="t"><div class="n"><small>#'+esc(it.num)+'</small>'+_f2Nom(it.num,esc(_nomCorto(it.nombre)))+'</div><div class="d">'+esc(it.desc)+'</div></div>')+
     (it.monto?'<div class="m">'+fmtCLP(it.monto)+'</div>':'')+
     acc+'</div>'+editor;
 }
-// Dentro del panel abre la app instalada (el 5558), igual que el resto de «WhatsApp al
-// día»: con wa.me el navegador puede ofrecer WhatsApp Web, que es el 0141.
+// Al lado de «WhatsApp al día» abre la app instalada (el 5558), igual que el panel: con
+// wa.me el navegador puede ofrecer WhatsApp Web, que es el 0141.
 function _hrefWa(cel,msg){
   var tx=encodeURIComponent(msg);
-  return EMBED?'href="whatsapp://send?phone=56'+cel+'&text='+tx+'"':'target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+tx+'"';
+  return _paginaActiva()==='pan'?'href="whatsapp://send?phone=56'+cel+'&text='+tx+'"':'target="_blank" rel="noopener" href="https://wa.me/56'+cel+'?text='+tx+'"';
 }
 function dashAvisado(numStr,avisoId){
   marcarAviso(numStr,avisoId);
@@ -40280,7 +40062,6 @@ async function dashGuardarFecha(numStr,inId){
     return;
   }finally{pendingOps--;}
   renderSeg();renderProd();renderDash();
-  if(fichaCliNum){fcFechaAbierta=null;renderFichaCliente();}
 }
 // Plazo de pago acordado (09-12-2026): finanzas.cobrar_desde, con PATCH.
 var dashPlazoAbierto=null;
@@ -40339,7 +40120,6 @@ function renderPara(){
     ?'<button type="button" class="ini-mas" onclick="dashVerTodo=true;renderPara()">Ver '+(resto===1?'la que falta':'las '+resto+' que faltan')+'</button>'
     :(dashVerTodo&&lista.length>DASH_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
   el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas;
-  _embedLista(items);
 }
 // ── «Últimas ventas» del Inicio (14-12-2026) ──────────────────────────────
 // Una venta recién cargada no aparecía en ninguna parte del Inicio hasta que le
@@ -40451,7 +40231,7 @@ function initDash(){
 }
 // Se revisa cada 30 s, pero Finanzas y Producción se bajan a lo más cada DASH_MS (ver poll).
 function _refrescarDash(){
-  if(document.hidden||!_embedVisible||!_refrescarDash._t)return;
+  if(document.hidden||!_refrescarDash._t)return;
   if(!_paraALaVista())return;
   if(!DB_URL){renderDash();return;}
   if(Date.now()-_refrescarDash._t<DASH_MS)return;
@@ -40460,31 +40240,22 @@ function _refrescarDash(){
   _app2Datos();
 }
 // ── App nueva (14-12-2026, boceto aprobado «app única», pantalla 2) ────────
-// Primera parte: el menú y el «Hoy» del administrador en el computador. Se
-// enciende en el pie de la barra y vale solo en este equipo (localStorage
-// zaru_app); apagado, o en el teléfono, todo sigue igual. No tiene fórmulas
+// El menú y el «Hoy» del computador, para el administrador y el vendedor. En el teléfono
+// y para el taller el menú es la barra de siempre. No tiene fórmulas
 // propias: lo de emitir sale de _celPorEmitir, cobros y despachos de
 // _dashItems, y «Decidir» de Mi día y de Post venta.
 var APP2_PANEL='https://cotizador.casazaru.cl/';
 var APP2_MAS=['cli','emp','seg','midia','gastos','madera','cost','pixel','origen'];
-function _app2Pref(){if(VER_COMO)return true;try{return localStorage.getItem('zaru_app')==='1';}catch(e){return false;}}
-function _app2On(){return !EMBED&&usuarioRol==='admin'&&_app2Pref()&&!_esMovil();}
-// La app de César (14-12-2026): construida y apagada. Con `true` aparece en su
-// sesión el botón «App nueva», que igual parte apagado en cada equipo.
-var APP2_VENDEDOR=false;
-function _vendApp(){return usuarioRol==='vendedor'&&(APP2_VENDEDOR||VER_COMO);}
-function _app2Puede(){return usuarioRol==='admin'||_vendApp();}
-// En el teléfono de César, el mismo interruptor (el menú nuevo es solo del computador;
-// la ficha y el seguimiento, de los dos). Para el administrador, ver como César. «Cotizar»
-// va acá porque en el teléfono no está el botón del menú nuevo.
+function _app2On(){return usuarioRol==='admin'&&!_esMovil();}
+function _app2Puede(){return usuarioRol==='admin'||usuarioRol==='vendedor';}
+// «Cotizar» va también en el «Más» del teléfono, donde no está el botón del menú.
 function appCotizar(){window.open(APP2_PANEL+'?pro=zr','_blank','noopener');}
 function _app2FilaMas(){
+  if(!_app2Puede())return'';
   var ic=_tabDe('cli').querySelector('.tab-icon').innerHTML,fila=function(on,txt){return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();'+on+'"><span class="m-mas-ic">'+ic+'</span>'+txt+'</button>';};
-  var cot=_panPuede()?fila('appCotizar()','Cotizar'):'';
-  if(usuarioRol==='admin')return cot+fila('verComo(true)','Ver como César');
-  return cot+(_vendApp()&&!VER_COMO?fila('app2Interruptor()','App nueva: '+(_app2Pref()?'encendida':'apagada')):'');
+  return fila('appCotizar()','Cotizar')+(usuarioRol==='admin'?fila('verComo(true)','Ver como César'):'');
 }
-function _a2Activa(){return _app2Puede()&&_app2Pref()&&!_esMovil();}
+function _a2Activa(){return _app2Puede()&&!_esMovil();}
 function _app2Menu(){
   var nav=document.querySelector('.nav-tabs');
   if(!nav||document.getElementById('app2-mas'))return;
@@ -40504,7 +40275,6 @@ function _app2Menu(){
     nav.appendChild(a);
   }
   enlace('app2-cta app2-o-cot',APP2_PANEL+'?pro=zr','<path d="M12 5v14M5 12h14"/>','Cotizar',false);
-  enlace('app2-o-coti',APP2_PANEL+'?panel='+(ces?'cesar':'zr25'),'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',ces?'Seguir cotizaciones':'Seguimiento',true);
   if(!ces){
     enlace('app2-2 app2-o-msj',APP2_PANEL+'mensajes.html','<path d="M5 5h14v10H9l-4 4z"/>','Mensajes',true);
     enlace('app2-2 app2-o-foto',APP2_PANEL+'fototeca.html','<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-4 4 3 3-2 4 3"/>','Fototeca',true);
@@ -40536,8 +40306,6 @@ function _app2Rotulo(p,texto){
   }
 }
 function app2Aplicar(){
-  var btn=document.getElementById('sb-app2');
-  if(btn){btn.hidden=!_app2Puede()||VER_COMO;btn.textContent='App nueva: '+(_app2Pref()?'encendida':'apagada');}
   var on=_a2Activa(),estaba=document.body.classList.contains('app2');
   if(on)_app2Menu();
   document.body.classList.toggle('app2',on);
@@ -40553,24 +40321,12 @@ function app2Aplicar(){
   if(on){_app2Badge();_app2Abrir();_app2Datos();}
   if(estaba!==on&&_paginaActiva()==='dash')renderDash();
 }
-function app2Interruptor(){
-  if(!_app2Puede())return;
-  var on=!_app2Pref();
-  try{localStorage.setItem('zaru_app',on?'1':'');}
-  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
-  dashFiltro='todo';dashVerTodo=false;
-  if(usuarioRol==='vendedor'){          // César tiene un solo interruptor: también la ficha y el seguimiento
-    if(!on){f2Cerrar();if(_paginaActiva()==='pan')goToPage('dash');}
-    armarNavMovil();
-  }else app2Aplicar();
-  showToast(on?'App nueva encendida en este equipo':'App nueva apagada');
-}
 window.addEventListener('resize',function(){
   if(_app2Puede()&&document.body.classList.contains('app2')!==_a2Activa())app2Aplicar();
 });
 function _app2Badge(){
   var n=document.getElementById('app2-nfin');if(!n)return;
-  var c=_celPorEmitir().length;n.textContent=c?String(c):'';
+  var c=usuarioRol==='admin'?_celPorEmitir().length:0;n.textContent=c?String(c):'';
 }
 function _app2Repintar(){
   if(!_a2Activa())return;
@@ -40584,11 +40340,6 @@ function _app2Datos(){
   var tareas=[loadPostventa()];
   if(usuarioDueno)tareas.push(loadMiDia());
   Promise.all(tareas).then(_app2Repintar,function(e){console.error('app nueva: datos',e);});
-}
-// El nombre abre la ficha nueva si está encendida; si no, el pedido en Avisos.
-function _app2Nom(num,html){
-  if(_f2Puede()||!_app2On()||!num)return _f2Nom(num,html);
-  return'<span class="app2-abre-n" title="Ver el pedido" onclick="irASeg('+_celQ(num)+')">'+html+'</span>';
 }
 function app2Pago(numStr){f2Abrir(numStr);f2AbrirPago(numStr);}
 function app2Meta(){document.body.classList.toggle('app2-vermeta');renderGrafico();}
@@ -41289,7 +41040,7 @@ function _celFicha(n){
     else if(est==='Listo'&&!(e&&e.estado==='emitida'))h+='<div class="c-kv"><span>¿Lo retiraron o salió por otro lado?</span><button type="button" class="c-b g" onclick="celEntregado('+q+')">Entregado</button></div>';
     h+='</div>';
   }
-  if(_f2Puede())h+='<button type="button" class="c-gi" style="width:100%;margin-top:12px" onclick="f2Abrir('+q+')">'+_CEL_IC.buscar+'<div>Ficha del cliente<small>avisos, pagos, comanda y cotizaciones</small></div></button>';
+  h+='<button type="button" class="c-gi" style="width:100%;margin-top:12px" onclick="f2Abrir('+q+')">'+_CEL_IC.buscar+'<div>Ficha del cliente<small>avisos, pagos, comanda y cotizaciones</small></div></button>';
   h+='<div class="c-grid">'+
     (cel?'<a class="c-gi" target="_blank" rel="noopener" href="https://wa.me/56'+cel+'">'+_CEL_IC.wa+'WhatsApp</a>':'<div class="c-gi" style="color:#7A746C">'+_CEL_IC.wa+'Sin celular</div>')+
     (p&&(p.lineas||[]).length?'<button type="button" class="c-gi" onclick="CEL.piezas=!CEL.piezas;celPintar()">'+_CEL_IC.piezas+(CEL.piezas?'Ocultar piezas':'Ver piezas')+'</button>':'')+
@@ -41330,8 +41081,8 @@ function _celMas(){
   return'<div class="c-h"><span>Revisar</span></div><div class="c-grid">'+
       '<button type="button" class="c-gi" onclick="celIrTab(\'cobrar\')">'+_CEL_IC.plata+'<div>Por cobrar<small>'+fmtCLP(c.total)+' · '+c.nPend+'</small></div></button>'+
       '<button type="button" class="c-gi" onclick="abrirPiso()">'+_CEL_IC.piezas+'<div>Piso de precio<small>hasta dónde bajar</small></div></button>'+
-      (_panPuede()?'<button type="button" class="c-gi" onclick="panIr(\'seg\')">'+_CEL_IC.wa+'<div>Seguimiento<small>cotizaciones y WhatsApp</small></div></button>'+
-        '<button type="button" class="c-gi" onclick="appCotizar()">'+_CEL_IC.doc+'<div>Cotizar<small>abre el Cotizador</small></div></button>':'')+
+      '<button type="button" class="c-gi" onclick="panIr(\'seg\')">'+_CEL_IC.wa+'<div>Seguimiento<small>cotizaciones y WhatsApp</small></div></button>'+
+        '<button type="button" class="c-gi" onclick="appCotizar()">'+_CEL_IC.doc+'<div>Cotizar<small>abre el Cotizador</small></div></button>'+
       gi('seg',_CEL_IC.wa,'Avisos','a clientes')+
       gi('midia',_IC_LINEA.dia,'Mi día','')+
       gi('pv',_CEL_IC.check,'Postventa','')+
@@ -41346,8 +41097,6 @@ function _celMas(){
       gi('cost',_CEL_IC.plata,'Costos','')+
     '</div>'+
     '<div class="c-grid" style="margin-top:14px">'+
-      '<button type="button" class="c-gi" onclick="f2Interruptor();celPintar()">'+_CEL_IC.buscar+'<div>Ficha nueva<small>'+(_f2Pref()?'encendida':'apagada')+'</small></div></button>'+
-      '<button type="button" class="c-gi" onclick="panInterruptor();celPintar()">'+_CEL_IC.wa+'<div>Seguimiento adentro<small>'+(_panPref()?'encendido':'apagado')+'</small></div></button>'+
       '<button type="button" class="c-gi" onclick="verComo(true)">'+_CEL_IC.piezas+'<div>Ver como César<small>en esta pestaña</small></div></button>'+
       '<button type="button" class="c-gi" onclick="celApagar()">'+_CEL_IC.pc+'<div>Versión completa<small>la de antes</small></div></button>'+
       '<button type="button" class="c-gi" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()">'+_CEL_IC.salir+'<div>Cerrar sesión</div></button>'+

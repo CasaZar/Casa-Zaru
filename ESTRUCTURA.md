@@ -171,6 +171,12 @@ cambiarlo en el Manual.
 
 ---
 
+### La app única (desde el 22-12-2026)
+La Gestión es la app de trabajo del administrador y del vendedor: un solo menú, una ficha por cliente (`f2*`) y sin
+interruptores. «Seguimiento» muestra el panel del Cotizador en un marco (`?panel=…&app=1`): los dos proyectos de Supabase
+siguen separados y no hay copia de datos. «Para hoy» vive solo en la Gestión. El panel también abre por su link.
+La versión anterior quedó marcada en los dos repos con el tag `antes-app-unica-final`.
+
 ## 8. Pendientes conocidos
 
 1. 🔴 **La base de Firebase de la app de gastos está abierta.** Se lee sin
