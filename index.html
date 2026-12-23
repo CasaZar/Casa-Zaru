@@ -1592,6 +1592,45 @@ tr.fin-no-venta:hover td { opacity:1; }
 .ini-fila .m { font-size: 14px; font-weight: 600; white-space: nowrap; margin-right: 2px; }
 .ini-acc { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--z-borde); border-radius: 4px; background: #fff; font-size: 14px; color: var(--z-tinta); white-space: nowrap; flex-shrink: 0; text-decoration: none; }
 .ini-acc.pri { background: var(--z-terra); border-color: var(--z-terra); color: #fff; }
+/* Seguimiento y WhatsApp al día adentro (22-12-2026, etapa 2 de la app única). La página
+   mide justo la pantalla: el que se desplaza es el panel, para que sus avisos y ventanas
+   queden siempre a la vista. */
+#page-pan { background: var(--z-papel); font-family: 'Poppins', sans-serif; color: var(--z-tinta); font-size: 15px; line-height: 1.45; }
+#page-pan.active { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+#page-pan button { font-family: inherit; cursor: pointer; }
+.pan-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 32px; border-bottom: 1px solid var(--z-linea); background: #fff; flex-shrink: 0; }
+.pan-seg { display: flex; gap: 4px; min-width: 0; }
+.pan-seg button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--z-sec); font-size: 14px; white-space: nowrap; }
+.pan-seg button.on { background: var(--z-papel); border-color: var(--z-linea); color: var(--z-tinta); font-weight: 600; }
+.pan-seg b { font-size: 11px; font-weight: 600; line-height: 17px; padding: 0 6px; border-radius: 8px; background: var(--z-rojo); color: #fff; }
+.pan-seg b:empty { display: none; }
+.pan-lk { display: flex; gap: 18px; font-size: 13px; white-space: nowrap; }
+.pan-lk a { color: var(--z-sec); text-underline-offset: 3px; }
+.pan-cuerpo { flex: 1; min-height: 0; display: flex; }
+#pan-marco { flex: 1; min-width: 0; }
+#pan-marco iframe { display: block; width: 100%; height: 100%; border: 0; }
+#pan-hoy { display: none; overflow-y: auto; }
+#page-pan[data-v="hoy"] #pan-hoy { display: block; flex: 1; padding: 16px; }
+#page-pan[data-v="hoy"] #pan-marco { display: none; }
+#pan-hoy .ini-blk { padding: 0; border-bottom: 0; }
+#pan-hoy .ini-fila { flex-wrap: wrap; }
+#pan-hoy .ini-fila .t { flex: 1 1 calc(100% - 130px); }
+#pan-hoy .ini-bts { flex: 1 1 100%; flex-wrap: wrap; padding-left: 48px; }
+#sb-panel { text-align: left; }
+@media (min-width: 1200px) {
+  .pan-seg button[data-v="hoy"] { display: none; }
+  #page-pan[data-v="wa"] #pan-hoy, #page-pan[data-v="hoy"] #pan-hoy { display: block; flex: 0 0 42%; max-width: 520px; padding: 20px 20px 32px 32px; border-right: 1px solid var(--z-linea); }
+  #page-pan[data-v="hoy"] #pan-marco { display: block; }
+}
+@media (max-width: 768px) {
+  #page-pan.active { height: calc(100dvh - 115px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .pan-cab { padding: 6px 8px; }
+  .pan-seg { flex: 1; }
+  .pan-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; min-height: 44px; font-size: 13px; }
+  .pan-lk { display: none; }
+}
+body.pan-on .nav-tabs .app2-o-coti { display: none !important; }
+
 /* «Para hoy» dentro del panel del Cotizador (?embed=hoy, 22-12-2026): solo la lista */
 body.solo-hoy { display: block; min-height: 0; background: transparent; }
 html:has(body.solo-hoy) { scrollbar-gutter: auto; background: transparent; }
@@ -1680,7 +1719,7 @@ body.solo-hoy .ini-blk { padding: 0 0 12px; border-bottom: 0; }
   body.app2 .app2-o-cot { order: 0; }
   body.app2 .app2-o-dash { order: 1; }
   body.app2 .app2-o-prod { order: 2; }
-  body.app2 .app2-o-coti { order: 3; }
+  body.app2 .app2-o-coti, body.app2 .app2-o-pan { order: 3; }
   body.app2 .app2-o-fin { order: 4; }
   body.app2 .app2-o-pv { order: 5; }
   body.app2 .app2-o-mas { order: 6; }
@@ -26844,6 +26883,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <button class="nav-tab active" onclick="showPage('dash',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span> Inicio</button>
     <button class="nav-tab" onclick="showPage('prod',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 7v10M11 10h6M11 14h4"/></svg></span> Producción</button>
     <button class="nav-tab" onclick="showPage('fin',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 10h16M8 15h3"/></svg></span> Finanzas</button>
+    <button class="nav-tab app2-o-pan" onclick="showPage('pan',this)" style="display:none"><span class="tab-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span> Seguimiento</button>
     <button class="nav-tab" onclick="showPage('midia',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg></span> Mi día</button>
     <button class="nav-tab" onclick="showPage('seg',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg></span> <span>Avisos<span class="nav-largo"> a clientes</span></span></button>
     <div class="nav-sep" aria-hidden="true"></div>
@@ -26864,6 +26904,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <div class="sb-correo" id="sb-correo"></div>
     <button class="sb-export" type="button" id="sb-app2" onclick="app2Interruptor()" title="El menú y el Inicio nuevos, solo en este equipo" hidden>App nueva: apagada</button>
     <button class="sb-export" type="button" id="sb-ficha" onclick="f2Interruptor()" title="La ficha nueva del cliente, solo en este equipo" hidden>Ficha nueva: apagada</button>
+    <button class="sb-export" type="button" id="sb-panel" onclick="panInterruptor()" title="El seguimiento de cotizaciones y WhatsApp al día dentro de la Gestión, solo en este equipo" hidden>Seguimiento adentro: apagado</button>
     <button class="sb-export" type="button" onclick="exportTodoXLSX()">Exportar todo a Excel</button>
     <button class="sb-export" type="button" onclick="if(confirm('¿Cerrar la sesión en este equipo?'))cerrarSesion()">Cerrar sesión</button>
     <div class="sb-version">v2.8 · 6 nov 2026</div>
@@ -26874,6 +26915,19 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
 <div id="m-mas" class="m-mas" role="dialog" aria-label="Más secciones"></div>
 <div class="app-body">
 
+
+<!-- SEGUIMIENTO Y WHATSAPP AL DÍA (22-12-2026): el panel del Cotizador, adentro. Ver _pan* -->
+<div class="page" id="page-pan" data-v="seg">
+  <div class="pan-cab">
+    <div class="pan-seg" role="group" aria-label="Qué ver">
+      <button type="button" data-v="seg" onclick="panIr('seg')">Seguimiento<b></b></button>
+      <button type="button" data-v="wa" onclick="panIr('wa')">WhatsApp<b></b></button>
+      <button type="button" data-v="hoy" onclick="panIr('hoy')">Para hoy<b></b></button>
+    </div>
+    <div class="pan-lk"><a id="pan-cotizar" target="_blank" rel="noopener">Nueva cotización</a><a id="pan-todo" target="_blank" rel="noopener">Panel completo</a></div>
+  </div>
+  <div class="pan-cuerpo"><section id="pan-hoy" aria-label="Para hoy"></section><div id="pan-marco"></div></div>
+</div>
 
 <!-- INICIO (rediseño 06-11-2026, boceto A «Para hoy»). Una pregunta por bloque,
      en orden de urgencia: qué se hace hoy, cómo va el mes, cuánto se vendió.
@@ -28212,6 +28266,7 @@ function showPage(p,btn){
   if(p==='emp'){loadEmpresas();}
   if(p==='midia'){loadMiDia();}
   if(p==='origen'){loadOrigen();}
+  _panPagina(p);
   if(p==='dash'){
     if(DB_URL){
       Promise.all([loadFin(),loadProd()]).then(function(){renderDash();});
@@ -28227,7 +28282,7 @@ function showPage(p,btn){
 // 5 secciones, las primeras 4 van en la barra y el resto en la hoja "Más".
 // Orden del boceto A (06-11-2026): Inicio, Producción, Finanzas y Avisos en la
 // barra; lo demás en «Más». Es el mismo orden de los botones en el HTML.
-var NAV_ORDEN=['dash','prod','fin','midia','seg','cli','emp','pv','gastos','madera','cost','pixel'];
+var NAV_ORDEN=['dash','prod','fin','pan','midia','seg','cli','emp','pv','gastos','madera','cost','pixel'];
 var _IC_LINEA={
   mas:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
   buscar:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
@@ -28242,7 +28297,9 @@ function _paginaActiva(){var a=document.querySelector('.page.active');return a?a
 function _textoTab(b){var ic=b.querySelector('.tab-icon');return b.textContent.replace(ic?ic.textContent:'','').trim();}
 function armarNavMovil(){
   var nav=document.querySelector('.nav-tabs');if(!nav)return;
-  var vis=NAV_ORDEN.filter(function(p){var b=_tabDe(p);return b&&b.style.display!=='none';});
+  _panAplicar();
+  // «Origen» no estaba en el orden y quedaba siempre en la barra: con Seguimiento adentro no cabe y va a «Más».
+  var vis=NAV_ORDEN.concat(_panPuede()?['origen']:[]).filter(function(p){var b=_tabDe(p);return b&&b.style.display!=='none';});
   var enBarra=vis.length<=5?vis:vis.slice(0,4);
   var extra=vis.filter(function(p){return enBarra.indexOf(p)<0;});
   vis.forEach(function(p){_tabDe(p).classList.toggle('nav-extra',extra.indexOf(p)>=0);});
@@ -28283,7 +28340,7 @@ function abrirMasMovil(){
   var volverCel=(usuarioRol==='admin'&&_celPref()==='off')?'<button type="button" class="m-mas-fila" onclick="celEncender()"><span class="m-mas-ic">'+_IC_LINEA.dia+'</span>Modo celular</button>':'';
   document.getElementById('m-mas').innerHTML='<div class="m-mas-asa"></div>'+volverCel+filas+(filas?'<div class="m-mas-sep"></div>':'')+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();abrirBusquedaMovil()"><span class="m-mas-ic">'+_IC_LINEA.buscar+'</span>Buscar en todo</button>'+
-    _f2FilaMas()+
+    _f2FilaMas()+_panFilaMas()+
     '<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();exportTodoXLSX()"><span class="m-mas-ic">'+_IC_LINEA.excel+'</span>Exportar todo a Excel</button>'+
     '<button type="button" class="m-mas-fila salir" onclick="if(confirm(\'¿Cerrar la sesión en este equipo?\'))cerrarSesion()"><span class="m-mas-ic">'+_IC_LINEA.salir+'</span>Cerrar sesión</button>'+
     '<div class="m-mas-pie">'+esc(usuarioEmail||'')+(ver?' · '+esc(ver.textContent):'')+'</div>';
@@ -28607,7 +28664,7 @@ function mostrarLogin(msg){
   if(msg){var e=document.getElementById('login-err');e.textContent=msg;e.style.display='block';}
   if(EMBED)_embedAlto();
 }
-function cerrarSesion(){guardarSesion(null);_cotGuardar(null);DB_URL='';location.reload();}
+function cerrarSesion(){guardarSesion(null);_cotGuardar(null);DB_URL='';if(_panSalir())setTimeout(function(){location.reload();},700);else location.reload();}
 async function hacerLogin(){
   var btn=document.getElementById('login-btn'),err=document.getElementById('login-err');
   var em=document.getElementById('login-email').value.trim(),pw=document.getElementById('login-pass').value;
@@ -28712,7 +28769,7 @@ async function poll(){
     orders=parseOrders(raw);renderSeg();setSyncState('online');
     // Los N° de OF emitidos antes del 06-11 viven solo en Producción (ver _ofStarken).
     if(DB_URL&&!prodOrders.length&&!poll._prod){poll._prod=true;loadProd().then(renderSeg);}
-    if(document.getElementById('page-dash')&&document.getElementById('page-dash').classList.contains('active'))renderDash();
+    if(_paraALaVista())renderDash();
   }catch(e){setSyncState('offline');}
 }
 function startPolling(){poll();if(pollInterval)clearInterval(pollInterval);pollInterval=setInterval(poll,POLL_MS);}
@@ -29049,8 +29106,8 @@ async function toggleCheck(numStr,cid){
   if(cid==='aviso_lun'&&newVal&&o.cambio_fecha&&!o.checks.cambio){chk.cambio=true;o.checks.cambio=true;}
   renderSeg();
   pendingOps++;setSyncState('syncing');
-  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(EMBED&&newVal)_embedPost({tipo:'avisado',num:String(numStr)});}
-  catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');showToast('No se guardó la marca del pedido '+numStr+'. Intenta de nuevo.',true);if(_paginaActiva()==='dash')renderDash();}finally{pendingOps--;}
+  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(newVal){if(EMBED)_embedPost({tipo:'avisado',num:String(numStr)});else _panDecir({tipo:'avisado',num:String(numStr)});}}
+  catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');showToast('No se guardó la marca del pedido '+numStr+'. Intenta de nuevo.',true);if(_paraALaVista())renderDash();}finally{pendingOps--;}
 }
 // Orden cronológico de "SEMANA 03 AGOSTO": lo más antiguo arriba, que es
 // donde se acumula lo atrasado.
@@ -30258,7 +30315,7 @@ async function confirmOrder(){
   }
   prodPending=null;document.getElementById('prev').classList.remove('on');document.getElementById('fi').value='';vpcNotaFicha(null);
   renderProd();updateProdStats();renderFin();renderPixel();renderCost();
-  if(document.getElementById('page-dash')&&document.getElementById('page-dash').classList.contains('active'))renderDash();
+  if(_paraALaVista())renderDash();
   // Con el abono cargado ya se puede armar el documento. Solo para ventas: un
   // muestrario o una devolución no se facturan al alta. Se abre el panel de
   // revisión, que NO emite: la emisión sigue siendo un clic aparte.
@@ -31883,7 +31940,7 @@ async function loadFin(){
       finRecords.sort(function(a,b){return Number(a.num||0)-Number(b.num||0);});
     }else finRecords=[];
     renderFin();
-    if(document.getElementById('page-dash')&&document.getElementById('page-dash').classList.contains('active'))renderDash();
+    if(_paraALaVista())renderDash();
     if(usuarioRol==='admin'){
       _barrerEmisionesEnCola();   // cierra solos los documentos que quedaron en cola en el SII
       traerBoletasWeb(false);     // pega las boletas que emitió Shopify (cada 10 min como máximo)
@@ -33069,7 +33126,7 @@ function ciclarTipoFin(numStr){
     api('finanzas/'+numStr,'PUT',r).catch(function(){showToast('✗ No se pudo guardar',true);});
     if(o)saveProdOrder(o).catch(function(){});
   }
-  renderFin();renderDash&&document.getElementById('page-dash').classList.contains('active')&&renderDash();
+  renderFin();if(_paraALaVista())renderDash();
   showToast('✓ '+numStr+' quedó como '+lbl);
 }
 function deleteFinRecord_inline(numStr){if(!confirm('¿Eliminar este registro?'))return;var idx=finRecords.findIndex(function(x){return String(x.num||'')===String(numStr);});if(idx>=0)finRecords.splice(idx,1);if(DB_URL&&numStr)api('finanzas/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Finanzas del pedido '+numStr));renderFin();showToast('✓ Eliminado');}
@@ -38879,6 +38936,101 @@ function renderFichaCliente(){
     '<div class="fc-sec"><div class="fc-tit">Pedidos</div>'+lista.map(function(x){return _fcPedido(x,admin);}).join('')+'</div>';
 }
 
+// ── SEGUIMIENTO Y WHATSAPP AL DÍA, ADENTRO (22-12-2026, etapa 2 de la app única) ──
+// El panel del Cotizador en un marco (?panel=zr25&app=1): son sus mismas pantallas, su
+// sesión y sus reglas, así que lo que se marca acá es lo mismo que se marca allá. No hay
+// copia de datos entre los dos proyectos. «Para hoy» es el bloque del Inicio, que se
+// muda a esta página mientras está abierta. Solo admin y con el interruptor encendido en
+// este equipo (localStorage zaru_panel); apagado, no se crea el marco ni cambia nada.
+var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
+var PAN={v:'seg',adentro:'seg',cli:'',seg:null,wa:null};
+function _panPref(){try{return localStorage.getItem('zaru_panel')==='1';}catch(e){return false;}}
+function _panPuede(){return !EMBED&&usuarioRol==='admin'&&_panPref();}
+function _panMarco(){return document.querySelector('#pan-marco iframe');}
+// El Inicio o la página de WhatsApp: donde se ve «Para hoy».
+function _paraALaVista(){var p=_paginaActiva();return p==='dash'||p==='pan';}
+function _panDecir(m){
+  var f=_panMarco();if(!f||!f.contentWindow)return false;
+  m.app='zaru-gestion';f.contentWindow.postMessage(m,PAN_ORIGEN);return true;
+}
+function _panSalir(){return _panDecir({tipo:'salir'});}
+function _panAplicar(){
+  var on=_panPuede(),tab=_tabDe('pan'),b=document.getElementById('sb-panel');
+  if(tab)tab.style.display=on?'':'none';
+  if(b){b.hidden=EMBED||usuarioRol!=='admin';b.textContent='Seguimiento adentro: '+(_panPref()?'encendido':'apagado');}
+  document.body.classList.toggle('pan-on',on);
+  if(!on){_tabDe('origen').classList.remove('nav-extra');var f=_panMarco();if(f)f.remove();PAN.seg=PAN.wa=null;}
+}
+function _panFilaMas(){
+  if(usuarioRol!=='admin')return'';
+  var ic=_tabDe('pan').querySelector('.tab-icon');
+  return'<button type="button" class="m-mas-fila" onclick="cerrarMasMovil();panInterruptor()"><span class="m-mas-ic">'+ic.innerHTML+'</span>Seguimiento adentro: '+(_panPref()?'encendido':'apagado')+'</button>';
+}
+function panInterruptor(){
+  if(usuarioRol!=='admin')return;
+  var on=!_panPref();
+  try{localStorage.setItem('zaru_panel',on?'1':'');}
+  catch(e){showToast('No pude guardar la preferencia en este equipo',true);return;}
+  if(!on&&_paginaActiva()==='pan')goToPage('dash');
+  armarNavMovil();
+  showToast(on?'Seguimiento y WhatsApp quedaron en el menú de este equipo':'Seguimiento adentro apagado');
+}
+// Al entrar y salir de la página: «Para hoy» se muda y el panel sabe si está a la vista.
+function _panPagina(p){
+  var para=document.getElementById('dash-para'),cols=document.querySelector('#page-dash .ini-cols');
+  if(p==='pan'){
+    document.getElementById('pan-hoy').appendChild(para);
+    document.getElementById('pan-cotizar').href=APP2_PANEL+'?pro=zr';
+    document.getElementById('pan-todo').href=APP2_PANEL+'?panel=zr25';
+    if(!_panMarco()){
+      var f=document.createElement('iframe');
+      f.title='Seguimiento y WhatsApp al día';f.allow='clipboard-write';
+      f.src=PAN_ORIGEN+'/?panel=zr25&app=1';
+      document.getElementById('pan-marco').appendChild(f);
+    }
+    _panPintar();
+    if(DB_URL)Promise.all([loadFin(),loadProd()]).then(renderPara);else renderPara();
+  }else if(para.parentNode!==cols)cols.insertBefore(para,cols.firstChild);
+  _panDecir({tipo:'visible',visible:p==='pan'});
+}
+function panIr(v,cli){
+  if(!_panPuede())return;
+  PAN.v=v;PAN.adentro=v==='seg'?'seg':'wa';PAN.cli=cli||'';
+  if(_paginaActiva()!=='pan')goToPage('pan');else _panPintar();
+  _panDecir({tipo:'ver',vista:PAN.adentro,cli:PAN.cli});
+}
+function _panPintar(){
+  document.getElementById('page-pan').setAttribute('data-v',PAN.v);
+  var ancho=window.matchMedia('(min-width:1200px)').matches;
+  var hoy=_dashItems().filter(function(it){return!it.dup;}).length,n={seg:PAN.seg,wa:PAN.wa,hoy:hoy};
+  document.querySelectorAll('.pan-seg button').forEach(function(b){
+    var v=b.getAttribute('data-v'),on=PAN.adentro!=='otra'&&(v===PAN.v||(ancho&&v==='wa'&&PAN.v==='hoy'));
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+    b.querySelector('b').textContent=n[v]?String(n[v]):'';
+  });
+}
+// Lo que hay por avisar: el panel no repite esos pedidos en WhatsApp al día.
+function _panLista(){
+  if(!_panMarco())return;
+  _panDecir({tipo:'lista',avisar:_dashItems().filter(function(it){return it.tipo==='avisar';}).map(function(it){return String(it.num);})});
+  if(_paginaActiva()==='pan')_panPintar();
+}
+window.addEventListener('message',function(ev){
+  var f=_panMarco(),d=ev.data;
+  if(!f||ev.origin!==PAN_ORIGEN||ev.source!==f.contentWindow||!d||d.app!=='zaru-seg')return;
+  if(d.tipo==='listo'){       // recién cargó: se le dice qué mostrar y qué ya está en «Para hoy»
+    _panDecir({tipo:'visible',visible:_paginaActiva()==='pan'});
+    _panDecir({tipo:'ver',vista:PAN.adentro==='wa'?'wa':'seg',cli:PAN.cli||''});
+    PAN.cli='';_panLista();
+  }else if(d.tipo==='numeros'){
+    PAN.seg=Number(d.seg)||0;PAN.wa=d.wa===null?null:Number(d.wa)||0;
+    var a=d.vista==='seg'||d.vista==='wa'?d.vista:'otra';
+    if(a!==PAN.adentro){PAN.adentro=a;if(a!=='otra'&&!(a==='wa'&&PAN.v==='hoy'))PAN.v=a;}
+    _panPintar();
+  }
+});
+window.addEventListener('resize',function(){if(_paginaActiva()==='pan')_panPintar();});
+
 // ── FICHA NUEVA DEL CLIENTE (14-12-2026) ──────────────────────────────────────
 // Todo lo de un cliente sin ir de sección en sección: una tarjeta por pedido con
 // lo que falta y lo que ya está. Solo admin y con el interruptor encendido en
@@ -39210,7 +39362,7 @@ async function f2GuardarPago(numStr){
     if(res){
       if(F2.pago===p)F2.pago=null;
       renderFin();
-      if(_paginaActiva()==='dash')renderDash();
+      if(_paraALaVista())renderDash();
       showToast('✓ Abono '+res.abono+' anotado en el pedido '+numStr);
     }
   }catch(e){
@@ -39474,7 +39626,7 @@ function _f2CotSegui(filas){
   var ult=h.map(function(t){return String(t.fecha).slice(0,10);}).sort().pop();
   var t=n?(n===1?'1 toque hecho':n+' toques hechos')+(ult?', el último el '+_cotFecha(ult):''):'Todavía no se le ha escrito';
   if(x.seg_proxima)t+=' · agendado para el '+_cotFecha(String(x.seg_proxima).slice(0,10));
-  return'<div class="f2-cseg"><div>'+t+'</div><a class="f2-b" href="'+APP2_PANEL+'?panel=zr25&cli='+encodeURIComponent(x.id)+'" target="_blank" rel="noopener">Abrir en Seguimiento</a></div>';
+  return'<div class="f2-cseg"><div>'+t+'</div>'+(_panPuede()?'<button type="button" class="f2-b" onclick="panIr(\'seg\','+_celQ(x.id)+')">Abrir en Seguimiento</button></div>':'<a class="f2-b" href="'+APP2_PANEL+'?panel=zr25&cli='+encodeURIComponent(x.id)+'" target="_blank" rel="noopener">Abrir en Seguimiento</a></div>');
 }
 function _f2CotCaja(){
   var c=F2.cot,cuerpo;
@@ -40034,7 +40186,8 @@ async function dashGuardarPlazo(numStr){
 function setDashFiltro(f){dashFiltro=f;dashVerTodo=false;renderPara();}
 function renderPara(){
   var el=document.getElementById('dash-para');if(!el)return;
-  if(_app2On()){_app2Para(el);return;}
+  _panLista();
+  if(_app2On()&&_paginaActiva()!=='pan'){_app2Para(el);return;}   // al lado de WhatsApp van solo cobros, avisos y despachos
   var items=_dashItems(),admin=usuarioRol==='admin';
   var todos=items.filter(function(it){return!it.dup;});
   var tipos=admin?['todo','cobrar','avisar','despachar']:['todo','avisar','despachar'];
@@ -40171,7 +40324,7 @@ function initDash(){
 // Se revisa cada 30 s, pero Finanzas y Producción se bajan a lo más cada DASH_MS (ver poll).
 function _refrescarDash(){
   if(document.hidden||!_embedVisible||!_refrescarDash._t)return;
-  if(!document.getElementById('page-dash').classList.contains('active'))return;
+  if(!_paraALaVista())return;
   if(!DB_URL){renderDash();return;}
   if(Date.now()-_refrescarDash._t<DASH_MS)return;
   _refrescarDash._t=Date.now();
