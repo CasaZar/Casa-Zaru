@@ -413,7 +413,9 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   - En el resumen a la sesión del usuario va una línea «Ventas calientes»: cuántas hay y qué cambió.
 - **Seguimientos de hoy (desde el 22-12-2026, pedido del usuario: «los seguimientos que se vencen, para ir
   simplificándole el trabajo a César»):** en la **primera pasada de cada día** (lunes a sábado) se sube el
-  mensaje ya escrito de cada seguimiento del 5558 que vence hoy **y de los atrasados de días anteriores**. El panel los muestra en «Seguimientos de hoy».
+  mensaje ya escrito de cada seguimiento del 5558 que vence hoy **y de los atrasados de días anteriores**. El panel **no los muestra en
+  «WhatsApp al día»** (Tomás, 22-12-2026: confundía): el mensaje sale en **Seguimiento**, en la fila del cliente,
+  en vez de la plantilla. La fila se sube igual que siempre: es de donde Seguimiento saca el mensaje.
   1. **Quiénes:** en la pestaña del panel, con la lista ya cargada (`WA` y `dashRows` con datos):
      ```js
      (()=>{const hoy=hoyISO(),ab={};WA.filas.forEach(f=>{if(f.estado==='pendiente'&&/^seg-/.test(f.chat_id))ab[f.chat_id]=1});
@@ -439,12 +441,13 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
      `contexto` = una frase con qué quedó pendiente; `mensaje`; `cotizacion` (`CL-…`, sin «N°») y
      `cotizacion_link`. La fila normal del chat (`plata`) se sigue mandando igual: el panel la esconde
      mientras esté la de seguimiento.
-  5. **Está unida a «Seguimiento»:** «Ya le escribí» registra el toque allá, y un toque marcado allá la saca de
-     acá. No marcar el toque aparte.
+  5. **Se cierra desde Seguimiento:** al registrar el toque allá, el panel cierra la fila; al deshacerlo, la reabre.
+     No marcar el toque aparte. El mensaje deja de ofrecerse si no le toca hoy (pospuesto) o si se anotó algo en su
+     historial el mismo día de la revisión o después.
   6. **En las pasadas siguientes** se vuelve a mandar mientras el mensaje no salga (queda «atrasado N días»).
      Se deja de mandar cuando en el chat se ve que César le escribió, el cliente contestó (pasa a
-     `responder`), compró o dijo que no. Si César la marcó y el mensaje no está en el chat, no se vuelve a
-     subir: se dice en el resumen. Si en el chat está el mensaje pero César no la marcó, decirlo también,
+     `responder`), compró o dijo que no. Si César registró el toque y el mensaje no está en el chat, no se vuelve a
+     subir: se dice en el resumen. Si en el chat está el mensaje pero César no registró el toque, decirlo también,
      porque el toque falta en «Seguimiento».
   7. En el resumen, una línea «Seguimientos de hoy»: cuántos se subieron y cuáles no, con el porqué.
 - **No se suben**: chats con NO CONTACTAR, los que ya tienen 2 mensajes nuestros sin
