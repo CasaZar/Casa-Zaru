@@ -1029,6 +1029,7 @@ body.f2-on .modal-bg { z-index:230; }
 .f2-bts .f2-b { height:36px;padding:0 4px; }
 .f2-bts .f2-b.p { background:#A65722;border-color:#A65722; }
 .f2-tema .f2-ed { margin:10px 0 0; }
+.f2-txt small .f2-link { white-space:normal;text-align:left; }
 .f2-ln { display:flex;align-items:center;gap:10px;padding:3px 0;font-size:13px; }
 .f2-ln .d { flex:1;min-width:0;overflow-wrap:anywhere; }
 .f2-ln .d b { font-weight:600; }
@@ -1667,6 +1668,11 @@ tr.fin-no-venta:hover td { opacity:1; }
 
 /* Avisos: «Ya avisé» y «Cambiar fecha» al lado de Escribir (05-12-2026) */
 .ini-bts { display: flex; gap: 6px; flex-shrink: 0; }
+/* Despachar lleva tres botones: si no caben al lado del nombre, bajan (24-12-2026) */
+.ini-fila.desp { flex-wrap: wrap; }
+.ini-fila.desp .t { flex: 1 1 210px; }
+.ini-fila.desp .ini-bts { margin-left: auto; }
+.f2-ed.salio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .ini-acc.on { border-color: var(--z-tinta); }
 .ini-fecha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 12px 62px; font-size: 13px; color: var(--z-sec); }
 .ini-fecha input[type=date] { height: 40px; padding: 0 8px; border: 1px solid var(--z-borde); border-radius: 4px; font-size: 14px; background: #fff; color: var(--z-tinta); }
@@ -1725,6 +1731,8 @@ tr.fin-no-venta:hover td { opacity:1; }
   .ini-fila.varios { flex-wrap: wrap; }
   .ini-fila.varios .ini-bts { width: 100%; padding-left: 48px; }
   .ini-fila.varios .ini-bts .ini-acc { flex: 1; justify-content: center; padding: 0 8px; }
+  .ini-fila.desp .ini-bts { padding-left: 0; }
+  .ini-fila.desp .ini-bts .ini-acc { flex: 1 1 auto; padding: 0 4px; }
   .ini-fecha { padding-left: 62px; }
 }
 
@@ -28964,6 +28972,20 @@ function _saludoCesar(nombre){
 // cuando la orden se emite desde la Gestión (06-11-2026), así que el aviso
 // «envío listo» lo toma de acá. Seguimiento lo trae desde ese día; los emitidos
 // antes solo lo tienen en Producción.
+// ── Cómo salió un pedido (24-12-2026) ──────────────────────────────────────
+// envio_por: 'ML' (Mercado Libre: etiqueta de ellos, Blue Express), 'STARKEN' u
+// 'OTRO'. enviado_el: el día en que alguien apretó «Marcar enviado». Un pedido de
+// Mercado Libre nunca pide OF ni avisos nuestros: ellos le avisan al comprador, y
+// escribirle por fuera va contra sus reglas.
+var ENVIO_POR={STARKEN:'Starken',ML:'Mercado Libre',OTRO:'otro transporte o retiro'};
+function _pedSeg(n){n=String(n||'');return orders.find(function(x){return String(x.num||'')===n;})||null;}
+function _esML(n){
+  var s=_pedSeg(n);
+  if(s&&s.envio_por)return s.envio_por==='ML';
+  var f=finRecords.find(function(x){return String(x.num||'')===String(n);});
+  return !!f&&/mercado\s*libre/i.test([f.como,f.canal_pago,f.pasarela,f.medio_pago].join(' '));
+}
+function _marcadoEnviado(o){return !!(o&&(o.enviado_el||(o.checks&&o.checks.comprobante)));}
 function _ofStarken(numOrPedido){
   var n=String(numOrPedido&&typeof numOrPedido==='object'?(numOrPedido.num||''):numOrPedido||'');
   var s=orders.find(function(x){return String(x.num||'')===n;});
@@ -28997,12 +29019,13 @@ function avisosPendientes(){
   var out=[],caducados={};
   orders.forEach(function(o){
     var numStr=String(o.num||''),nom=((o.nombre||'')+' '+(o.apellido||'')).trim();
+    if(_esML(numStr))return;   // al comprador le avisa Mercado Libre
     // Se corrió el envío y el cliente todavía no lo sabe: va antes que todo lo
     // demás, aunque los otros avisos estén atrasados. Si ya se mandó el
     // comprobante (o confirmó que lo recibió), el pedido salió y el cliente ya
     // tiene la fecha real: avisar el cambio a esa altura no tiene sentido
     // (15-10-2026, la semana del 28-09 seguía pidiendo 9 avisos de cambio).
-    var _yaSalio=!!(o.checks&&o.checks.comprobante)||yaRecibio(o);
+    var _yaSalio=_marcadoEnviado(o)||yaRecibio(o);
     // Desde los avisos del lunes (21-12-2026) el cambio de fecha solo se pide si el
     // cliente YA recibió el aviso de envío (tiene un día que quedó viejo). Si no,
     // el aviso del lunes le da la fecha vigente y no hace falta otro mensaje.
@@ -29046,12 +29069,13 @@ function avisosPendientes(){
       // fecha de envío anotada sea posterior. Salvo que se haya corrido el envío con
       // la OF ya emitida (of_espera): el bulto no salió, el aviso espera ese día.
       var _of=a.id==='comprobante'?_ofStarken(o):'';
-      if(dRel<a.abre&&(!_of||(o.of_espera&&o.of_espera===o.dia_envio)))return;
+      var _ya=a.id==='comprobante'&&!!o.enviado_el;   // marcado enviado: se avisa aunque el día anotado sea posterior
+      if(dRel<a.abre&&!_ya&&(!_of||(o.of_espera&&o.of_espera===o.dia_envio)))return;
       var atrasado=dRel>a.vence;
       if(dRel>a.vence+AVISO_CADUCA_DIAS){caducados[String(o.num||'')]=true;return;}
       var excusa=(o.excusas||{})[a.id];
       if(excusa&&atrasado)return; // ya quedó explicado por qué no se avisó
-      var falta=_of&&dRel<a.abre?0:a.vence-dRel;
+      var falta=(_of||_ya)&&dRel<a.abre?0:a.vence-dRel;
       out.push({numStr:String(o.num||''),nombre:((o.nombre||'')+' '+(o.apellido||'')).trim(),avisoId:a.id,
         tag:_of?'Avisar envío listo · OF '+_of:a.tag,color:atrasado?'var(--red)':a.color,atrasado:atrasado,falta:falta,
         sub:atrasado?('Atrasado '+(dRel-a.vence)+(dRel-a.vence===1?' día':' días')):(falta<=0?'Para hoy':'Vence en '+falta+(falta===1?' día':' días')),
@@ -39207,7 +39231,7 @@ function _f2Datos(n){
   var recibido=!!(s&&yaRecibio(s));
   // Sin fila en Seguimiento es un pedido antiguo: cuenta como salido salvo que
   // el taller lo tenga en curso.
-  var despachado=recibido||!!ck.comprobante||(!s&&(!p||p.estado==='Entregado'));
+  var despachado=recibido||_marcadoEnviado(s)||(!s&&(!p||p.estado==='Entregado'));
   var saldo=(f&&tipo==='VENTA')?Math.max(0,saldoFin(f)):0;
   var docs=_f2DocsPend(f);
   return{n:n,f:f,p:p,s:s,tipo:tipo,ck:ck,recibido:recibido,despachado:despachado,saldo:saldo,docs:docs,
@@ -39327,22 +39351,32 @@ function _f2TemaPago(d){
 }
 // La etiqueta se pide mientras el pedido no haya salido; con la OF emitida ya está
 // lista, y los botones quedan para reimprimirla. Después es el envío.
+function f2AbrirSalio(n){F2.salio=F2.salio===n?null:n;f2Render();}
 function _f2TemaEnvio(d){
-  var q="'"+d.n+"'",of=_ofStarken(d.n),s=[],botones=[];
+  var q="'"+d.n+"'",of=_ofStarken(d.n),s=[],botones=[],ml=_esML(d.n),salio=null;
   if(!d.despachado){
-    if(d.p&&_f2Admin())botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
-    if(d.f)botones.push({l:botones.length?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
-    if(!botones.length&&!of)return null;
-    s.push(of?'Starken OF '+esc(of):'Sin emitir');
+    if(ml){
+      s.push('Va por Mercado Libre: se pega la etiqueta de ellos');
+      if(d.s)s.push('<button type="button" class="f2-link" onclick="vaPorML('+q+',false)">No, va por Starken</button>');
+    }else{
+      if(d.p&&_f2Admin())botones.push({l:'Starken',on:'abrirEnvioStarken('+q+')'});
+      if(d.f)botones.push({l:botones.length?'Otra':'Etiqueta',on:'generarEtiqueta('+q+')'});
+      if(!botones.length&&!of)return null;
+      s.push(of?'Starken OF '+esc(of):'Sin emitir');
+      if(d.s&&!of)s.push('<button type="button" class="f2-link" onclick="vaPorML('+q+',true)">Va por Mercado Libre</button>');
+    }
+    if(d.s)salio={t:'¿Ya salió?',s:'',b:[{l:'Marcar enviado',on:'f2AbrirSalio('+q+')',off:_salioGuardando}],bajo:F2.salio===d.n?_salioEditor(d.n,'f2-b'):''};
   }else{
-    s.push(d.recibido?'Recibido por el cliente':'Despachado');
+    var el=d.s&&d.s.enviado_el;
+    s.push(d.recibido?'Recibido por el cliente':'Despachado'+(el?' el '+el.slice(8,10)+'-'+el.slice(5,7):'')+(el&&ENVIO_POR[d.s.envio_por]&&!of?' por '+ENVIO_POR[d.s.envio_por]:''));
+    if(el&&!d.recibido)botones.push({l:'No ha salido',on:'deshacerEnviado('+q+')',off:_salioGuardando});
     if(of)s.push('Starken OF '+esc(of));
   }
   if(d.f&&Number(d.f.val_envio))s.push('envío cobrado '+fmtCLP(Number(d.f.val_envio)));
-  var falta=!d.despachado&&!of;
+  var falta=!d.despachado&&(ml||!of);
   var env=d.s?fechaEnvioPedido(d.s):(d.p?fechaEnvioPedido({dia_envio:d.p.dia_envio,semana:d.p.envio}):null);
   var cerca=(d.p&&d.p.estado==='Listo')||(!!env&&_isoLocal(env)<=_isoLocal(_sumarDias(new Date(),2)));
-  return{ic:'envio',falta:falta,hoy:falta&&cerca,filas:[{t:d.despachado?'Envío':'Etiqueta de envío',s:s.join(' · '),b:botones}]};
+  return{ic:'envio',falta:falta,hoy:falta&&cerca,filas:[{t:d.despachado||ml?'Envío':'Etiqueta de envío',s:s.join(' · '),b:botones}].concat(salio||[])};
 }
 function _f2TemaTaller(d){
   var p=d.p;if(!p)return null;
@@ -40035,7 +40069,7 @@ function _cajaDatos(){
     // pasa igual y el saldo aparecía como vencido aunque la pieza nunca salió.
     // El check "comprobante enviado" es la señal de que el pedido de verdad se
     // despachó, así que separa un cobro exigible de un atraso de taller.
-    if(dias<0)r.vencidos.push({num:numStr,nombre:((f.nombre||'')+' '+(f.apellido||'')).trim(),monto:pend,dias:-dias,comp:!!(o&&o.checks&&o.checks.comprobante),plazo:!!plazo});
+    if(dias<0)r.vencidos.push({num:numStr,nombre:((f.nombre||'')+' '+(f.apellido||'')).trim(),monto:pend,dias:-dias,comp:_marcadoEnviado(o),plazo:!!plazo});
     else if(dias<=7){r.estaSem+=pend;r.nEsta++;}
     else if(dias<=14){r.proxSem+=pend;r.nProx++;}
     else r.despues+=pend;
@@ -40063,7 +40097,7 @@ function _saleEstaSemana(){
 }
 function _salioPedido(o){
   var p=_prodDe(String(o.num||''));
-  return !!(p&&p.estado==='Entregado')||!!(o.checks&&o.checks.comprobante);
+  return !!(p&&p.estado==='Entregado')||_marcadoEnviado(o);
 }
 // «Camila R.», como en el boceto: con el N° delante alcanza para reconocerlo y
 // cabe junto al monto y el botón a 390 px.
@@ -40206,14 +40240,18 @@ function _dashFila(it){
   }else if(it.acc==='propio'){
     acc=it.boton;
   }else if(conFecha){
-    acc='<div class="ini-bts">'+btnFecha+(_app2On()&&!_ofStarken(it.num)
-      ?'<button type="button" class="ini-acc" onclick="abrirEnvioStarken('+nq+')">Starken</button></div>'
-      :'<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button></div>');
+    // En uno de Mercado Libre se pega la etiqueta de ellos: no hay Starken que emitir.
+    var ml=_esML(it.num),abS=dashSalioAbierto===it.num;
+    acc='<div class="ini-bts">'+btnFecha+(ml?'':_app2On()&&!_ofStarken(it.num)
+      ?'<button type="button" class="ini-acc" onclick="abrirEnvioStarken('+nq+')">Starken</button>'
+      :'<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button>')+
+      '<button type="button" class="ini-acc'+(abS?' on':'')+'" onclick="dashAbrirSalio('+nq+')">Marcar enviado</button></div>';
     varios=true;
+    if(abS)editor=_salioEditor(it.num,'ini-acc');
   }else{
     acc='<button type="button" class="ini-acc" onclick="irASeg('+nq+')">Ver</button>';
   }
-  return'<div class="ini-fila'+(it.rojo?' rojo':'')+(varios?' varios':'')+'">'+
+  return'<div class="ini-fila'+(it.rojo?' rojo':'')+(varios?' varios':'')+(it.tipo==='despachar'&&varios?' desp':'')+'">'+
     '<div class="ini-ico">'+_ICO_INI[it.ic]+'</div>'+
     (it.et?'<span class="app2-tp">'+it.et+'</span>':'')+
     (it.titulo
@@ -40240,7 +40278,57 @@ async function dashYaAvise(numStr,avisoId){
   if(o.checks&&o.checks[avisoId])showToast('✓ Marcado como avisado · #'+numStr);
   renderDash();
 }
+// «Marcar enviado» (24-12-2026): pregunta cómo salió y guarda el día. Es el único
+// camino que escribe enviado_el; Hoy y la ficha del cliente usan el mismo.
+var dashSalioAbierto=null,_salioGuardando=false;
+function dashAbrirSalio(numStr){
+  dashSalioAbierto=numStr&&dashSalioAbierto!==String(numStr)?String(numStr):null;
+  dashFechaAbierta=null;
+  renderPara();
+}
+function _salioEditor(numStr,clase){
+  var q='\''+esc(numStr)+'\'',off=_salioGuardando?' disabled':'';
+  var vias=_esML(numStr)?['ML','STARKEN','OTRO']:['STARKEN','ML','OTRO'];
+  var nom={STARKEN:'Starken',ML:'Mercado Libre',OTRO:'Otro o retiro'};
+  return'<div class="'+(clase==='f2-b'?'f2-ed salio':'ini-fecha')+'">¿Cómo salió?'+vias.map(function(v,i){
+    return'<button type="button" class="'+clase+(i===0?(clase==='f2-b'?' p':' pri'):'')+'"'+off+' onclick="marcarEnviado('+q+',\''+v+'\')">'+nom[v]+'</button>';
+  }).join('')+'<button type="button" class="'+clase+'"'+off+' onclick="cerrarSalio()">Cancelar</button></div>';
+}
+function cerrarSalio(){dashSalioAbierto=null;F2.salio=null;renderPara();_f2Refrescar();}
+async function _guardarSalida(numStr,patch,texto,aviso){
+  var o=_pedSeg(numStr);if(!o||!DB_URL||_salioGuardando)return false;
+  _salioGuardando=true;pendingOps++;setSyncState('syncing');
+  try{
+    await api('pedidos/'+numStr,'PATCH',Object.assign({num:String(numStr)},patch));
+    Object.assign(o,patch);
+    logHistorial(numStr,texto);
+    setSyncState('online');showToast(aviso);
+    dashSalioAbierto=null;F2.salio=null;
+    return true;
+  }catch(e){
+    setSyncState('offline');showToast('No se guardó #'+numStr+': '+e.message,true);
+    return false;
+  }finally{_salioGuardando=false;pendingOps--;renderSeg();renderDash();_f2Refrescar();if(document.body.classList.contains('cel-on'))celPintar();}
+}
+function marcarEnviado(numStr,via){
+  var o=_pedSeg(numStr);if(!o||!ENVIO_POR[via]||o.enviado_el)return;
+  var patch={enviado_el:_isoLocal(new Date()),envio_por:via};
+  // A un comprador de Mercado Libre no se le avisa: el paso queda hecho de una vez.
+  if(via==='ML')patch.checks=Object.assign({},o.checks||{},{comprobante:true});
+  return _guardarSalida(numStr,patch,'Marcado enviado por '+ENVIO_POR[via],'✓ #'+numStr+' enviado por '+ENVIO_POR[via]);
+}
+function deshacerEnviado(numStr){
+  var o=_pedSeg(numStr);if(!o||!o.enviado_el)return;
+  var patch={enviado_el:''};
+  if(o.envio_por==='ML')patch.checks=Object.assign({},o.checks||{},{comprobante:false});
+  else patch.envio_por='';
+  return _guardarSalida(numStr,patch,'Se deshizo «Marcar enviado»','#'+numStr+' vuelve a estar por despachar');
+}
+function vaPorML(numStr,si){
+  return _guardarSalida(numStr,{envio_por:si?'ML':'STARKEN'},si?'El envío va por Mercado Libre':'El envío va por Starken',si?'✓ #'+numStr+' va por Mercado Libre':'✓ #'+numStr+' va por Starken');
+}
 function dashAbrirFecha(numStr){
+  dashSalioAbierto=null;
   dashFechaAbierta=numStr&&dashFechaAbierta!==numStr?String(numStr):null;
   renderPara();
   var el=document.getElementById('dash-fecha-in');if(el)el.focus();
@@ -40644,7 +40732,8 @@ function _app2Items(){
     if(it.tipo!=='despachar')return;
     salen[it.num]=true;
     var d=Object.assign({},it,{et:'Despachar',prio:2,dup:false});
-    if(!_ofStarken(it.num))d.desc+=' · sin OF';
+    if(_esML(it.num))d.desc+=' · va por Mercado Libre';
+    else if(!_ofStarken(it.num))d.desc+=' · sin OF';
     out.push(d);
   });
   base.forEach(function(it){
@@ -40746,7 +40835,7 @@ function _a2Columnas(){
       if(av)faltas.push(F2_AVISO[av.avisoId][0]);
       if(doc)faltas.push(doc);
       var cerca=p.estado==='Listo'||(!!env&&(env-hoy)/86400000<=2);
-      if(cerca&&col&&!_ofStarken(n))faltas.push('Etiqueta');
+      if(cerca&&col&&!_ofStarken(n)&&!_esML(n))faltas.push('Etiqueta');
       if(col<3&&!_a2Comanda(p))faltas.push('Sin comanda');
     }
     var ls=(p.lineas||[]).filter(function(l){return!l._vacia&&l.producto;});
@@ -41009,7 +41098,7 @@ function _celPorEmitir(){
 // nadie lo haya pasado a Entregado (pasaba con 73 pedidos el 13-11-2026).
 function _celSalio(n){
   var pe=orders.find(function(x){return String(x.num||'')===String(n);});
-  return !!(pe&&pe.checks&&pe.checks.comprobante);
+  return _marcadoEnviado(pe);
 }
 function _celListos(){
   return prodOrders.filter(function(o){
@@ -41198,7 +41287,8 @@ function _celDespachar(){
     var sub=[_celComuna(n),(f?(s>0?'<span class="c-rojo">debe '+fmtCLP(s)+'</span>':'pagado'):'')].filter(Boolean).join(' · ');
     if(e&&e.estado==='emitiendo')sub+=' · <span class="c-rojo">orden a medias</span>';
     return'<div class="c-li'+(s>0?' rojo':'')+'"><div class="t tap" onclick="celAbrirFicha('+q+')"><b>#'+esc(n)+' '+esc(_nomCorto(((o.comprador||'')+' '+(o.apellido||'')).trim()))+'</b><small>'+(sub||'&nbsp;')+'</small></div>'+
-      '<button type="button" class="c-b" onclick="celStarken('+q+')">'+_CEL_IC.desp+'Starken</button></div>';
+      (_esML(n)?'<button type="button" class="c-b" onclick="marcarEnviado('+q+',\'ML\')">'+_CEL_IC.check+'Enviado por ML</button></div>'
+        :'<button type="button" class="c-b" onclick="celStarken('+q+')">'+_CEL_IC.desp+'Starken</button></div>');
   }).join('')+'<p class="c-nota">Aparecen los pedidos en «Listo» sin orden de Starken. Los que se retiran o van por otro transporte se marcan «Entregado» en la ficha.</p>';
 }
 function celStarken(n){
@@ -41282,6 +41372,7 @@ function _celFicha(n){
       '<div class="c-kv"><span>'+(sem?esc(sem)+' · ':'')+esc(est)+'</span>'+(est==='En taller'&&dias!==null?'<span class="c-badge">'+dias+' días</span>':'')+'</div>';
     if(e&&e.estado==='emitida')h+='<div class="c-kv"><span>Starken OF '+esc(e.of_numero)+'</span><button type="button" class="c-b g" onclick="abrirEnvioStarken('+q+')">Ver</button></div>';
     else if(e&&e.estado==='emitiendo')h+='<div class="c-kv"><span class="c-rojo">Starken: orden a medias</span><button type="button" class="c-b g" onclick="abrirEnvioStarken('+q+')">Revisar</button></div>';
+    else if(_esML(n))h+='<div class="c-kv"><span>Va por Mercado Libre</span></div>';
     else h+='<div class="c-kv"><span>Starken: sin orden</span><button type="button" class="c-b" onclick="celStarken('+q+')">'+_CEL_IC.desp+'Starken</button></div>';
     if(est==='En taller')h+='<div class="c-kv"><span>¿Ya está terminado?</span><button type="button" class="c-b g" onclick="celMarcarListo('+q+')">'+_CEL_IC.check+'Listo</button></div>';
     else if(est==='Listo'&&!(e&&e.estado==='emitida'))h+='<div class="c-kv"><span>¿Lo retiraron o salió por otro lado?</span><button type="button" class="c-b g" onclick="celEntregado('+q+')">Entregado</button></div>';
