@@ -38,7 +38,7 @@ function Horas($f){ return [math]::Round(($hoy - $f.LastWriteTime).TotalHours,1)
 # ── llaves ────────────────────────────────────────────────────────────────────
 $cfg="$env:USERPROFILE\.casazaru\config.ps1"; $SB_URL=$null; $SB_KEY=$null
 if(Test-Path $cfg){ . $cfg }
-$anonG=$null; $m=Select-String -Path "$repo\index.html" -Pattern "WASABIL_ANON_KEY='(eyJ[A-Za-z0-9._-]+)'" | select -First 1
+$anonG=$null; $m=Select-String -Path "$repo\index.html" -Pattern "WASABIL_ANON_KEY='(sb_publishable_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9._-]+)'" | select -First 1
 if($m){ $anonG=$m.Matches[0].Groups[1].Value }
 $anonC=$null; $m=Select-String -Path "$repoCot\index.html" -Pattern 'sb_publishable_[A-Za-z0-9_-]+' | select -First 1
 if($m){ $anonC=$m.Matches[0].Value }
@@ -136,7 +136,7 @@ function Rls($url,$hdr,$tablas,$cols,$lecturaOk){
   if($grants.Count){ $s+="; con grant (ver policy): $($grants -join ', ')" }
   if($abiertas.Count){ $s+="; LECTURA PÚBLICA: $($abiertas -join ', ')" }
   return $s }
-$rlsG="$SEM_B sin respaldo para listar tablas"; $rlsC="$SEM_B sin llave"
+$rlsG=$(if($anonG){"$SEM_B sin respaldo para listar tablas"}else{"$SEM_B no se encontró la llave pública en index.html"}); $rlsC="$SEM_B sin llave"
 if($JG -and $anonG){ $tabs=@((Tablas $JG.tablas) | ? { $_ -notlike 'v_*' -and $_ -ne 'gestion_ventas' -and $_ -ne 'gestion_clientes' }); $cols=@{}
   foreach($t in $tabs){ $f=Filas $JG.tablas $t; if($f.Count -and $f[0]){ $cols[$t]=@($f[0].PSObject.Properties.Name)[0] } }
   $rlsG=Rls $urlG $hG $tabs $cols @('quote_links') }
@@ -228,9 +228,9 @@ $igualG=$(if($sG.code -eq 200){ (Sha $sG.body) -eq (Sha ([IO.File]::ReadAllText(
 $igualC=$(if($sC.code -eq 200){ (Sha $sC.body) -eq (Sha ([IO.File]::ReadAllText("$repoCot\index.html"))) }else{$false})
 # PostgREST «vivo» = contesta JSON con cualquier código < 500 (la raíz da 401 a anon y eso es normal)
 $vivoG=($pG.code -ge 200 -and $pG.code -lt 500); $vivoC=($pC.code -ge 200 -and $pC.code -lt 500)
-$stG=$(if($sG.code -eq 200 -and $vivoG){$SEM_V}else{$SEM_R}) + " Pages $($sG.code)" + $(if($igualG){' = local'}else{' ≠ local'}) + ", PostgREST " + $(if($vivoG){'responde'}else{"CAÍDO ($($pG.code))"})
+$stG=$(if($sG.code -ne 200 -or ($anonG -and -not $vivoG)){$SEM_R}elseif(-not $anonG){$SEM_B}else{$SEM_V}) + " Pages $($sG.code)" + $(if($igualG){' = local'}else{' ≠ local'}) + ", PostgREST " + $(if(-not $anonG){'sin medir (no se encontró la llave pública en index.html)'}elseif($vivoG){'responde'}else{"CAÍDO ($($pG.code))"})
 $stC=$(if($sC.code -eq 200 -and $vivoC){$SEM_V}else{$SEM_R}) + " cotizador.casazaru.cl $($sC.code)" + $(if($igualC){' = local'}else{' ≠ local'}) + ", casazaru.cl $($sW.code), PostgREST " + $(if($vivoC){'responde'}else{"CAÍDO ($($pC.code))"})
-if(-not $vivoG -or -not $vivoC){ Prop 'PostgREST no responde: mirar status.supabase.com y el panel del proyecto (un proyecto Free se pausa tras una semana sin uso).' }
+if(($anonG -and -not $vivoG) -or -not $vivoC){ Prop 'PostgREST no responde: mirar status.supabase.com y el panel del proyecto (un proyecto Free se pausa tras una semana sin uso).' }
 if($sG.code -ne 200){ Prop 'Sitio Gestión caído: revisar que el repo Casa-Zaru siga público (Pages gratis exige repo público) y el último deploy en Actions.' }
 if($sC.code -ne 200){ Prop 'Cotizador caído: revisar DNS de cotizador.casazaru.cl y GitHub Pages del repo Cotizador.' }
 Sem '8 Sitios y API' $stG $stC

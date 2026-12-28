@@ -26994,9 +26994,6 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
   <div id="seg-alerta-semana"></div>
   <div id="seg-lista"></div>
   <div class="empty-state" id="seg-empty" style="display:none"><span class="empty-icon">📋</span>No se encontraron pedidos.</div>
-  <div style="margin-top:22px;text-align:right">
-    <button class="btn-ghost" style="font-size:11px;margin:0" onclick="syncFromProd()" title="Reescribe Seguimiento con los pedidos de Producción (conserva los checks)">⟳ Sincronizar desde Producción</button>
-  </div>
   <div id="seg-menu"></div>
 </div></div>
 
@@ -28655,15 +28652,11 @@ async function apiSupabase(path,method,data){
       if(!filas||!filas.length)return null;
       var o={};filas.forEach(function(f){o[f.num]=f.data;});return o;
     }
-    // Borrar la colección entera ya no se hace desde acá: el único caso real es
-    // la sync de Seguimiento, que ahora reemplaza de forma atómica (ver PUT).
+    // Una colección entera no se borra ni se reemplaza desde la app: solo registro por registro.
+    // El reemplazo total (botón «Sincronizar desde Producción») borraba día de envío, cambios de
+    // fecha y OF de Starken de Avisos a clientes; salió el 28-12-2026.
+    if(method==='PUT')throw new Error('No se reemplaza la colección entera: '+col);
     if(method==='DELETE')return null;
-    if(method==='PUT'){
-      // Reemplazo total en UNA sola transacción del servidor: si la escritura
-      // falla, el borrado se deshace solo. Además el servidor rechaza un
-      // reemplazo vacío, así que es imposible quedarse sin datos.
-      return await sbJson(SB_URL+'/rest/v1/rpc/reemplazar_coleccion',{method:'POST',body:JSON.stringify({p_tabla:tabla,p_datos:data||{}})});
-    }
     return null;
   }
 
@@ -29754,53 +29747,6 @@ function openModal(numStr){
 }
 function syncChk(cid){document.getElementById('ci-'+cid).classList.toggle('checked',document.getElementById('cb-'+cid).checked);}
 function closeModal(){document.getElementById('modal-seg-bg').classList.remove('open');editingKey=null;}
-async function syncFromProd(){
-  if(!DB_URL){alert('Conecta Firebase primero.');return;}
-  if(!prodOrders.length){showToast('No hay pedidos en Producción');return;}
-  if(!confirm('Esto reemplazará Seguimiento con los '+prodOrders.length+' pedidos de Producción.\nLos checkpoints existentes se conservan.\n¿Continuar?'))return;
-  showToast('Sincronizando...');
-  var emptyChecks={};CHECKS.forEach(function(ch){emptyChecks[ch.id]=false;});
-
-  // 1. Cargar estado actual de /pedidos para rescatar checkpoints
-  var rawSeg=await api('pedidos').catch(function(){return null;});
-  var checkpointMap={};
-  if(rawSeg){
-    Object.entries(rawSeg).forEach(function(e){
-      var r=e[1];var ns=String(r.num||e[0]);
-      // Solo guardar checkpoints de claves numéricas (las válidas)
-      if(/^[0-9]+$/.test(e[0])&&r.checks){
-        checkpointMap[ns]=r.checks;
-      }
-    });
-  }
-
-  // 2. (Antes acá se borraba TODO /pedidos antes de reescribir, lo que dejaba
-  //     una ventana donde un fallo te dejaba sin pedidos. Ahora el reemplazo va
-  //     en una sola transacción en el paso 4, así que no hay borrado previo.)
-
-  // 3. Reescribir solo con los pedidos de producción
-  var batch={};
-  prodOrders.forEach(function(o){
-    var numStr=String(o.pedido||'');if(!numStr)return;
-    batch[numStr]={
-      num:numStr,
-      semana:o.envio||'',
-      nombre:o.comprador||'',
-      apellido:o.apellido||'',
-      producto:(o.lineas&&o.lineas[0])?o.lineas[0].producto:'',
-      piezas:(o.lineas||[]).reduce(function(s,l){return s+(Number(l.cantidad)||1);},0),
-      notas:'',
-      fecha_creacion:o.fecha_creacion||fechaFromSemana(o.envio||''),
-      // Restaurar checkpoints si existían, si no iniciar en false
-      checks:checkpointMap[numStr]?Object.assign({},emptyChecks,checkpointMap[numStr]):Object.assign({},emptyChecks)
-    };
-  });
-
-  // 4. PUT del batch limpio
-  await api('pedidos','PUT',batch);
-  await poll();
-  showToast('✓ Seguimiento sincronizado: '+Object.keys(batch).length+' pedidos (sin duplicados)');
-}
 async function saveOrder(){
   if(!DB_URL){alert('Configura Firebase primero.');return;}
   var num=document.getElementById('f-num').value.trim();
@@ -31249,7 +31195,23 @@ function renderProd(){
   }).join('');
 }
 const PROD_ESTADOS=['En taller','Listo','Entregado'];
-function updateProdEstado(oi,val){var o=prodOrders[oi];if(!o)return;o.estado=val;if(DB_URL)api('produccion/'+String(o.pedido||''),'PUT',o).catch(function(){});}
+// Solo el estado y con PATCH: el PUT de la copia local borraba lo que otro equipo había guardado
+// (N° de OF). Si no se guarda, la pantalla vuelve al estado anterior y avisa. Devuelve si quedó guardado.
+async function updateProdEstado(oi,val){
+  var o=prodOrders[oi];if(!o||!DB_URL)return false;
+  var n=String(o.pedido||''),antes=o.estado;
+  o.estado=val;
+  try{await api('produccion/'+n,'PATCH',{estado:val});return true;}
+  catch(e){
+    console.error('No se pudo guardar el estado del pedido '+n,e);
+    if(o.estado===val)o.estado=antes;
+    renderProd();
+    showToast('✗ No se guardó #'+n+' como '+val+'. Sigue en '+(o.estado||'En taller')+': vuelve a intentarlo.',true);
+    return false;
+  }
+}
+// El ✓ sale recién cuando quedó guardado.
+function _prodEstadoOk(oi,numStr,val){updateProdEstado(oi,val).then(function(ok){if(ok)showToast('✓ #'+numStr+': '+val);});}
 function diasEnTaller(o){var fc=o.fecha_creacion||o.fecha||'';if(!fc)return null;var d;var p=fc.split('/');if(p.length===3)d=new Date(p[2]+'-'+p[1]+'-'+p[0]);else d=new Date(fc);if(isNaN(d.getTime()))return null;return Math.floor((Date.now()-d.getTime())/(1000*60*60*24));}
 // ── ENVÍO CON STARKEN (solo admin, 24-10-2026) ─────────────────────────────
 // Botón 🚚 de Producción: arma la orden de flete con los datos de la venta
@@ -41299,12 +41261,12 @@ function celStarken(n){
 function celMarcarListo(n){
   if(!confirm('¿Marcar el pedido '+n+' como Listo?'))return;
   var oi=_prodIdx(n);if(oi<0)return;
-  updateProdEstado(oi,'Listo');showToast('✓ #'+n+': Listo');celPintar();
+  _prodEstadoOk(oi,n,'Listo');celPintar();
 }
 function celEntregado(n){
   if(!confirm('¿Marcar el pedido '+n+' como Entregado (retiro u otro transporte)?'))return;
   var oi=_prodIdx(n);if(oi<0)return;
-  updateProdEstado(oi,'Entregado');showToast('✓ #'+n+': Entregado');celPintar();
+  _prodEstadoOk(oi,n,'Entregado');celPintar();
 }
 function _celBuscar(){
   var h='<div class="c-busc">'+_CEL_IC.buscar+'<input id="cel-q" type="search" autocomplete="off" placeholder="Nombre, N°, teléfono, RUT o correo" value="'+esc(CEL.q)+'" oninput="CEL.q=this.value;celPintar()"></div>';
@@ -41679,9 +41641,8 @@ function _accionesHash(){
 // ── Acciones de las tarjetas de Producción (celular) ──────────────────────
 function prodEstadoNum(numStr,val){
   var oi=_prodIdx(numStr);if(oi<0)return;
-  updateProdEstado(oi,val);
+  _prodEstadoOk(oi,numStr,val);
   renderProdCards();
-  showToast('✓ #'+numStr+': '+val);
 }
 async function agregarPiezaMovil(numStr){
   await addProdLineExist(numStr);
