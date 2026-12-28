@@ -27264,7 +27264,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
       <button class="filter-btn" onclick="setFinFilter('listo',this)">Listos</button>
     </div>
     <div style="display:flex;gap:8px">
-      <button class="tbtn" onclick="syncFinFromProd()" style="background:var(--amber);color:#fff;border-color:transparent;font-size:12px">⟳ Sincronizar</button>
+      <button class="tbtn" onclick="syncFinFromProd()" title="Agrega los pedidos de Producción que falten en Finanzas. No cambia los que ya están." style="background:var(--amber);color:#fff;border-color:transparent;font-size:12px">⟳ Sincronizar</button>
       <button class="btn-ghost" id="btn-boletas-web" style="font-size:12px" onclick="traerBoletasWeb(true)" title="Trae de Wasabil las boletas que Shopify emitió para las ventas web">🔎 Boletas web</button>
       <button class="btn-ghost" style="font-size:12px" onclick="exportFinCSV()">↓ Excel</button>
       <button id="btn-envio-batch" class="btn-add" style="font-size:12px;display:none;background:var(--wood)" onclick="generarEtiquetasEnvioBatch()">Bajar lote de envío (<span id="envio-batch-count">0</span>)</button>
@@ -33286,22 +33286,38 @@ function deleteFinRecord_inline(numStr){if(!confirm('¿Eliminar este registro?')
 // escribía abono_monto = total × 0,7, un abono inventado del 70%. Es el mismo
 // "abono1 fantasma" que infló los números y que la auditoría CEO hizo corregir.
 // Para recalcular el total de un pedido se usa finRecalcTotal(), que no toca abonos.
+
+// Solo AGREGA a Finanzas los pedidos de Producción que no están; los que ya están no se tocan.
+// Hasta el 28-12-2026 volvía a guardar los registros completos desde la copia de pantalla y
+// podía pisar un pago o un documento anotado desde otro equipo. Lee las dos listas de la base
+// (no de la pantalla) y «ignore-duplicates» deja intacta la fila si alguien la creó recién.
+var _sincFinEnCurso=false;
 async function syncFinFromProd(){
-  if(DB_URL){showToast('↻ Recargando producción...');await loadProd();}
-  if(!prodOrders.length){showToast('No hay pedidos en Producción');return;}
-  let creados=0,actualizados=0;
-  for(const o of prodOrders){const numStr=String(o.pedido||'');if(!numStr)continue;const prod=(o.lineas&&o.lineas[0])?o.lineas[0].producto:'';const existIdx=finRecords.findIndex(r=>String(r.num||'')===numStr);
-    if(existIdx>=0){finRecords[existIdx].num=numStr;finRecords[existIdx].semana=o.envio||'';finRecords[existIdx].nombre=o.comprador||'';finRecords[existIdx].apellido=o.apellido||'';finRecords[existIdx].producto=prod;actualizados++;}
-    else{finRecords.push({num:numStr,semana:o.envio||'',nombre:o.comprador||'',apellido:o.apellido||'',producto:prod,email:'',celular:'',rut:'',razon_social:'',giro:'',direccion:'',comuna:'',ciudad:'',medio_pago:'TRANSFERENCIA',como:'',val_prod:0,val_envio:0,val_comision:0,total:0,abono_monto:0,saldo_monto:0,sin_com:0,sin_iva:0,abono1:0,abono2:0,abono3:0,doc1_tipo:'BOLETA',doc2_tipo:'BOLETA',doc1_num:'',doc2_num:'',doc1_emitida:false,doc2_emitida:false,fecha:fechaFromSemana(o.envio||''),fecha_creacion:fechaFromSemana(o.envio||'')});creados++;}
-  }
-  // Guardar todos en batch
-  if(DB_URL){
-    for(var _si=0;_si<finRecords.length;_si++){
-      var _sr=finRecords[_si];var _sk=String(_sr.num||'');
-      if(_sk)await api('finanzas/'+_sk,'PUT',_sr).catch(_falloGuardado('Finanzas del pedido '+_sk));
-    }
-  }
-  renderFin();showToast('✓ Finanzas: '+creados+' creados, '+actualizados+' actualizados');
+  if(finLectura||_sincFinEnCurso)return;
+  _sincFinEnCurso=true;
+  try{
+    showToast('↻ Buscando pedidos que falten en Finanzas...');
+    var prod=await api('produccion'),fin=await api('finanzas');
+    if(!prod||!fin)throw new Error('No se pudo leer Producción o Finanzas');
+    var estan={};
+    Object.keys(fin).forEach(function(k){estan[k]=true;var n=String((fin[k]&&fin[k].num)||'').trim();if(n)estan[n]=true;});
+    var nuevos=[];
+    Object.keys(prod).forEach(function(k){
+      var o=prod[k]||{},numStr=String(o.pedido||'').trim();
+      if(!numStr||estan[numStr])return;
+      estan[numStr]=true;
+      var f=fechaFromSemana(o.envio||'');
+      nuevos.push({num:numStr,data:{num:numStr,semana:o.envio||'',nombre:o.comprador||'',apellido:o.apellido||'',producto:(o.lineas&&o.lineas[0])?(o.lineas[0].producto||''):'',email:'',celular:'',rut:'',razon_social:'',giro:'',direccion:'',comuna:'',ciudad:'',medio_pago:'TRANSFERENCIA',como:'',val_prod:0,val_envio:0,val_comision:0,total:0,abono_monto:0,saldo_monto:0,sin_com:0,sin_iva:0,abono1:0,abono2:0,abono3:0,doc1_tipo:'BOLETA',doc2_tipo:'BOLETA',doc1_num:'',doc2_num:'',doc1_emitida:false,doc2_emitida:false,fecha:f,fecha_creacion:f}});
+    });
+    var creados=[];
+    if(nuevos.length)creados=(await sbJson(SB_URL+'/rest/v1/'+TABLA.finanzas,{method:'POST',headers:{'Prefer':'resolution=ignore-duplicates,return=representation'},body:JSON.stringify(nuevos)}))||[];
+    await loadFin();   // muestra lo último guardado, también lo de otros equipos
+    if(!creados.length)showToast('✓ Finanzas al día: no falta ningún pedido');
+    else showToast('✓ Agregados a Finanzas: '+creados.map(function(x){return '#'+x.num;}).join(', ')+'. Falta ponerles los montos.');
+  }catch(e){
+    console.error('sincronizar finanzas',e);
+    showToast('✗ No se pudo sincronizar. Vuelve a intentarlo: no duplica ni pisa nada.',true);
+  }finally{_sincFinEnCurso=false;}
 }
 // Los datos de facturación solo tienen sentido si el documento es factura.
 function toggleCamposFactura(){
