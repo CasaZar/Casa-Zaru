@@ -1748,7 +1748,7 @@ tr.fin-no-venta:hover td { opacity:1; }
   body.app2 .app2-o-cot { order: 0; }
   body.app2 .app2-o-dash { order: 1; }
   body.app2 .app2-o-prod { order: 2; }
-  body.app2 .app2-o-pan { order: 3; }
+  body.app2 .app2-o-pan, body.app2 .app2-o-wa { order: 3; }
   body.app2 .app2-o-fin { order: 4; }
   body.app2 .app2-o-pv { order: 5; }
   body.app2 .app2-o-mas { order: 6; }
@@ -1811,6 +1811,13 @@ tr.fin-no-venta:hover td { opacity:1; }
   body.app2.app2-v .app2-o-fin { order: 12; }
   body.app2 .nav-tabs .app2-o-seg { white-space: nowrap; padding-right: 8px; }
 }
+@media (min-width: 769px) {
+  /* Seguimiento y WhatsApp se eligen en el menú (28-12-2026): arriba solo queda, en
+     pantallas angostas, el paso entre WhatsApp y «Para hoy», que ahí no caben juntos. */
+  body.app2 .pan-lk { margin-left: auto; }
+  body.app2 .pan-seg button[data-v="seg"], body.app2 #page-pan[data-v="seg"] .pan-seg button { display: none; }
+}
+@media (min-width: 1200px) { body.app2 .pan-seg { display: none; } }
 @media (min-width: 990px) and (max-width: 1240px) { .app2-tp { display: none; } }
 
 
@@ -26909,7 +26916,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <button class="nav-tab active" onclick="showPage('dash',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span> Inicio</button>
     <button class="nav-tab" onclick="showPage('prod',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M7 7v10M11 10h6M11 14h4"/></svg></span> Producción</button>
     <button class="nav-tab" onclick="showPage('fin',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 10h16M8 15h3"/></svg></span> Finanzas</button>
-    <button class="nav-tab app2-o-pan" onclick="showPage('pan',this)" style="display:none"><span class="tab-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span> Seguimiento</button>
+    <button class="nav-tab app2-o-pan" onclick="if(!_panMenuSeg())showPage('pan',this)" style="display:none"><span class="tab-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span> Seguimiento</button>
     <button class="nav-tab" onclick="showPage('midia',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg></span> Mi día</button>
     <button class="nav-tab" onclick="showPage('seg',this)"><span class="tab-icon"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg></span> <span>Avisos<span class="nav-largo"> a clientes</span></span></button>
     <div class="nav-sep" aria-hidden="true"></div>
@@ -39136,6 +39143,8 @@ function _fcDatosCliente(n){
 // muda a esta página mientras está abierta. Para el administrador y el vendedor.
 var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
 var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null};
+// Al recargar parado en WhatsApp se vuelve a WhatsApp, no a Seguimiento.
+try{if(localStorage.getItem('zaru_pagina')==='pan'&&localStorage.getItem('zaru_pan')==='wa')PAN.v=PAN.adentro='wa';}catch(e){}
 function _panPuede(){return _app2Puede();}
 function _panCodigo(){return usuarioRol==='vendedor'?'cesar':'zr25';}   // cada uno ve su propio panel
 // Desde el modo celular se sale a la pantalla completa, como hace su «Más».
@@ -39173,7 +39182,21 @@ function panIr(v,cli,ficha){
   if(_paginaActiva()!=='pan'||document.body.classList.contains('cel-on'))_panIrA('pan');else{f2Cerrar();_panPintar();}
   _panDecir({tipo:'ver',vista:PAN.adentro,cli:PAN.cli,ficha:PAN.ficha});
 }
+// En el computador Seguimiento y WhatsApp son dos botones del menú (28-12-2026); en el
+// teléfono, uno solo con sus pestañas arriba.
+function _panMenuSeg(){if(!_a2Activa())return false;panIr('seg');return true;}
+function _panMenu(){
+  var on=_a2Activa(),tab=_tabDe('pan'),wa=document.getElementById('app2-wa'),enWa=on&&PAN.adentro==='wa';
+  if(_paginaActiva()==='pan'){
+    if(tab)tab.classList.toggle('active',!enWa);
+    if(wa)wa.classList.toggle('active',enWa);
+  }
+  var pon=function(id,n){var e=document.getElementById(id);if(e)e.textContent=on&&n?String(n):'';};
+  pon('app2-nseg',PAN.seg);pon('app2-nwa',PAN.wa);
+}
 function _panPintar(){
+  if(_paginaActiva()==='pan'){try{localStorage.setItem('zaru_pan',PAN.adentro==='wa'?'wa':'seg');}catch(e){}}
+  _panMenu();
   document.getElementById('page-pan').setAttribute('data-v',PAN.v);
   var ancho=window.matchMedia('(min-width:1200px)').matches;
   var hoy=_dashItems().filter(function(it){return!it.dup;}).length,n={seg:PAN.seg,wa:PAN.wa,hoy:hoy};
@@ -40701,6 +40724,13 @@ function _app2Menu(){
     m.setAttribute('aria-expanded',String(abre));
   });
   nav.appendChild(m);
+  var w=document.createElement('button');
+  w.type='button';w.id='app2-wa';w.className='nav-tab app2-x app2-o-wa';
+  w.innerHTML=ico('<path d="M4.5 19.5l1.2-3.9a7.8 7.8 0 1 1 3 2.8z"/><path d="M9.3 9.2c0 3 2.4 5.4 5.4 5.4"/>')+' WhatsApp<span id="app2-nwa" class="app2-n"></span>';
+  w.addEventListener('click',function(){panIr('wa');});
+  nav.appendChild(w);
+  var pan=_tabDe('pan');
+  if(pan){var ns=document.createElement('span');ns.id='app2-nseg';ns.className='app2-n';pan.appendChild(ns);}
   var fin=_tabDe('fin');
   if(fin){var n=document.createElement('span');n.id='app2-nfin';n.className='app2-n';fin.appendChild(n);}
 }
@@ -40731,6 +40761,7 @@ function app2Aplicar(){
   _app2Rotulo('prod',on?'Pedidos':'Producción');
   var badge=document.getElementById('app2-nfin');
   if(badge&&!on)badge.textContent='';   // si no, sale pegado al título en el teléfono
+  _panMenu();   // si no, el número sale pegado al título en el teléfono
   if(on){_app2Badge();_app2Abrir();_app2Datos();}
   if(estaba!==on&&_paginaActiva()==='dash')renderDash();
 }
