@@ -1653,8 +1653,9 @@ tr.fin-no-venta:hover td { opacity:1; }
 #pan-hoy .ini-bts { flex: 1 1 100%; flex-wrap: wrap; padding-left: 48px; }
 @media (min-width: 1200px) {
   .pan-seg button[data-v="hoy"] { display: none; }
-  #page-pan[data-v="wa"] #pan-hoy, #page-pan[data-v="hoy"] #pan-hoy { display: block; flex: 0 0 42%; max-width: 520px; padding: 20px 20px 32px 32px; border-right: 1px solid var(--z-linea); }
+  #page-pan[data-v="wa"] #pan-hoy, #page-pan[data-v="hoy"] #pan-hoy { display: block; flex: 0 0 34%; max-width: 420px; padding: 20px 20px 32px 32px; border-right: 1px solid var(--z-linea); }
   #page-pan[data-v="hoy"] #pan-marco { display: block; }
+  #pan-hoy .pan-av { display: none; }
 }
 @media (max-width: 768px) {
   #page-pan.active { height: calc(100dvh - 115px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
@@ -29128,7 +29129,7 @@ async function toggleCheck(numStr,cid){
   if(cid==='aviso_lun'&&newVal&&o.cambio_fecha&&!o.checks.cambio){chk.cambio=true;o.checks.cambio=true;}
   renderSeg();
   pendingOps++;setSyncState('syncing');
-  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(DB_URL)api('pedidos/'+numStr+'/last_activity','PUT',patch.last_activity).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);if(newVal)_panDecir({tipo:'avisado',num:String(numStr)});}
+  try{var patch={};patch[cid]=newVal;patch.last_activity=Date.now();o.last_activity=patch.last_activity;await api('pedidos/'+numStr+'/checks','PATCH',chk);if(cid==='cambio'||AVISOS.some(function(a){return a.id===cid;})){patch.aviso_at=newVal?patch.last_activity:0;o.aviso_at=patch.aviso_at;}if(DB_URL)api('pedidos/'+numStr,'PATCH',Object.assign({num:String(numStr),last_activity:patch.last_activity},patch.aviso_at===undefined?{}:{aviso_at:patch.aviso_at})).catch(_falloGuardado('Actividad del pedido '+numStr));setSyncState('online');var chkLabel=(CHECKS.find(function(c){return c.id===cid;})||{label:cid}).label;logHistorial(numStr,(newVal?'✓ Marcado: ':' ✗ Desmarcado: ')+chkLabel);}
   catch(e){o.checks[cid]=!newVal;if(chk.cambio)o.checks.cambio=false;renderSeg();setSyncState('offline');showToast('No se guardó la marca del pedido '+numStr+'. Intenta de nuevo.',true);if(_paraALaVista())renderDash();}finally{pendingOps--;}
 }
 // Orden cronológico de "SEMANA 03 AGOSTO": lo más antiguo arriba, que es
@@ -39142,7 +39143,7 @@ function _fcDatosCliente(n){
 // copia de datos entre los dos proyectos. «Para hoy» es el bloque del Inicio, que se
 // muda a esta página mientras está abierta. Para el administrador y el vendedor.
 var PAN_ORIGEN=location.hostname==='localhost'?'http://localhost:5551':'https://cotizador.casazaru.cl';
-var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null};
+var PAN={v:'seg',adentro:'seg',cli:'',ficha:false,seg:null,wa:null,avisos:false,avisados:{}};
 // Al recargar parado en WhatsApp se vuelve a WhatsApp, no a Seguimiento.
 try{if(localStorage.getItem('zaru_pagina')==='pan'&&localStorage.getItem('zaru_pan')==='wa')PAN.v=PAN.adentro='wa';}catch(e){}
 function _panPuede(){return _app2Puede();}
@@ -39199,18 +39200,56 @@ function _panPintar(){
   _panMenu();
   document.getElementById('page-pan').setAttribute('data-v',PAN.v);
   var ancho=window.matchMedia('(min-width:1200px)').matches;
-  var hoy=_dashItems().filter(function(it){return!it.dup;}).length,n={seg:PAN.seg,wa:PAN.wa,hoy:hoy};
+  var hoy=_panParaItems().filter(function(it){return!it.dup;}).length,n={seg:PAN.seg,wa:PAN.wa,hoy:hoy};
   document.querySelectorAll('.pan-seg button').forEach(function(b){
     var v=b.getAttribute('data-v'),on=PAN.adentro!=='otra'&&(v===PAN.v||(ancho&&v==='wa'&&PAN.v==='hoy'));
     b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
     b.querySelector('b').textContent=n[v]?String(n[v]):'';
   });
 }
-// Lo que hay por avisar: el panel no repite esos pedidos en WhatsApp al día.
+// Los avisos de envío se trabajan en el bloque verde de WhatsApp al día (28-12-2026): es la
+// misma lista de acá (_dashItems), con su mensaje y su celular, y lo que se toca allá vuelve
+// por _panAviso. No hay copia: el aviso se marca en el pedido.
 function _panLista(){
   if(!_panMarco())return;
-  _panDecir({tipo:'lista',avisar:_dashItems().filter(function(it){return it.tipo==='avisar';}).map(function(it){return String(it.num);})});
+  var its=_dashItems().filter(function(it){return it.tipo==='avisar';}),ped={},hechos={},desde=Date.now()-7*86400000;
+  its.forEach(function(it){ped[String(it.num)]=1;});
+  // Avisados hace poco: el panel no vuelve a pedirlos por una revisión del chat anterior a la marca.
+  orders.forEach(function(o){
+    var n=String(o.num||''),t=Number(o.aviso_at)||0;   // aviso_at: cuándo se marcó el último aviso (toggleCheck)
+    if(n&&!ped[n]&&t>desde)hechos[n]=t;
+  });
+  _panDecir({tipo:'lista',cargada:orders.length>0,avisar:Object.keys(ped),hechos:hechos,items:its.map(function(it){
+    var o=_pedSeg(it.num)||{};
+    return{num:String(it.num),avisoId:it.avisoId,nombre:_nomCorto(it.nombre),desc:it.desc,rojo:!!it.rojo,msg:it.msg||'',
+      cel:_celDePedido(it.num)||'',dia:o.dia_envio||'',fecha:_dashPuedeFecha(it)};
+  })});
   if(_paginaActiva()==='pan')_panPintar();
+}
+// Lo que se tocó en un aviso del panel. Solo vale para un aviso que hoy está en la lista, y pasa
+// por las mismas funciones de «Hoy» (check con PATCH + historial). Siempre se contesta si quedó.
+async function _panAviso(d){
+  var num=String(d.num||''),id=String(d.avisoId||''),k=num+'|'+id,ok=false;
+  var it=_dashItems().find(function(x){return x.tipo==='avisar'&&String(x.num)===num&&x.avisoId===id;}),o=_pedSeg(num);
+  var hecho=function(){return !!(o&&o.checks&&o.checks[id]);};
+  try{
+    if(d.hacer==='ya'&&it){await dashYaAvise(num,id);ok=hecho();if(ok)PAN.avisados[k]=1;}
+    else if(d.hacer==='deshacer'&&PAN.avisados[k]){
+      if(hecho())await toggleCheck(num,id);
+      ok=!hecho();if(ok)delete PAN.avisados[k];
+      renderDash();
+    }else if(d.hacer==='fecha'&&it&&_dashPuedeFecha(it)){await dashGuardarFecha(num,null,String(d.fecha||''));ok=!!o&&o.dia_envio===d.fecha;}
+    else if(d.hacer==='celular'&&it){irACargarCelular(num);return;}
+    else if(d.hacer==='ver'&&it){abrirFichaPedido(num);return;}
+  }catch(e){ok=false;}
+  _panDecir({tipo:'aviso',hacer:String(d.hacer||''),num:num,avisoId:id,ok:ok});
+}
+// «Para hoy» al lado de WhatsApp: si el panel ya muestra los avisos, acá van cobros y despachos.
+// La fila de despacho que se escondía por tener aviso vuelve a verse.
+function _panParaItems(){
+  var l=_dashItems();
+  if(_paginaActiva()!=='pan'||!PAN.avisos)return l;
+  return l.filter(function(it){return it.tipo!=='avisar';}).map(function(it){it.dup=false;return it;});
 }
 window.addEventListener('message',function(ev){
   var f=_panMarco(),d=ev.data;
@@ -39221,7 +39260,10 @@ window.addEventListener('message',function(ev){
     PAN.cli='';PAN.ficha=false;_panLista();
   }else if(d.tipo==='venta'){       // un cliente confirmó su ficha de venta: queda por cargar
     vpcCargar();
+  }else if(d.tipo==='aviso'){
+    _panAviso(d);
   }else if(d.tipo==='numeros'){
+    if(PAN.avisos!==(d.avisos===true)){PAN.avisos=d.avisos===true;if(_paginaActiva()==='pan')renderPara();}
     PAN.seg=Number(d.seg)||0;PAN.wa=d.wa===null?null:Number(d.wa)||0;
     var a=d.vista==='seg'||d.vista==='wa'?d.vista:'otra';
     if(a!==PAN.adentro){PAN.adentro=a;if(a!=='otra'&&!(a==='wa'&&PAN.v==='hoy'))PAN.v=a;}
@@ -40437,9 +40479,9 @@ function dashAbrirFecha(numStr){
 // con PATCH. Si el cliente todavía no sabía del cambio anterior, la fecha «de antes»
 // sigue siendo la que él conoce, no la intermedia que nunca se le contó.
 // inId: el campo de fecha que se lee (la ficha del cliente usa el suyo).
-async function dashGuardarFecha(numStr,inId){
+async function dashGuardarFecha(numStr,inId,valor){   // valor: el día ya elegido (panel de WhatsApp)
   var o=orders.find(function(x){return String(x.num||'')===String(numStr);});if(!o||!DB_URL)return;
-  var nuevo=(document.getElementById(inId||'dash-fecha-in')||{}).value||'';
+  var nuevo=valor||(document.getElementById(inId||'dash-fecha-in')||{}).value||'';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(nuevo)){showToast('Elige el nuevo día de envío',true);return;}
   var prev=o.dia_envio||'';
   if(nuevo===prev){dashAbrirFecha(null);return;}
@@ -40507,9 +40549,9 @@ function renderPara(){
   var el=document.getElementById('dash-para');if(!el)return;
   _panLista();
   if(_app2On()&&_paginaActiva()!=='pan'){_app2Para(el);return;}   // al lado de WhatsApp van solo cobros, avisos y despachos
-  var items=_dashItems(),admin=usuarioRol==='admin';
+  var items=_panParaItems(),admin=usuarioRol==='admin',sinAv=PAN.avisos&&_paginaActiva()==='pan';
   var todos=items.filter(function(it){return!it.dup;});
-  var tipos=admin?['todo','cobrar','avisar','despachar']:['todo','avisar','despachar'];
+  var tipos=(admin?['todo','cobrar','avisar','despachar']:['todo','avisar','despachar']).filter(function(t){return!(sinAv&&t==='avisar');});
   if(tipos.indexOf(dashFiltro)<0)dashFiltro='todo';
   var cuenta={todo:todos.length,cobrar:0,avisar:0,despachar:0};
   items.forEach(function(it){cuenta[it.tipo]++;});
@@ -40529,7 +40571,8 @@ function renderPara(){
   var mas=resto>0
     ?'<button type="button" class="ini-mas" onclick="dashVerTodo=true;renderPara()">Ver '+(resto===1?'la que falta':'las '+resto+' que faltan')+'</button>'
     :(dashVerTodo&&lista.length>DASH_MAX?'<button type="button" class="ini-mas" onclick="dashVerTodo=false;renderPara()">Ver menos</button>':'');
-  el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas;
+  el.innerHTML='<div class="ini-h">Para hoy <span>'+todos.length+(todos.length===1?' cosa':' cosas')+'</span></div>'+seg+cuerpo+mas+
+    (sinAv?'<button type="button" class="ini-mas pan-av" onclick="panIr(\'wa\')">Los avisos de envío están en WhatsApp</button>':'');
 }
 // ── «Últimas ventas» del Inicio (14-12-2026) ──────────────────────────────
 // Una venta recién cargada no aparecía en ninguna parte del Inicio hasta que le
