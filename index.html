@@ -27070,7 +27070,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
     <button class="btn-ghost" style="margin:0" onclick="abrirReporte()">📋 Pegar reporte de envíos</button>
     <button class="btn-add" onclick="openModal()">+ Nuevo pedido</button>
   </div>
-  <div class="seg-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Esto es solo para mirar. Cada aviso se marca solo cuando lo haces en WhatsApp.</span><button type="button" class="ini-acc" onclick="panIr('wa')">Hacer los avisos en WhatsApp</button></div>
+  <div class="seg-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16 9.6"/></svg><span>Los avisos del día se hacen en WhatsApp y se marcan solos. Si algo quedó sin marcar, toca el círculo y márcalo acá.</span><button type="button" class="ini-acc" onclick="panIr('wa')">Hacer los avisos en WhatsApp</button></div>
   <div id="seg-semana"></div>
   <div id="seg-month-bar" class="month-bar"></div>
   <div id="seg-alerta-semana"></div>
@@ -29468,20 +29468,14 @@ function renderSeg(){
   var ley='<div class="seg-leyenda"><span><span class="sc ok" style="display:inline-block;text-align:center;line-height:14px">✓</span> hecho</span>'+
     '<span><span class="sc due" style="display:inline-block;text-align:center;line-height:14px">!</span> toca hacerlo</span>'+
     '<span><span class="sc late" style="display:inline-block;text-align:center;line-height:14px">!</span> atrasado</span>'+
-    '<span>'+(usuarioRol==='vendedor'?'Tocar un «!» te lleva a WhatsApp':'Tocar un aviso: WhatsApp, «Ya avisé» o «Cambiar fecha». Tocar un ✓ lo desmarca')+'</span></div>';
+    '<span>Tocar un aviso: WhatsApp, «Ya avisé» o «Cambiar fecha». Tocar un ✓ lo desmarca</span></div>';
   cont.innerHTML='<div class="seg-tabla-wrap"><table class="seg-tabla"><thead>'+cab+'</thead><tbody>'+filas+'</tbody></table></div>'+ley+ver;
 }
 function _filaSeg(o,fr,hoy){
   var numStr=String(o.num||''),pend=segPend[numStr]||{},recib=yaRecibio(o);
-  var mira=usuarioRol==='vendedor';   // César los hace en WhatsApp al día; acá solo mira
+  var mira=usuarioRol==='vendedor';   // César abre la ficha desde el nombre y no edita el pedido; los avisos se marcan igual (29-12-2026)
   var celdas=SEG_COLS.map(function(c){
     var done=c.id==='recibido'?recib:!!(o.checks&&o.checks[c.id]);
-    if(mira&&!_segAuto(o,c.id)){
-      var pm=pend[c.id];
-      if(done)return'<td><span class="sc ok" title="'+esc(c.t)+' · hecho">✓</span></td>';
-      if(pm)return'<td><button class="sc '+(pm.atrasado?'late':'due')+'" title="'+esc(pm.tag+' · '+pm.sub)+' · hacerlo en WhatsApp" onclick="panIr(\'wa\')">!</button></td>';
-      return'<td><span class="sc" title="'+esc(c.t)+' · todavía no">·</span></td>';
-    }
     var js='\''+numStr+'\',\''+c.id+'\'';
     if(done)return '<td><button class="sc ok" title="'+esc(c.t)+' · hecho (tocar para desmarcar)" onclick="toggleCheck('+js+')">✓</button></td>';
     if(_segAuto(o,c.id))return '<td><span class="sc ok auto" style="display:inline-block;text-align:center;line-height:22px" title="'+esc(c.t)+' · automático">✓</span></td>';
@@ -29499,7 +29493,7 @@ function _filaSeg(o,fr,hoy){
     var diaTxt=de.toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'})+(diff===0?' · hoy':diff===1?' · mañana':'');
     env='<span style="color:'+col+';font-weight:'+(diff>=0&&diff<=3?'700':'500')+'">'+esc(diaTxt)+'</span>';
   }
-  if(pend.cambio)env+='<span class="seg-cambio" title="'+esc(pend.cambio.sub)+'" onclick="'+(mira?'panIr(\'wa\')':'menuAviso(event,\''+numStr+'\',\'cambio\')')+'">'+(mira?'':'⚠ ')+'avisar cambio</span>';
+  if(pend.cambio)env+='<span class="seg-cambio" title="'+esc(pend.cambio.sub)+'" onclick="menuAviso(event,\''+numStr+'\',\'cambio\')">⚠ avisar cambio</span>';
   var notas=[];
   if(o.notas)notas.push(o.notas);
   // Motivos anotados cuando un aviso se pasó de fecha y no se mandó.
@@ -39355,7 +39349,7 @@ function _panLista(){
   });
   _panDecir({tipo:'lista',cargada:orders.length>0,avisar:Object.keys(ped),hechos:hechos,post:_panPost(),items:its.map(function(it){
     var o=_pedSeg(it.num)||{};
-    return{num:String(it.num),avisoId:it.avisoId,nombre:_nomCorto(it.nombre),desc:it.desc,rojo:!!it.rojo,msg:it.msg||'',
+    return{num:String(it.num),avisoId:it.avisoId,nombre:_nomEntero(it.nombre),desc:it.desc,rojo:!!it.rojo,msg:it.msg||'',
       cel:_celDePedido(it.num)||'',dia:o.dia_envio||'',fecha:_dashPuedeFecha(it)};
   })});
   if(_paginaActiva()==='pan')_panPintar();
@@ -39366,7 +39360,7 @@ var _PAN_POST={recibido:1,resena:1};
 function _panPost(){
   if(usuarioRol!=='vendedor')return[];
   return avisosPendientes().lista.filter(function(p){return _PAN_POST[p.avisoId];}).map(function(p){
-    return{num:String(p.numStr),avisoId:p.avisoId,nombre:_nomCorto(p.nombre),desc:p.tag,rojo:false,msg:p.msg||'',cel:_celDePedido(p.numStr)||'',dia:'',fecha:false};
+    return{num:String(p.numStr),avisoId:p.avisoId,nombre:_nomEntero(p.nombre),desc:p.tag,rojo:false,msg:p.msg||'',cel:_celDePedido(p.numStr)||'',dia:'',fecha:false};
   });
 }
 // Lo que se tocó en un aviso del panel. Solo vale para un aviso que hoy está en la lista, y pasa
@@ -40388,6 +40382,13 @@ function _nomCorto(n){
   var pn=p[0]?p[0].charAt(0).toUpperCase()+p[0].slice(1).toLowerCase():'';
   if(p.length<2)return pn;
   return pn+' '+p[1].charAt(0).toUpperCase()+'.';
+}
+// Nombre y apellidos, para las tarjetas de WhatsApp al día (29-12-2026). Solo corrige lo
+// cargado todo en mayúsculas o todo en minúsculas; «McKay» o «de la Fuente» quedan como están.
+function _nomEntero(n){
+  var t=String(n||'').trim().replace(/\s+/g,' ');
+  if(t!==t.toUpperCase()&&t!==t.toLowerCase())return t;
+  return t.toLowerCase().split(' ').map(function(p,i){return i&&/^(de|del|la|las|los|y)$/.test(p)?p:p.charAt(0).toUpperCase()+p.slice(1);}).join(' ');
 }
 function _celDePedido(numStr){
   var fin=finRecords.find(function(x){return String(x.num||'')===String(numStr);});
