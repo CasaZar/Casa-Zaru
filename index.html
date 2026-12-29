@@ -31778,13 +31778,20 @@ async function stkEmitir(){
     var f=document.getElementById('stk-faltan');if(f)f.textContent=e.message;
   }
 }
+// Nombre del archivo: cliente y pedido primero, que es como se busca en Descargas (29-12-2026).
+function _stkNomArchivo(){
+  var o=prodOrders[_prodIdx(stk.num)]||{},e=stk.envio||{},d=e.destinatario||{};
+  var n=((o.comprador||'')+' '+(o.apellido||'')).trim()||((d.nombre||'')+' '+(d.apellidos||'')).trim();
+  n=_nomEntero(n).replace(/[\\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim();
+  return (n?n+' - ':'')+'pedido '+stk.num+' - Etiqueta Starken OF '+e.of_numero+'.pdf';
+}
 async function stkEtiqueta(){
   var b=document.getElementById('stk-btn-etq');if(b){b.disabled=true;b.textContent='Pidiendo la etiqueta…';}
   try{
     var d=await stkLlamar({accion:'etiqueta',of:stk.envio.of_numero});
     var bin=atob(d.pdfBase64),buf=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
     var url=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));
-    var a=document.createElement('a');a.href=url;a.download='Etiqueta Starken OF '+stk.envio.of_numero+' - pedido '+stk.num+'.pdf';
+    var a=document.createElement('a');a.href=url;a.download=_stkNomArchivo();
     document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},60000);
     // Una etiqueta por bulto: si Starken entrega menos páginas que bultos, avisar (OF 281442116 salió con 1 de 6).
     var nb=Number(stk.envio.bultos)||0;
