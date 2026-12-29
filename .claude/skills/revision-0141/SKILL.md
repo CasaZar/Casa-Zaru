@@ -27,20 +27,49 @@ el borrador que acabas de mostrar.
 - Prohibido: «sale» para precios, «nativa», «al tiro», «te animas», «con gusto», «se paga aparte».
 - Cubierta → preguntar el uso antes de cotizar. Mesa → interior o exterior. Nunca pedir la madera.
   Pedir siempre la comuna. Restaurante/varias unidades → cuántas.
-- Con precio: una frase cálida según el proyecto → link «con el precio en cada madera» → envío en
-  pesos → catálogo de maderas https://casazaru.cl/catalogo-maderas (desde el 03-12; ya no el PDF
-  del cotizador). Corto: no listar
-  todas las maderas. Si el cliente pregunta «cuál es el precio?» directo, dar la cifra de
-  referencia (transferencia y tarjeta) y el total con envío, no mandarlo al link.
+- **Mensaje con cotización: formato fijo** (10-12-2026, Tomás), en párrafos separados:
+  1. «<Nombre>, te dejo la cotización de <producto>.» **Sin frase cálida por ahora** (11-12-2026,
+     Tomás: «elimina esas frases por ahora»; antes iba «Es muy lindo ese modelo…»).
+     Empieza con el nombre de pila si lo sabemos.
+  1b. Párrafo aparte, la terminación: interior → «Se envía lista, con protector hidrorrepelente y
+     resistente a manchas, en vitrificado mate o semibrillo. También tenemos opción de aceite cera
+     marca Osmo.»; exterior → «Se envía lista, con protector hidrorrepelente y resistente a
+     manchas, en vitrificado mate.» (a la intemperie, más el aviso de mantención; Osmo solo
+     interior). Mesa con base que se atornilla → «lista para armar».
+     Ejemplo completo aprobado por Tomás (10-12-2026): «Ana, te dejo la
+     cotización del set Río Bueno grande. Es muy lindo ese modelo de mesa, en lo personal me gusta
+     harto.» / «Se envía lista, … También tenemos opción de aceite cera marca Osmo.» / «Los valores
+     van desde los $609.900 a $959.900, … -5% de descuento.» + «El envío a <comuna> por Starken
+     es de $95.960.» / «De confirmar hoy o mañana, estaríamos enviando la semana del 21 de
+     diciembre.» / «En el siguiente enlace … que trabajamos.» + link / «Quieres que te envíe el
+     catálogo de las distintas maderas que trabajamos?»
+  2. «Los valores van desde los $<total_bajo> a $<total_alto>, depende el tipo de madera. Puedes
+     pagar con tarjeta en 3 cuotas sin intereses, si es con transferencia es un -5% de descuento.»
+     (total_bajo y total_alto de `cotizaciones` = precio con tarjeta de la madera más barata y de
+     la más cara; cifra exacta, sin redondear.) Línea siguiente: «El envío a <comuna> por Starken
+     es de $X.» Si no hay comuna, pedirla ahí.
+  3. «De confirmar hoy o mañana, estaríamos enviando la semana del <fecha>.» Lo confirmado hasta el
+     domingo entra a producción el lunes siguiente y se despacha la semana después: hasta el dom
+     13-12 → producción 14-12 → envío semana del 21 de diciembre; del lun 14 al dom 20 → semana
+     del 28. El domingo decir «De confirmar hoy».
+  4. «En el siguiente enlace puedes ver los valores de las distintas maderas que trabajamos.» + link.
+  5. «Quieres que te envíe el catálogo de las distintas maderas que trabajamos?» (el catálogo se
+     ofrece; se manda solo si dice que sí).
+- **Todo precio que sale a un cliente va con el link de la cotización guardada** (Paso 4),
+  en el mismo mensaje. Nunca precios sacados con la fórmula sin guardar (10-12-2026, Tomás:
+  «recuerda enviarle el link a la gente siempre»).
 - Catálogo de mesas, cubiertas y puertas: links de Drive (memoria «Catálogos en Drive»).
-- Espesores de cubierta: solo **4 cm** u **8 cm macizo** (si piden «2 pulgadas», aclarar 4 cm).
+- Espesores de cubierta (12-12-2026, Tomás): «Trabajamos de 2,1 a 4,0 cms de espesor. El valor es
+  el mismo.» (antes decía «solo 4 cm u 8 cm macizo»; no ofrecer el 8 cm por iniciativa propia).
 - Taller en Villarrica, despacho a todo Chile por Starken; plazo 7 a 15 días hábiles.
 - Si el cliente ya dijo su comuna, no volver a preguntarla.
-- En IG/Messenger no tenemos teléfono: al llegar a cotizar, pedir WhatsApp o correo.
+- En IG/Messenger no tenemos teléfono: al llegar a cotizar, pedir WhatsApp o correo **«para
+  generar la cotización»**. Nunca decir que se la mandaremos por WhatsApp o correo: la cotización
+  (link + precio) se manda **por el mismo canal donde estamos conversando** (10-12-2026, Tomás).
 
 ## Navegador
-Claude in Chrome (`mcp__claude-in-chrome__*`), en el **Browser 1** (el que tiene sesión de
-WhatsApp). Si `tabs_context_mcp` muestra otro browser sin sesión, usar `list_connected_browsers`
+Claude in Chrome (`mcp__claude-in-chrome__*`), en el browser **que tenga sesión de WhatsApp** (el número cambia: el 10-12 pasó del 1 al 2; si `navigate` a web.whatsapp.com muestra el QR, probar el otro)
+Si `tabs_context_mcp` muestra otro browser sin sesión, usar `list_connected_browsers`
 + `select_browser`. Pestañas: WhatsApp Web, Meta Business Suite y una de trabajo
 (https://cotizador.casazaru.cl/mensajes.html, sesión hola@). Si falta alguna, crearla.
 Usar `browser_batch` para encadenar pasos. Si un screenshot se cuelga, leer con JS/get_page_text.
@@ -50,7 +79,10 @@ Lista de chats (JS en la pestaña de WhatsApp):
 ```js
 [...document.querySelectorAll('#pane-side div[role="row"]')].slice(0,8).map(r=>{const t=r.innerText.replace(/\n+/g,' | ').slice(0,110);const ic=[...r.querySelectorAll('svg title')].map(x=>x.textContent).join(',');return t+' {'+ic+'}'}).join('\n')+'\nhora '+new Date().toTimeString().slice(0,5)
 ```
-Íconos: `ic-schedule` = solo el saludo automático; `wds-ic-read` = lo último es nuestro y leído.
+Íconos: `ic-schedule` = lo último visible es el saludo automático, **pero ANTES hay un mensaje del
+cliente sin responder**: es pendiente y se abre siempre (la vista previa no lo muestra). Recorrer la
+lista entera (no solo los primeros 8) buscando `schedule` y «No leído». `wds-ic-read` = lo último es
+nuestro y leído. (07-12-2026: cinco chats así quedaron 1-2 días sin respuesta por leerlos como vacíos.)
 Los grupos fijados (Etiquetas…, RECURSOS…) son internos: ignorarlos.
 
 Para leer un chat: `find` («<últimos dígitos> chat row») → click en el ref → leer
@@ -142,6 +174,14 @@ Agregar al final de `G:\Mi unidad\Casa Zaru\Revision WhatsApp\prueba-bot-0141-<A
 ```
 Y al enviar: `- HH:MM · enviado a <…> con ok: <qué> (tal cual / editado).`
 
+## Seguimiento al día siguiente (11-12-2026, Tomás)
+En la primera revisión del día: los chats a los que **ayer** se les mandó cotización y cuyo último
+mensaje es nuestro llevan un seguimiento hoy. Borrador corto: «Hola <Nombre>, cómo estás? Te escribo
+para saber si pudiste revisar la cotización de <producto> que te envié ayer.» + la fecha de
+producción/envío vigente + «Si quieres ajustar la medida o ver fotos de alguna madera, me avisas.»
+No va a quien César esté cerrando ni donde escribió César/Cote. Tope: 2 mensajes nuestros sin
+respuesta. Cada envío con su ok.
+
 ## Cierre
 `wrap_up` con el recap; si hay borradores, la pregunta «Mando…?» con los botones «Manda» y
-«No por ahora». Si el usuario pidió repetirlo cada N minutos, usar `/loop`.
+«No por ahora». Si el usuario pidió repetirlo cada N minutos, usar `/loop`. **Horario de revisión: de 8:00 a 20:00** (10-12-2026, Tomás); cron `*/10 8-19 * * *`, fuera de ese horario no se revisa.

@@ -1,15 +1,16 @@
 ---
 name: conciliacion
-description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza las cartolas del día (BCI 7175, Banco de Chile y Visa), Mercado Pago y Starken PRO (siempre) contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué plata entró sin dueño; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
+description: Conciliación semanal de pagos de Casa Zaru (app de Gestión) — cruza las cartolas del día (BCI 7175, Banco de Chile y Visa), Mercado Pago y Starken PRO (siempre) contra los abonos marcados en Finanzas y los documentos emitidos, y devuelve qué pagos marcar, qué boletas/facturas emitir, qué saldos cobrar y qué pagos entraron sin respaldo (sin pedido que los explique); revisa además que todas las ventas estén cargadas en la app y sube las que falten; además totales aparte de Point (ferias) y Mercado Libre. Actívala cuando el usuario pida "conciliación", "/conciliacion", "cruzar pagos", "qué pagos faltan marcar", "qué boletas faltan emitir", "estar al día con finanzas" o pase una cartola BCI / export de Mercado Pago.
 ---
 
 # Conciliación semanal — pagos vs Finanzas vs documentos
 
-Solo **Gestión** (proyecto Supabase `padnttpgzuotxeipjrry`). No mezclar con el Cotizador.
+Solo **Gestión** (proyecto Supabase `padnttpgzuotxeipjrry`). No mezclar con el Cotizador:
+solo se lee para buscarle dueño a un pago sin respaldo (1.4).
 
 Resultado: cuatro tablas cortas que el usuario usa para marcar en Finanzas y
-emitir desde el panel. **Esta skill no escribe en Finanzas ni emite nada por su
-cuenta** — ver "Límites".
+emitir desde el panel. **Lo único que esta skill sube por su cuenta son las ventas
+que faltan (1.3); no marca pagos ni emite documentos sin que se lo pidan** — ver "Límites".
 
 ## 0. Insumos
 
@@ -147,6 +148,62 @@ correrlo dos veces no duplica. Trampas:
    - Las filas con `aprox: true` se marcan «aprox.»: un crédito sin calendario va con su saldo aproximado, y la Visa
      va sin los abonos.
 
+### 1.3 Ventas sin cargar en la Gestión (siempre; lo pidió el usuario el 24-12-2026)
+Revisar que cada venta esté en la app y **subir las que falten**. Hacerlo antes de
+proponer pagos: un pago sin respaldo suele ser una venta que nadie cargó.
+1. **Juntar las ventas** desde la última conciliación:
+   - las fichas «Pedido #» del chat «Ventas ✅» (export de WhatsApp en Descargas; si
+     no hay uno del día, pedirlo);
+   - los pagos **sin respaldo**: los que entraron y no calzan con ningún pedido (ver 1.4);
+   - las ventas web de Shopify.
+2. **Buscar cada una en vivo** en `finRecords`, por RUT, celular, correo y monto. El
+   nombre solo no basta: a veces la ficha trae el nombre del cliente anterior o paga
+   otra persona. Un cliente que ya tiene pedido puede tener un **segundo pedido** sin
+   cargar: comparar también producto y monto.
+3. **Subir las que faltan**, de a una, en la app abierta en Chrome y por su propio
+   camino: Producción → vista previa → `confirmOrder()`. Ese paso crea Producción,
+   Seguimiento, Finanzas, Pixel y Costos. Nunca escribir las tablas a mano.
+   - El número es el siguiente al último, releído del servidor justo antes. Si la app
+     avisa que ya existe, cancelar y tomar el siguiente; nunca sobreescribir.
+   - El abono va con el monto y la fecha que se vieron en el banco, no con el 70 % de
+     la ficha.
+   - Comprobar que productos + envío sumen el total de la ficha.
+   - Releer al final y confirmar total, abono, saldo y semana.
+4. **No inventar.** Si no hay ficha, falta un dato que la app exige o la suma no
+   cuadra, esa venta no se sube: se le pregunta al usuario qué falta.
+5. **No cargar:** muestrarios y post venta como si fueran ventas (tienen su propio
+   tipo), ni ventas de Mercado Libre anteriores al 01-01-2027.
+6. Subir la venta **no** incluye emitir su boleta o factura (ver «Límites»).
+7. Si el usuario le encargó la carga a otra sesión, pasarle los datos y no cargarla
+   también acá: quedaría duplicada.
+
+### 1.4 Pagos sin respaldo (siempre; lo pidió el usuario el 29-12-2026)
+Un pago sin respaldo es plata que entró y no tiene un pedido en la Gestión que la explique.
+Se identifican **todos**, uno por uno, y si detrás hay una venta sin cargar, **se sube** (1.3).
+1. **Sacar la lista** de los ingresos de BCI, Banco de Chile y links de Mercado Pago del
+   período, después de descartar con la sección 2 los que no son ventas, los que paga un
+   tercero, los partidos y los depósitos de pasarela. Point y Mercado Libre van aparte.
+2. **Buscarle dueño a cada uno**, en este orden, y anotar dónde apareció:
+   - la Gestión: un pedido con saldo, u otro pedido del mismo cliente;
+   - el chat «Ventas ✅»: la ficha o la foto del comprobante. La foto sola confirma el pago,
+     **no** la venta;
+   - el Cotizador (solo lectura): por teléfono, nombre y monto; el abono suele ser el 70 %;
+   - el chat del cliente en el 5558 (solo lectura, con `lector-meta.js` de `revision-whatsapp`):
+     producto, medida, madera, envío, documento y cambios pedidos después de pagar. El chat
+     queda como **no leído** si estaba pendiente.
+3. **Decidir según lo encontrado:**
+   - Es de un pedido ya cargado → va a «Pagos por marcar». No se marca sin que lo pidan.
+   - Es una venta sin cargar con los datos completos → se sube por 1.3.
+   - Es una venta, pero falta algo (total, producto, medida, semana) → **no** se sube: se dice
+     qué falta y quién lo tiene. Lo que la cotización o el chat ya responden no se pregunta.
+   - No se encontró nada → queda en «Pagos sin respaldo» y se le pide al usuario la
+     conversación de venta.
+4. La vista previa pide el código con que termina el primer mensaje del chat: se lee en el
+   chat, nunca se supone.
+5. **Volver a cruzar** después de subir ventas: el pago sale de la lista, y cambian el por
+   cobrar, el neto y los documentos por emitir. La suma de la lista tiene que cuadrar:
+   sin respaldo al inicio = con venta subida + por marcar + los que siguen sin respaldo.
+
 ## 2. Reglas de cruce (aprendidas, no adivinar)
 
 > El repo es **público**: acá no van nombres de clientes ni montos reales. Los
@@ -174,7 +231,7 @@ correrlo dos veces no duplica. Trampas:
 - **Transferencias partidas:** el cliente divide un pago (una transferencia chica
   de prueba y luego el resto; o el 70 % en dos partes). Probar **sumas** de pagos
   del mismo pagador contra 70 %, 30 %, saldo y abonos antes de declarar algo
-  "sin dueño" — y revisar que la app no haya registrado solo la primera parte.
+  "sin respaldo" — y revisar que la app no haya registrado solo la primera parte.
 - **Nombres ambiguos:** un solo nombre en común ("Juan", "Cristóbal") no alcanza.
   Seguro = mismo RUT o nombre + apellido; probable = monto exacto y otro pagador.
   Deducido = inferencia (ej. dentro de un depósito de Flow) — **decirlo así**.
@@ -230,6 +287,9 @@ Formato, en este orden y corto:
 1. **Cobertura** — por cuenta (BCI, Banco de Chile FAN y 42159, Visa, MP, Starken PRO),
    desde/hasta y si es del día; MP: si son pantallazos. Finanzas en vivo o
    respaldo de las HH:MM.
+   **Ventas cargadas** (ver 1.3), siempre: `Pedido | Cliente | Total | Abono | Saldo` de las
+   que se subieron, y aparte las que no se pudieron subir con el dato que falta. Si no
+   faltaba ninguna, decirlo en una línea.
 2. **Pagos por marcar** — `Pedido | Cliente | Pago (fecha, fuente) | Cómo dejarlo
    en Finanzas (abonoN = $X) | Saldo nuevo`, con ⚠️ donde hay que reordenar
    abonos (sección 3). Total al pie.
@@ -238,7 +298,9 @@ Formato, en este orden y corto:
    Totales de boletas y facturas por separado.
 5. **Saldos sin pago visible** — ordenados por semana de despacho (los ya
    despachados primero). Total.
-6. **Plata sin dueño** — ingresos sin candidato claro.
+6. **Pagos sin respaldo** (ver 1.4), siempre — `Fecha | Pagador | Monto | Fuente | Qué encontré |
+   Qué falta`, con el total. Solo los que siguen abiertos; los que se resolvieron subiendo la
+   venta ya salen en «Ventas cargadas». Si no queda ninguno, decirlo en una línea.
 7. **Aparte:** total Point (feria) por día y total Mercado Libre. Recordar
    preguntar si esas ventas tienen boleta.
    **Starken PRO:** saldo por cuenta con su cupo y los avisos de `revisar.js`
@@ -266,7 +328,9 @@ Reportar solo lo que no calza.
 
 ## Límites (no negociables)
 
-- **No escribir en Finanzas** salvo pedido explícito del usuario para esos pedidos
+- **Ventas que faltan:** cargarlas sí está autorizado de forma permanente (1.3), siempre
+  por `confirmOrder()` y nunca sobre un pedido que ya existe.
+- **No escribir en Finanzas** un pedido que ya existe, salvo pedido explícito del usuario para esos pedidos
   puntuales. Si lo pide: releer cada registro del servidor (`_releerFinanzas`),
   verificar que sigue como se revisó, cambiar solo esos campos, guardar con
   `_guardarFinanzasFirme`, dejar nota con `logHistorial` y releer para confirmar.

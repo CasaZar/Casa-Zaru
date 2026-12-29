@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elegir fotos de la cámara</title><style>
+:root{--verde:#485B3D;--terra:#B5652E;--fondo:#f6f4ef}
+*{box-sizing:border-box}
+body{font-family:Poppins,system-ui,sans-serif;background:var(--fondo);color:#2b2b2b;margin:0;padding:16px}
+h1{font-size:20px;color:var(--verde);margin:0 0 4px}
+p{margin:0 0 8px;font-size:14px;line-height:1.45;max-width:75ch}
+button{font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--terra);outline-offset:2px}
+#bar{position:sticky;top:0;background:var(--fondo);padding:10px 0;z-index:2;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #ddd8cc}
+#bar select{font:inherit;font-size:14px;padding:9px;border:1px solid #c9c3b4;border-radius:8px;background:#fff;max-width:100%}
+#cuenta{font-size:14px;font-weight:600}#guardado{font-size:13px;color:#5d5d55}#guardado.mal{color:#a12a1a;font-weight:600}
+section{margin:22px 0 0}.enc{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+h2{font-size:16px;color:var(--verde);margin:0}.enc span{font-size:13px;color:#5d5d55}
+.enc button{border:1px solid #c9c3b4;background:#fff;border-radius:8px;padding:7px 11px;font-size:13px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.c{position:relative;background:#fff;border:3px solid #ddd8cc;border-radius:10px;overflow:hidden}
+.c.si{border-color:var(--verde)}.c.par{background:#ece7da}
+.f{display:block;width:100%;height:170px;border:0;padding:0;background:#e9e5da}
+.f img{width:100%;height:100%;object-fit:contain;display:block}
+.pie{display:flex}.pie button{flex:1;border:0;border-top:1px solid #eee;background:#fff;padding:10px 4px;font-size:13px}
+.c.si .marca{background:var(--verde);color:#fff}
+.mas{color:var(--terra);font-weight:600}
+.vid{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;border-radius:6px;padding:3px 7px;pointer-events:none}
+#z{position:fixed;inset:0;background:#111;display:none;flex-direction:column;z-index:9}#z.on{display:flex}
+#zc{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}#zc img,#zc video{max-width:100%;max-height:100%}
+#zb{display:flex;gap:8px;padding:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+#zb button{border:0;border-radius:8px;padding:11px 15px;font-size:14px;background:#333;color:#fff}#zb .marca.si{background:var(--verde)}
+#zt{color:#ddd;font-size:13px;width:100%;text-align:center}
+.c.en{border-color:var(--terra)}.c.en .marca{background:var(--terra);color:#fff}body.modo .enc button{display:none}
+body.modo #bar{border-bottom:3px solid var(--terra)}#lin{display:none;align-items:center;gap:8px;width:100%;font-size:14px}body.modo #lin{display:flex;flex-wrap:wrap}
+.bt{border:0;border-radius:8px;padding:10px 14px;font-size:14px;background:var(--terra);color:#fff}.bt.s{background:#fff;color:#2b2b2b;border:1px solid #c9c3b4}
+dialog{border:0;border-radius:12px;padding:20px;width:min(94vw,620px);max-height:92vh;overflow:auto;background:var(--fondo);color:inherit}dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}dialog input,dialog select,dialog textarea{font:inherit;font-size:15px;width:100%;padding:10px;border:1px solid #c9c3b4;border-radius:8px;background:#fff}
+#df{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}#df div{flex:0 0 92px;position:relative}#df img{width:92px;height:92px;object-fit:cover;border-radius:6px;display:block}
+#df b{position:absolute;left:4px;top:4px;background:var(--terra);color:#fff;font-size:12px;border-radius:5px;padding:1px 6px}#df .mv{display:flex}#df .mv button{flex:1;border:0;background:none;padding:8px 0;font-size:15px}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:10px}#ll h3{font-size:14px;margin:18px 0 0;color:var(--terra)}.an{border-bottom:1px solid #ddd8cc;padding:12px 0}.an b{font-size:15px}.an p{font-size:13px;margin:2px 0 8px;color:#5d5d55}.an .mi{display:flex;gap:5px;margin-bottom:9px}.an .mi img{width:58px;height:58px;object-fit:cover;border-radius:5px}.an .ac{display:flex;flex-wrap:wrap;gap:8px}.an a{text-decoration:none}
+#db{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#dp{font-size:14px;margin:10px 0 0}#dp a{color:var(--terra);font-weight:600}
+@media(max-width:600px){body{padding:12px}.g{grid-template-columns:1fr 1fr}.f{height:130px}}
+</style></head><body>
+<h1>Elegir fotos de la cámara</h1>
+<p>Toca una foto para que <b>entre a la Fototeca</b> (queda en verde); tócala de nuevo para sacarla. Lo que no marques no entra, pero sigue guardado en el Drive.</p>
+<p>De cada grupo de tomas casi iguales se ve la más nítida. «+ parecidas» muestra las demás. Tus marcas se guardan solas; al terminar, avísame en el chat.</p>
+<p><b>Para pedir un anuncio:</b> toca «Crear anuncio», elige las fotos y apreta «Ver y mandar». Queda anotado en «Mis anuncios».</p>
+<div id="bar"><select id="ses" aria-label="Ir a una sesión"></select>
+<select id="ver" aria-label="Qué mostrar"><option value="todo">Fotos y videos</option><option value="foto">Solo fotos</option><option value="video">Solo videos</option><option value="si">Solo las que entran</option></select>
+<button class="bt" id="nuevo">Crear anuncio</button><button class="bt s" id="mis">Mis anuncios</button>
+<span id="cuenta" aria-live="polite"></span><span id="guardado" aria-live="polite"></span><div id="lin"><b id="ln"></b><button class="bt" id="lv">Ver y mandar</button><button class="bt s" id="lx">Dejar de elegir</button></div></div>
+<main id="m"></main>
+<div id="z" role="dialog" aria-modal="true" aria-label="Vista grande"><div id="zc"></div><div id="zb"><div id="zt"></div><button id="ant">‹ Anterior</button><button class="marca" id="zm"></button><button id="sig">Siguiente ›</button><button id="cer">Cerrar</button></div></div>
+<dialog id="d" aria-labelledby="dt"><h2 id="dt">Pedir un anuncio</h2><p id="dp"></p>
+<label for="dn">Nombre</label><input id="dn" maxlength="80"><label>Fotos, en orden</label><div id="df"></div>
+<label for="da">Ángulo de venta</label><input id="da" list="dan" maxlength="160" placeholder="Escribe el tuyo o elige uno; vacío, lo elige Claude"><datalist id="dan"><option>Cómo llega protegida</option><option>Hecho a mano en el taller</option><option>La madera de cerca</option><option>Antes y después</option><option>Una historia con el producto</option><option>A tu medida</option><option>Cómo se ve en una casa</option></datalist>
+<label for="do">Formato</label><select id="do"><option>Elige tú el mejor</option><option>Carrusel</option><option>Video</option><option>Historia</option><option>Anuncio</option></select>
+<label for="dx">Nota para Claude</label><textarea id="dx" rows="3" placeholder="Qué quieres contar, a quién, qué no puede faltar"></textarea>
+<div id="db"><button class="bt" id="dm">Mandar</button><button class="bt s" id="dc">Seguir eligiendo</button><button class="bt s" id="dz">Borrar</button></div></dialog>
+<dialog id="dl" aria-labelledby="dlt"><div class="cab"><h2 id="dlt">Mis anuncios</h2><button class="bt s" id="dlc">Cerrar</button></div><div id="ll"></div></dialog>
+<script src="datos.js"></script>
+<script>
+// D = [{s:'sesión', g:[[{i:id,v:1 si es video},...],...]}]; la primera de cada grupo es la mejor toma
+const $=q=>document.querySelector(q),K='camara-nikon-marcas';let M={},abiertos=new Set(),lista=[],pos=0,tmr=null,foco=null;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const total=D.reduce((a,s)=>a+s.g.reduce((b,g)=>b+g.length,0),0);
+function cuenta(){const n=Object.keys(M).length;$('#cuenta').textContent='Entran '+n+' de '+total}
+function guardar(){localStorage.setItem(K,JSON.stringify(M));$('#guardado').className='';$('#guardado').textContent='Guardando…';clearTimeout(tmr);tmr=setTimeout(enviar,500)}
+function enviar(){fetch('/marcas',{method:'POST',headers:{'X-Fototeca':'1','Content-Type':'application/json'},body:JSON.stringify({fecha:new Date().toISOString(),marcas:Object.assign({_v:1},M)})})
+ .then(r=>{if(!r.ok)throw 0;localStorage.removeItem(K);$('#guardado').textContent='Guardado'})
+ .catch(()=>{$('#guardado').className='mal';$('#guardado').textContent='No se pudo guardar; reintento en 5 segundos. No cierres la página.';clearTimeout(tmr);tmr=setTimeout(enviar,5000)})}
+function pinta(id){const c=document.getElementById(id);if(!c)return;const si=!!M[id];const x=idea(),n=x?x.fotos.indexOf(id)+1:0;c.classList.toggle('si',si&&!x);c.classList.toggle('en',n>0);const b=c.querySelector('.marca');b.textContent=x?(n?'✓ '+n:'Sumar'):si?'✓ Entra':'Marcar';c.querySelectorAll('.f,.marca').forEach(e=>e.setAttribute('aria-pressed',x?n>0:si))}
+function cambia(id,v){const si=v===undefined?!M[id]:v;if(si)M[id]=1;else delete M[id];pinta(id)}
+function toca(id){if(idea())return enIdea(id);cambia(id);cuenta();guardar()}
+function tarjeta(p,g,gi,par){const c=el('div','c'+(par?' par':''));c.id=p.i;const f=el('button','f'),im=el('img');im.loading='lazy';im.decoding='async';im.src='m/'+p.i+'.jpg';im.alt=(p.v?'Video ':'Foto ')+p.i;f.append(im);f.onclick=()=>toca(p.i);c.append(f);
+ if(p.v)c.append(el('span','vid','▶ video'));
+ const b=el('div','pie'),m=el('button','marca'),v=el('button','',p.v?'Ver video':'Agrandar');m.onclick=()=>toca(p.i);v.onclick=()=>abre(p.i,v);b.append(m,v);
+ if(!par&&g.length>1){const x=el('button','mas',abiertos.has(gi)?'Ocultar':'+'+(g.length-1)+' parecidas');x.onclick=()=>{abiertos.has(gi)?abiertos.delete(gi):abiertos.add(gi);dibuja(gi)};b.append(x)}
+ c.append(b);return c}
+function dibuja(foc){const ver=$('#ver').value,m=$('#m');m.textContent='';lista=[];
+ D.forEach((s,si)=>{const grupos=s.g.map((g,k)=>[g,si+'-'+k]).filter(([g])=>ver==='todo'||ver==='si'&&g.some(p=>M[p.i])||ver==='foto'&&!g[0].v||ver==='video'&&g[0].v);if(!grupos.length)return;
+  const sec=el('section');sec.id='s'+si;const e=el('div','enc');e.append(el('h2','',s.s));const n=s.g.reduce((a,g)=>a+g.length,0);e.append(el('span','',s.g.length+' distintas de '+n));
+  const vis=[];const gr=el('div','g');
+  grupos.forEach(([g,gi])=>{const ps=ver==='si'?g.filter(p=>M[p.i]):abiertos.has(gi)?g:[g[0]];ps.forEach((p,k)=>{gr.append(tarjeta(p,ver==='si'?[p]:g,gi,k>0&&ver!=='si'));vis.push(p.i);lista.push(p)});});
+  if(ver!=='si'){const t=el('button','','Marcar las que se ven'),q=el('button','','Quitar todas');t.onclick=()=>{vis.forEach(i=>cambia(i,true));cuenta();guardar()};q.onclick=()=>{s.g.flat().forEach(p=>cambia(p.i,false));cuenta();guardar()};e.append(t,q)}
+  sec.append(e,gr);m.append(sec)});
+ lista.forEach(p=>pinta(p.i));if(!lista.length)m.append(el('p','','No hay nada que mostrar con este filtro.'));
+ if(foc){const [a,b]=foc.split('-'),x=document.getElementById(D[a].g[b][0].i);if(x){const y=x.querySelector('.mas');y&&y.focus({preventScroll:true})}}}
+function abre(id,b){foco=b||null;pos=lista.findIndex(p=>p.i===id);$('#z').classList.add('on');document.body.style.overflow='hidden';grande();$('#zm').focus()}
+function grande(){const p=lista[pos],z=$('#zc');z.textContent='';if(p.v){const v=el('video');v.controls=true;v.autoplay=true;v.muted=true;v.poster='m/'+p.i+'.jpg';v.src='orig/'+p.i;z.append(v)}else{const i=el('img');i.src='g/'+p.i+'.jpg';i.alt='Foto '+p.i;z.append(i)}
+ $('#zt').textContent=(pos+1)+' de '+lista.length+' · '+p.i;zmarca()}
+function zmarca(){const x=idea(),k=x?x.fotos.indexOf(lista[pos].i)+1:0,si=!!M[lista[pos].i],b=$('#zm');if(x){b.className='marca'+(k?' si':'');b.textContent=k?'✓ Es la '+k+' del anuncio':'Sumar al anuncio';return}b.className='marca'+(si?' si':'');b.textContent=si?'✓ Entra':'Marcar para que entre'}
+function mueve(d){const n=pos+d;if(n>=0&&n<lista.length){pos=n;grande()}}
+function cierra(){const id=lista[pos].i;$('#z').classList.remove('on');$('#zc').textContent='';document.body.style.overflow='';const c=document.getElementById(id);if(c){c.scrollIntoView({block:'nearest'});c.querySelector('.marca').focus({preventScroll:true})}}
+$('#ant').onclick=()=>mueve(-1);$('#sig').onclick=()=>mueve(1);$('#cer').onclick=cierra;$('#zm').onclick=()=>{toca(lista[pos].i);zmarca()};
+document.addEventListener('keydown',e=>{if(!$('#z').classList.contains('on'))return;if(e.key==='ArrowRight')mueve(1);else if(e.key==='ArrowLeft')mueve(-1);else if(e.key==='Escape')cierra();else if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='VIDEO'){e.preventDefault();$('#zm').click()}
+ else if(e.key==='Tab'){const b=[...$('#z').querySelectorAll('video,button')],i=b.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();b[b.length-1].focus()}else if(!e.shiftKey&&i===b.length-1){e.preventDefault();b[0].focus()}}});
+$('#ver').onchange=()=>dibuja();
+D.forEach((s,i)=>{const o=el('option','',s.s);o.value=i;$('#ses').append(o)});$('#ses').onchange=e=>{let x=document.getElementById('s'+e.target.value);if(!x){$('#ver').value='todo';dibuja();x=document.getElementById('s'+e.target.value)}const y=x.getBoundingClientRect().top+scrollY-$('#bar').offsetHeight-8;scrollTo({top:y})};
+fetch('/marcas').then(r=>r.json()).then(j=>{M=j.marcas||{};delete M._v;const p=localStorage.getItem(K);if(p){M=JSON.parse(p);guardar()}dibuja();cuenta()}).catch(()=>{$('#m').textContent='No pude leer tus marcas guardadas. Recarga la página.'});
+// --- ideas de anuncio: con una idea activa, tocar una foto la suma a la idea (no cambia lo que entra a la Fototeca)
+let I=[],P={},act=null,tmi=null,pend=false;const KI='camara-nikon-ideas',idea=()=>I.find(x=>x.id===act);
+function guardarIdeas(){pend=true;localStorage.setItem(KI,JSON.stringify(I));$('#guardado').className='';$('#guardado').textContent='Guardando…';clearTimeout(tmi);tmi=setTimeout(enviarIdeas,500)}
+function enviarIdeas(){return fetch('/ideas',{method:'POST',headers:{'X-Fototeca':'1','Content-Type':'application/json'},body:JSON.stringify({fecha:new Date().toISOString(),ideas:I})})
+ .then(r=>{if(!r.ok)throw 0;pend=false;localStorage.removeItem(KI);$('#guardado').textContent='Guardado'})
+ .catch(()=>{$('#guardado').className='mal';$('#guardado').textContent='No se pudo guardar; reintento en 5 segundos. No cierres la página.';clearTimeout(tmi);tmi=setTimeout(enviarIdeas,5000)})}
+// P (propuestas.json, lo escribe Claude) = {id:{boceto,canva,fecha}}; el estado sale de lo guardado, no se anota aparte
+const prop=x=>{const p=P[x.id];return !p?{}:typeof p==='string'?{boceto:p}:p};
+const E=['Sin mandar','Pendientes','Boceto listo, falta tu visto bueno','Aprobados, falta pasarlos a Canva','Listos para probar'];
+function est(x){const p=prop(x);if(p.fecha&&x.pedida>p.fecha)return 1;if(p.canva)return 4;if(p.boceto)return x.aprobada?3:2;return x.estado==='pedida'?1:0}
+function listaIdeas(){const v=I.filter(x=>!x.borrada),x=idea();$('#mis').textContent='Mis anuncios ('+v.length+')';document.body.classList.toggle('modo',!!x);if(x)$('#ln').textContent=x.nombre+': '+x.fotos.length+(x.fotos.length===1?' foto':' fotos');
+ const l=$('#ll');l.textContent='';if(!v.length)l.append(el('p','','Todavía no hay anuncios. Cierra esta ventana y toca «Crear anuncio».'));
+ [2,3,1,0,4].forEach(e=>{const g=v.filter(x=>est(x)===e);if(!g.length)return;l.append(el('h3','',E[e]+' ('+g.length+')'));g.forEach(x=>{const p=prop(x),d=el('div','an'),mi=el('div','mi'),ac=el('div','ac');
+  x.fotos.slice(0,5).forEach(i=>{const im=el('img');im.src='m/'+i+'.jpg';im.alt='';mi.append(im)});d.append(mi,el('b','',x.nombre),el('p','',x.fotos.length+(x.fotos.length===1?' foto':' fotos')+' · Formato: '+x.formato+' · Ángulo: '+x.angulo));
+  const li=(t,h,c)=>{const a=el('a',c,t);a.href=h;a.target='_blank';a.rel='noopener';ac.append(a)},bo=(t,f,c)=>{const b=el('button',c,t);b.onclick=f;ac.append(b)};
+  if(p.canva)li('Editar en Canva',p.canva,'bt');if(p.boceto)li('Ver el boceto',p.boceto,p.canva?'bt s':'bt');
+  if(e===2)bo('Aprobar',()=>{x.aprobada=new Date().toISOString();listaIdeas();guardarIdeas()},'bt s');if(e===3)bo('Quitar aprobación',()=>{delete x.aprobada;listaIdeas();guardarIdeas()},'bt s');
+  bo(e?'Cambiar el pedido':'Seguir y mandar',()=>{$('#dl').close();activa(x.id);abreIdea()},'bt s');d.append(ac);l.append(d)})})}
+function activa(id){act=id||null;listaIdeas();lista.forEach(p=>pinta(p.i))}
+function enIdea(id){const x=idea(),k=x.fotos.indexOf(id);k<0?x.fotos.push(id):x.fotos.splice(k,1);if(x.estado==='pedida')x.estado='borrador';pinta(id);x.fotos.forEach(pinta);listaIdeas();guardarIdeas()}
+function abreIdea(){const x=idea();if(!x)return;$('#dn').value=x.nombre;$('#da').value=x.angulo==='Elige tú el mejor'?'':x.angulo;$('#do').value=x.formato;$('#dx').value=x.nota;const dp=$('#dp');dp.textContent='';
+ if(prop(x).boceto){const a=el('a','','Ver el boceto');a.href=prop(x).boceto;a.target='_blank';dp.append(a)}else dp.textContent=x.estado==='pedida'?'Ya está mandado. Si cambias algo, mándalo de nuevo.':'';
+ fotosIdea();if(!$('#d').open)$('#d').showModal()}
+function fotosIdea(){const x=idea(),f=$('#df');f.textContent='';if(!x.fotos.length)f.append(el('p','','Todavía no hay fotos. Toca «Seguir eligiendo» y márcalas.'));
+ x.fotos.forEach((id,k)=>{const d=el('div'),im=el('img');im.src='m/'+id+'.jpg';im.alt='Foto '+(k+1);const mv=el('div','mv');[['‹','Mover antes',-1],['×','Sacar',0],['›','Mover después',1]].forEach(([t,l,d2])=>{const b=el('button','',t);b.setAttribute('aria-label',l+' la foto '+(k+1));b.onclick=()=>{if(!d2)x.fotos.splice(k,1);else{const n=k+d2;if(n<0||n>=x.fotos.length)return;x.fotos.splice(n,0,x.fotos.splice(k,1)[0])}if(!d2)pinta(id);x.fotos.forEach(pinta);fotosIdea();listaIdeas();guardarIdeas()};mv.append(b)});d.append(im,el('b','',k+1),mv);f.append(d)});$('#dm').disabled=!x.fotos.length;$('#dm').style.opacity=x.fotos.length?1:.5}
+function leeForm(){const x=idea();if(!x)return;x.nombre=$('#dn').value.trim()||x.nombre;x.angulo=$('#da').value.trim()||'Elige tú el mejor';x.formato=$('#do').value;x.nota=$('#dx').value;listaIdeas();guardarIdeas()}
+$('#mis').onclick=()=>{listaIdeas();$('#dl').showModal()};$('#dlc').onclick=()=>$('#dl').close();
+$('#nuevo').onclick=()=>{const x={id:Date.now().toString(36),nombre:'Anuncio '+(I.length+1),angulo:'Elige tú el mejor',formato:'Elige tú el mejor',nota:'',fotos:[],estado:'borrador',creada:new Date().toISOString()};I.push(x);activa(x.id);guardarIdeas()};
+['#dn','#da','#do','#dx'].forEach(q=>$(q).oninput=leeForm);$('#lv').onclick=abreIdea;$('#lx').onclick=()=>activa('');$('#dc').onclick=()=>$('#d').close();
+$('#dm').onclick=()=>{const x=idea();leeForm();x.estado='pedida';x.pedida=new Date().toISOString();delete x.aprobada;clearTimeout(tmi);$('#dm').disabled=true;enviarIdeas().then(()=>{listaIdeas();$('#dm').disabled=false;$('#dp').textContent=pend?'No se pudo mandar todavía. No cierres la página.':'Quedó anotado en «Mis anuncios» como pendiente. Avísame en el chat y lo armo.'})};
+$('#dz').onclick=()=>{const x=idea();if(!confirm('¿Borrar «'+x.nombre+'»? Las fotos no se borran.'))return;x.borrada=true;$('#d').close();activa('');guardarIdeas()};
+const cargaIdeas=()=>Promise.all([fetch('/ideas').then(r=>r.json()),fetch('propuestas.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([j,p])=>{P=p;I=j.ideas||[];const g=localStorage.getItem(KI);if(g){I=JSON.parse(g);guardarIdeas()}if(act&&!idea())act=null;listaIdeas()});
+// al volver a esta ventana se lee lo último guardado, para que dos ventanas no se pisen
+addEventListener('focus',()=>{if(pend||localStorage.getItem(K)||$('#d').open||$('#dl').open)return;Promise.all([fetch('/marcas').then(r=>r.json()),cargaIdeas()]).then(([j])=>{if(localStorage.getItem(K))return;M=j.marcas||{};delete M._v;lista.forEach(p=>pinta(p.i));cuenta()}).catch(()=>{})});
+cargaIdeas().catch(()=>{});
+</script></body></html>

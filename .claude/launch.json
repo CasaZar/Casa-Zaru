@@ -74,6 +74,18 @@
       "port": 5635
     },
     {
+      "name": "Revision iCloud",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", ".claude/static-server.ps1", "-Port", "5645", "-Root", "C:\\Users\\dell\\AppData\\Local\\CasaZaru\\fototeca\\icloud"],
+      "port": 5645
+    },
+    {
+      "name": "Elegir camara",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", ".claude/scripts/fototeca/camara-servidor.ps1", "-Port", "5655"],
+      "port": 5655
+    },
+    {
       "name": "Fototeca panel",
       "runtimeExecutable": "powershell",
       "runtimeArgs": ["-ExecutionPolicy", "Bypass", "-File", ".claude/static-server.ps1", "-Port", "5630", "-Root", "C:\\Users\\dell\\AppData\\Local\\Temp\\claude\\69c6f9bf4d49bbc0\\3dd3bae0-d2c6-4724-8c94-000a8c29c37a\\scratchpad\\prueba-fototeca"],

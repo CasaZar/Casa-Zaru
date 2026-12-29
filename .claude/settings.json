@@ -1,5 +1,13 @@
 {
   "permissions": {
+    "ask": [
+      "mcp__zaru-escritura__marcar_casillas",
+      "mcp__zaru-escritura__mover_envio",
+      "mcp__zaru-escritura__postventa_abrir",
+      "mcp__zaru-escritura__postventa_actualizar",
+      "mcp__zaru-escritura__deshacer",
+      "mcp__zaru-escritura__pendiente_marcar"
+    ],
     "deny": [
       "mcp__meta-ads__ads_create_campaign",
       "mcp__meta-ads__ads_create_ad",

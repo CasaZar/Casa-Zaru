@@ -376,6 +376,14 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
 - Cada carga queda en `whatsapp_revisiones` y en el panel (WhatsApp al día → Historial), junto
   con todo lo cerrado en 30 días y quién lo cerró. Después de subir, abrir el Historial y
   confirmar que la revisión aparece y que no hay aviso rojo de hueco.
+- **TARJETAS CORTAS (Tomás, 29-12-2026: «el pequeño resumen de lo que es, el nombre y apellido y la instrucción bien breve, para no
+  recargar de info»). Vale para TODAS las filas (responder, promesa, plata, avisos, calientes y `seg-`) y manda sobre lo que diga otra parte:**
+  - `cliente` = «Nombre Apellido, producto» («Ana Soto Rojas, puerta»). Sin N° de pedido (va en `pedido`), sin comuna y sin paréntesis largos.
+  - `contexto` = UNA instrucción que parte con un verbo, máximo 90 caracteres: «Decirle el monto del abono y preguntar coihue o lenga.»
+    En `plata`: «Mirar si responde.» o qué se espera. En `caliente-`: el valor + `Siguiente paso: …`, igual de corto.
+  - Nada de historia, horas, códigos de cotización ni mayúsculas de alarma: eso queda en `promesas-pendientes.md`. El detalle va en `mensaje`.
+  - Fechas con número («vence el 29 a las 12:00»), nunca solo «hoy», «ayer» o «mañana»: la tarjeta se arrastra de un día a otro.
+  - Si ya le respondimos, sale de `responder` en esa misma pasada. Si quedó algo por hacer (factura, cotización, foto), pasa a `promesa` y dice qué falta.
 - Una fila por chat:
   `chat_id` (id del hilo en Meta, estable entre revisiones) · `cliente` (nombre de pila y
   apellido como aparece) · `telefono` (solo dígitos con 56; obligatorio, ver abajo) · `tipo` · `prioridad` ·
@@ -385,6 +393,8 @@ Cómo se sube (una sola llamada, después de escribir los archivos de Drive):
   enviarlo hasta que se complete) · `monto` (entero, solo si sale de un chat o de la base) ·
   `pedido` (N° de la Gestión si es cliente).
 - `tipo` y `prioridad` (menor = más urgente):
+  - **Pago sin respuesta = prioridad 10, siempre** (Tomás, 28-12-2026): si el cliente mandó un comprobante o avisó que
+    transfirió y nadie le contestó, va primero. El `mensaje` parte agradeciendo y confirmando el monto recibido.
   - `responder` 10-39: el cliente preguntó y lo último lo dijo él. Ya pagó o es post venta
     10-19 · le prometimos algo para hoy 20-29 · el resto 30-39, más arriba cuanto más espera.
   - `promesa` 40-59: algo que prometimos y vence (sin pregunta pendiente del cliente).
