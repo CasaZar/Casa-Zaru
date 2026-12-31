@@ -782,6 +782,19 @@ function chequeoCot(texto: string, res: any, c: any, recientes: string): { a: Re
   return { a, mal };
 }
 
+// Una foto, video o archivo sin texto (31-12). Antes solo se guardaba: el cliente preguntaba, mandaba la
+// foto, la respuesta a su pregunta se descartaba por no ser lo último, y nadie se enteraba (Yenny, 14-12).
+// Ahora la contesta el asistente con sus reglas de siempre (sin medidas escritas pasa a César, con aviso).
+// Se espera un poco: si el cliente sigue escribiendo, contesta el borrador de ese mensaje, que ya ve la foto.
+const SIN_RESPUESTA = ['sticker', 'reaction'];
+const ESPERA_ARCHIVO_SEG = 45;
+async function redactarArchivo(chat: number, mensajeId: number): Promise<void> {
+  await new Promise((r) => setTimeout(r, ESPERA_ARCHIVO_SEG * 1000));
+  const [ult] = (await db(`mensajes?select=id&chat_id=eq.${chat}&autor=eq.cliente&tipo=not.in.(sticker,reaction)&order=enviado_at.desc,id.desc&limit=1`)) ?? [];
+  if (!ult || ult.id !== mensajeId) return;
+  await (usaMotor2(chat) ? redactar2(chat, mensajeId) : redactar(chat, mensajeId));
+}
+
 async function redactar(chat: number, mensajeId: number) {
   if (!Deno.env.get('ANTHROPIC_API_KEY')) return;
   const [c] = await db(`mensajes_chats?select=canal,nombre,telefono,tomado_por,toques_sin_respuesta,origen,created_at&id=eq.${chat}`);
@@ -802,7 +815,12 @@ async function redactar(chat: number, mensajeId: number) {
     return;
   }
   // El cliente solo cerró la conversación («gracias», «perfecto»): no se responde ni se avisa (27-11).
-  if (p.noResponde) return;
+  // Con una foto o archivo al final no se calla: lo ve una persona (31-12).
+  if (p.noResponde) {
+    const ult = [...hist].reverse().find((m: any) => m.autor === 'cliente' && SIN_RESPUESTA.indexOf(String(m.tipo ?? '')) === -1);
+    if (ult && ult.texto == null) await derivarSinModelo(chat, mensajeId, 'mandó una foto o archivo: revísalo tú', 'Gracias, lo reviso y te respondo.');
+    return;
+  }
   // Si el modelo armó "cotizar" pero olvidó la marca, se agrega al final (30-11: en puertas pasaba seguido).
   // Va ANTES de mirar si quedó vacío: al sacarle el aviso el texto puede quedar en nada con la cotización
   // bien armada, y se perdía (02-12, Pablo).
@@ -841,7 +859,7 @@ async function redactar(chat: number, mensajeId: number) {
   const yaDerivado = await derivadoHoy(chat, hist);
   const prueba = chatsDePrueba().includes(String(chat));
   const antiguo = !prueba && Date.parse(c.created_at ?? '') < Date.now() - DIAS_CLIENTE_ANTIGUO * 86400000;
-  const ultTextoCli = plano([...hist].reverse().find((m: any) => m.autor === 'cliente')?.texto ?? '');
+  const ultTextoCli = plano([...hist].reverse().find((m: any) => m.autor === 'cliente' && m.texto)?.texto ?? '');
   const paga = PAGA_YA2.test(ultTextoCli);
   const enCurso = pedidoEnElChat(hist) || (!prueba && await compraReciente(c.telefono));
   const aCesar = yaDerivado ? 'el chat ya está con César: falta su respuesta'
@@ -1156,7 +1174,7 @@ async function autoResponder(chatId: number, mensajeId: number, borradorId: numb
   if (!chat || chat.deleted_at || chat.tomado_por || chat.canal !== 'whatsapp') return false;
   if (!conNumero(chat.contacto_id)) return false;   // sin número: el borrador queda para una persona
   // Si el cliente escribió varios mensajes seguidos, solo se contesta el último (su borrador ya leyó los anteriores).
-  const [ult] = await db(`mensajes?select=id&chat_id=eq.${chatId}&autor=eq.cliente&order=enviado_at.desc,id.desc&limit=1`);
+  const [ult] = await db(`mensajes?select=id&chat_id=eq.${chatId}&autor=eq.cliente&tipo=not.in.(sticker,reaction)&order=enviado_at.desc,id.desc&limit=1`);
   if (!ult || ult.id !== mensajeId) return false;
   // Tope por hora: un freno por si del otro lado también hay algo automático.
   const desde = encodeURIComponent(new Date(Date.now() - 3600000).toISOString());
@@ -2594,6 +2612,7 @@ Deno.serve(async (req) => {
   // y los ya guardados se ignoran por meta_id, sin duplicar ni perder su borrador.
   const nuevos: { chat: number; id: number }[] = [];
   const audios: { chat: number; id: number }[] = [];
+  const archivos: { chat: number; id: number }[] = [];
   let fallos = 0, deCliente = 0;
   for (const x of leerAviso(cuerpo)) {
     try {
@@ -2601,6 +2620,7 @@ Deno.serve(async (req) => {
       if (g && x.autor === 'cliente') deCliente++;
       if (g && x.autor === 'cliente' && x.texto) nuevos.push(g);
       else if (g && x.autor === 'cliente' && x.tipo === 'audio') audios.push(g);
+      else if (g && x.autor === 'cliente' && SIN_RESPUESTA.indexOf(x.tipo) === -1) archivos.push(g);
     } catch (e) { fallos++; console.error('guardar', x.canal, x.metaId, String(e)); }
   }
   const trabajo = (async () => {
@@ -2623,6 +2643,8 @@ Deno.serve(async (req) => {
     }
     // Con el borrador listo se avisa al equipo (0014). Si esto falla, la base lo reintenta en un minuto.
     if (deCliente) { try { await procesarAvisos(); } catch (e) { console.error('avisos', String(e)); } }
+    // Fotos y archivos al final, porque esperan por si el cliente sigue escribiendo.
+    await Promise.all(archivos.map((n) => redactarArchivo(n.chat, n.id).catch((e) => console.error('archivo', n.chat, String(e)))));
   })();
   // @ts-ignore EdgeRuntime existe en Supabase
   if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(trabajo); else await trabajo;
