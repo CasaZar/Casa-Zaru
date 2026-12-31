@@ -586,7 +586,9 @@ function medidaInventada(texto: string, todoCliente: string): string {
   return '';
 }
 function fueraDeHoy(texto0: string, recientes: string, todoCliente = ''): string {
-  const texto = texto0.split(PAGO_OFICIAL2).join(' ');      // la frase de forma de pago sí puede ir (03-12)
+  // Los links no se leen como texto (28-12): el código «k24x96wygbpw» frenó una cotización buena como «24x96».
+  // Que el link sea de la casa ya lo revisa links_ok.
+  const texto = texto0.replace(/https?:\/\/\S+/g, ' ').split(PAGO_OFICIAL2).join(' ');      // la frase de forma de pago sí puede ir (03-12)
   const t = plano(texto);
   if (RARO.test(t)) return 'escribe algo que un vendedor no diría';
   if (PAGO_O_FECHA.test(t)) return 'habla de pago, anticipo o fecha de entrega: eso lo confirma una persona';
@@ -678,6 +680,8 @@ async function pensar(c: any, hist: any[], ahora: number, frases: Frase[]) {
     .replace(/(^|[.!?]\s+|\n)con (mucho )?gusto,?\s+(\S)/gi, (_m, a, _b, l) => a + l.toUpperCase())
     .replace(/,\s*con (mucho )?gusto,?\s+/gi, ', ')
     .replace(/\s+con (mucho )?gusto(,?)\s+/gi, '$2 ');
+  // «al tiro» tampoco se usa (29-12): frenó en silencio la cotización de una clienta. Se cambia por código.
+  texto = texto.replace(/(^|[^a-záéíóúüñ])al tiro(?![a-záéíóúüñ])/gi, (m, a) => a + (/A/.test(m.slice(a.length, a.length + 1)) ? 'De inmediato' : 'de inmediato'));
   // Con cotización, el aviso «te la preparo / dame unos minutos» ya lo manda el sistema antes (AVISOS_COTIZA):
   // si el modelo lo escribe igual, el cliente lo recibe dos veces (30-11). Se saca ese párrafo o esa frase.
   if (res.cotizar != null) {
@@ -729,11 +733,13 @@ function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: st
   const evitada = fraseEvitada(texto, frases);
   const prometeSinCot = !linkCot && prometeSinDato(plano(texto));
   const deOtroDia = fueraDeHoy(texto, recientes, todoCliente);
+  // Una palabra prohibida frena el mensaje: tiene que quedar el motivo y avisarse a una persona (29-12).
+  const prohibida = PROHIBIDO.some((re) => re.test(texto));
   return {
     cesar_no_entro: !c.tomado_por,
     toques_sin_respuesta: c.toques_sin_respuesta,
     toques_ok: c.toques_sin_respuesta < 2,
-    sin_palabras_prohibidas: !PROHIBIDO.some((re) => re.test(texto)) && !evitada,
+    sin_palabras_prohibidas: !prohibida && !evitada,
     falta_precio: /\[PRECIO:/.test(texto),
     links_ok: linksOk,
     cotiza: linkCot ? linkCot.producto : null,
@@ -744,9 +750,9 @@ function revisar(texto: string, res: any, c: any, frases: Frase[], recientes: st
     promete_cotizacion: prometeSinCot || null,
     fuera_de_hoy: deOtroDia || null,
     a_cesar: aCesar || null,
-    necesita_humano: !!res.necesita_humano || !linksOk || !!cotMal || !!evitada || prometeSinCot || !!deOtroDia || !!aCesar,
+    necesita_humano: !!res.necesita_humano || !linksOk || !!cotMal || !!evitada || prometeSinCot || !!deOtroDia || prohibida || !!aCesar,
     motivo: aCesar || (!linksOk ? 'trae un link que no es de la casa' : (cotMal || (evitada ? 'usa una frase a evitar: «' + evitada + '»'
-      : (prometeSinCot ? 'promete la cotización sin mandarla' : (deOtroDia || (res.motivo ?? '')))))),
+      : (prometeSinCot ? 'promete la cotización sin mandarla' : (deOtroDia || (prohibida ? 'usa una palabra prohibida' : (res.motivo ?? ''))))))),
   };
 }
 
