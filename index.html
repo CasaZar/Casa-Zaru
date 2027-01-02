@@ -30659,7 +30659,8 @@ function vpcAbrir(id){
   if(f.pago==='link'||f.pago==='link3'){document.getElementById('pp-canal').value='LINK_MP';}
   // pct_transf 0 es real (la presentó un profesional: paga lista y el 5 % es su comisión); solo falta en fichas viejas
   else{var _pt=(c.pct_transf===undefined||c.pct_transf===null||c.pct_transf==='')?0.05:Number(c.pct_transf)||0;
-       document.getElementById('pp-desc').value=Math.round(_pt*1000)/10;}
+       // seis decimales: «10 % con transferencia» sobre la lista ya rebajada es 5,263158 % (02-01-2027)
+       document.getElementById('pp-desc').value=Math.round(_pt*1e8)/1e6;}
   aplicarCanalPrev();
   vpcNotaFicha(v);
   document.getElementById('prev').classList.add('on');
