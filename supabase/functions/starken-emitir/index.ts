@@ -117,7 +117,13 @@ function db(req: Request) {
   };
 }
 
-// Solo un admin con sesión: la RLS de gestion_finanzas solo le devuelve filas a él.
+// Con sesión de la Gestión: la RLS de gestion_finanzas no le devuelve filas a nadie más.
+// Desde el 28-12-2026 el vendedor también lee Finanzas y emite: esta puerta es «usuario que
+// puede enviar». Anular es otra cosa y pide admin de verdad (exigirAdminReal).
+async function exigirAdminReal(req: Request) {
+  const r = await db(req)('rpc/es_admin', { method: 'POST', body: '{}' });
+  if (!r.ok || r.d !== true) throw new ErrorPublico('Solo el administrador puede anular un envío', 403);
+}
 async function exigirAdmin(req: Request) {
   const r = await db(req)('gestion_finanzas?select=num&limit=1');
   if (!r.ok || !Array.isArray(r.d) || !r.d.length) throw new ErrorPublico('Solo el administrador puede enviar con Starken', 403);
@@ -445,6 +451,7 @@ async function anularEnStarken(of: string) {
 // Existe porque la anulación por API responde 401 (26-10-2026, consultado a Starken) y sin
 // ella una OF equivocada dejaba el pedido trabado: etiqueta vieja y candado sin liberar.
 async function anular(req: Request, b: any) {
+  await exigirAdminReal(req);
   const id = Math.round(Number(b.id));
   if (!(id > 0)) throw new ErrorPublico('Falta el envío', 400);
   const q = db(req);

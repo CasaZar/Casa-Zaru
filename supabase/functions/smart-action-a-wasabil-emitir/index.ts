@@ -426,14 +426,15 @@ async function handleRequest(req: Request): Promise<Response> {
 
   if (claveIdem) wasabilBody.idempotency_key = claveIdem;
 
-  console.log("Wasabil: creando documento", JSON.stringify(wasabilBody));
+  // Sin nombre, RUT ni correo: los registros quedan guardados (02-01-2027).
+  console.log("Wasabil: creando documento", "tipo", (wasabilBody as any).sii_document_type_id, "clave", claveIdem || "sin clave");
   const createRes = await fetch(`${WASABIL_BASE}/documents`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(wasabilBody),
   });
   const createText = await createRes.text();
-  console.log("Wasabil: respuesta creación", createRes.status, createText.slice(0, 500));
+  console.log("Wasabil: respuesta creación", createRes.status, "largo", createText.length);
 
   // Respuestas que NO dicen «no se creó nada»: 409 (otra llamada con la misma clave
   // está creando el documento) y 5xx de Wasabil (pudo crearse antes de caerse). Se
@@ -458,10 +459,12 @@ async function handleRequest(req: Request): Promise<Response> {
     const detalleValidacion = createJson?.validation
       ? Object.entries(createJson.validation).map(([campo, msg]) => `${campo}: ${msg}`).join(" | ")
       : null;
+    console.warn("Wasabil: rechazada, campos", createJson?.validation ? Object.keys(createJson.validation).join(",") : "sin detalle");
     return jsonResponse({ success: false, error: detalleValidacion || createJson?.error || createJson?.message || "Wasabil rechazó la solicitud", raw: createJson }, 400);
   }
 
   const uuid = createJson.data.uuid;
+  console.log("Wasabil: documento creado", uuid);
   let finalJson = createJson;
   if (createJson.data.status_id === 2) {
     const polled = await pollStatus(uuid, token);
