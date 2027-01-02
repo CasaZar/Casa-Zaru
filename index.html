@@ -1085,6 +1085,8 @@ body.f2-on .modal-bg { z-index:230; }
 }
 /* La caja son datos de Finanzas, que el vendedor no ve. */
 body.rol-vendedor #dash-caja { display:none !important; }
+/* Cargar una venta escribe en Finanzas: solo el administrador (02-01-2027) */
+body.rol-vendedor #dz, body.rol-taller #dz { display:none !important; }
 /* Finanzas en solo lectura (vendedor): se ve todo, no se toca nada. */
 #fin-aviso-lectura { display:none; }
 body.fin-lectura #fin-aviso-lectura { display:block;margin:0 0 12px;padding:9px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--border-md);font-size:12.5px;color:var(--text-2); }
@@ -27280,6 +27282,7 @@ if(typeof window !== 'undefined' && !window.XLSX) try { window.XLSX = XLSX; } ca
         <input type="radio" name="canal-venta" id="canal-web" value="web" style="accent-color:var(--brand)"> <span>🌐 Web</span>
       </label>
     </div>
+    <div id="pp-fallo" role="alert" hidden style="margin:12px 0;padding:12px 14px;border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:13px;line-height:1.5"></div>
     <div class="prev-actions">
       <button class="btn-confirm" onclick="confirmOrder()">✓ Confirmar y agregar a planilla</button>
       <button class="btn-cancel" style="background:var(--amber-light);color:var(--amber);border-color:var(--amber-mid)" onclick="document.getElementById('fi2').click()">📷 Agregar 2° pantallazo</button>
@@ -29195,9 +29198,11 @@ async function anotarExcusa(numStr,avisoId){
   if(texto===null)return;
   texto=texto.trim();
   if(!texto){showToast('Hay que escribir el motivo');return;}
+  var ex={texto:texto,fecha:todayStr};
+  try{await api('pedidos/'+numStr+'/excusas/'+avisoId,'PUT',ex);}
+  catch(e){_falloGuardado('el motivo del pedido '+numStr)(e);return;}
   if(!o.excusas)o.excusas={};
-  o.excusas[avisoId]={texto:texto,fecha:todayStr};
-  try{await api('pedidos/'+numStr+'/excusas/'+avisoId,'PUT',o.excusas[avisoId]);}catch(e){}
+  o.excusas[avisoId]=ex;
   logHistorial(numStr,'Sin aviso — '+a.tag+': '+texto);
   renderSeg();showToast('✓ Motivo registrado');
 }
@@ -29284,7 +29289,7 @@ async function arreglarSemanaUno(numStr){
   var o=x.o,p=prodOrders.find(function(z){return String(z.pedido||'')===String(numStr);});
   o.semana=x.calc;if(p)p.envio=x.calc;
   try{
-    if(DB_URL){await api('pedidos/'+numStr,'PATCH',{num:String(numStr),semana:o.semana});if(p)await saveProdOrder(p);await _finSemana(numStr,x.calc);}
+    if(DB_URL){await api('pedidos/'+numStr,'PATCH',{num:String(numStr),semana:o.semana});if(p)await saveProdOrder(p,{envio:x.calc});await _finSemana(numStr,x.calc);}
     showToast('✓ #'+numStr+' pasó a '+x.calc);
   }catch(e){showToast('No se pudo guardar #'+numStr+': '+e.message,true);}
   renderSeg();renderProd();
@@ -29308,7 +29313,7 @@ async function arreglarSemanas(){
     try{
       if(DB_URL){
         await api('pedidos/'+numStr,'PATCH',{num:numStr,semana:o.semana});
-        if(p)await saveProdOrder(p);
+        if(p)await saveProdOrder(p,{envio:p.envio});
         await _finSemana(numStr,o.semana);
       }
       ok++;
@@ -29807,7 +29812,7 @@ async function aplicarReporte(){
   });
   var nums=Object.keys(porNum);if(!nums.length)return;
   var btn=document.getElementById('rep-aplicar');btn.disabled=true;btn.textContent='Guardando…';
-  var ok=0,fallo=0;
+  var ok=0,fallo=0,fallaron=[];
   pendingOps++;setSyncState('syncing');
   for(var k=0;k<nums.length;k++){
     var n=nums[k],o=porNum[n].o,nuevo=porNum[n].nuevo,prev=o.dia_envio||'',sem=semanaDeFecha(nuevo);
@@ -29822,19 +29827,19 @@ async function aplicarReporte(){
       patch.cambio_fecha={anterior:prev,nueva:nuevo,fecha:todayStr};
     }
     try{
+      // Producción primero, con el día y la semana: es lo que ve el taller.
+      await _prodFecha(n,nuevo,sem);
       await api('pedidos/'+n,'PATCH',patch);
       Object.assign(o,patch);
-      // Producción es la fuente de verdad de la semana: se corrige ahí también.
-      var p=prodOrders.find(function(z){return String(z.pedido||'')===n;});
-      if(p&&normalizeSemana(p.envio)!==sem){p.envio=sem;await saveProdOrder(p);}
       await _finSemana(n,sem);
       logHistorial(n,'Reporte de envíos: '+(prev?'envío movido del '+prev+' al '+nuevo:'envío fijado el '+nuevo));
       ok++;
-    }catch(e){fallo++;}
+    }catch(e){console.error('Reporte de envíos',n,e);fallo++;fallaron.push('#'+n);}
   }
   pendingOps--;setSyncState(fallo?'offline':'online');
   cerrarReporte();renderSeg();renderProd();
-  showToast(fallo?('Guardados '+ok+', fallaron '+fallo):('✓ '+ok+(ok===1?' pedido actualizado':' pedidos actualizados')),!!fallo);
+  if(fallo)_falloGuardado('la fecha de envío de '+fallaron.join(', '))(new Error(fallaron.join(', ')));
+  showToast(fallo?('✗ Guardados '+ok+'. NO se guardó la fecha de '+fallaron.join(', ')+': pega el reporte otra vez'):('✓ '+ok+(ok===1?' pedido actualizado':' pedidos actualizados')),!!fallo);
 }
 document.getElementById('modal-reporte-bg').addEventListener('click',function(e){if(e.target===this)cerrarReporte();});
 function openModal(numStr){
@@ -29846,20 +29851,27 @@ function openModal(numStr){
   if(numStr){var o=orders.find(x=>String(x.num||'')===String(numStr));if(o){document.getElementById('f-num').value=o.num||'';document.getElementById('f-semana').value=o.semana||'';document.getElementById('f-dia-envio').value=o.dia_envio||'';document.getElementById('f-nombre').value=o.nombre||'';document.getElementById('f-apellido').value=o.apellido||'';document.getElementById('f-producto').value=o.producto||'';document.getElementById('f-piezas').value=o.piezas||'';document.getElementById('f-notas').value=o.notas||'';document.getElementById('f-canal').value=o.canal||'whatsapp';state=Object.assign({},o.checks);}}
   else{['f-num','f-semana','f-dia-envio','f-nombre','f-apellido','f-producto','f-piezas','f-notas'].forEach(id=>document.getElementById(id).value='');}
   document.getElementById('checks-grid').innerHTML=CHECKS.map(c=>'<label class="chk-item '+(state[c.id]?'checked':'')+'" id="ci-'+c.id+'"><input type="checkbox" id="cb-'+c.id+'" '+(state[c.id]?'checked':'')+' onchange="syncChk(\''+c.id+'\')">'+c.label+(c.critical?' <span class="star">★</span>':'')+'</label>').join('');
+  _segAlAbrir=numStr?_segFormulario():null;
   document.getElementById('modal-seg-bg').classList.add('open');
+}
+// Cómo estaba la ventana al abrirla: al guardar se manda solo lo que se cambió (02-01-2027).
+var _segAlAbrir=null,_segGuardando=false;
+function _segFormulario(){
+  var v=function(id){return document.getElementById(id).value;},ch={};
+  CHECKS.forEach(function(c){ch[c.id]=document.getElementById('cb-'+c.id).checked;});
+  return{checks:ch,campos:{semana:v('f-semana').trim(),dia_envio:v('f-dia-envio')||'',nombre:v('f-nombre').trim(),apellido:v('f-apellido').trim(),
+    producto:v('f-producto').trim(),piezas:Number(v('f-piezas'))||0,notas:v('f-notas').trim(),canal:v('f-canal')||'whatsapp'}};
 }
 function syncChk(cid){document.getElementById('ci-'+cid).classList.toggle('checked',document.getElementById('cb-'+cid).checked);}
 function closeModal(){document.getElementById('modal-seg-bg').classList.remove('open');editingKey=null;}
 async function saveOrder(){
   if(!DB_URL){alert('Configura Firebase primero.');return;}
+  if(_segGuardando)return;
   var num=document.getElementById('f-num').value.trim();
   if(!num){alert('El número de pedido es requerido.');return;}
-  var semana=document.getElementById('f-semana').value.trim(),dia_envio=document.getElementById('f-dia-envio').value||'',nombre=document.getElementById('f-nombre').value.trim(),apellido=document.getElementById('f-apellido').value.trim();
-  var producto=document.getElementById('f-producto').value.trim(),notas=document.getElementById('f-notas').value.trim();
-  var piezas=Number(document.getElementById('f-piezas').value)||0;
-  var canal=document.getElementById('f-canal').value||'whatsapp';
-  var checks={};CHECKS.forEach(c=>checks[c.id]=document.getElementById('cb-'+c.id).checked);
-  if(!nombre&&!num){alert('Ingresa al menos nombre o número de pedido.');return;}
+  if(editingKey&&num!==String(editingKey)){alert('El número de un pedido no se cambia desde aquí: crearía otro pedido. Vuelve a poner '+editingKey+'.');return;}
+  if(!editingKey&&orders.some(function(x){return String(x.num||'')===num;})){alert('Ya existe el pedido N° '+num+'. Ciérralo aquí y edita el que está en la lista.');return;}
+  var semana=document.getElementById('f-semana').value.trim(),dia_envio=document.getElementById('f-dia-envio').value||'';
   // Mismo candado que al confirmar un pantallazo: sin semana no se guarda.
   var _tmp={semana:semana,dia_envio:dia_envio};
   if(!exigirSemana(_tmp,'semana','dia_envio','f-semana'))return;
@@ -29878,32 +29890,59 @@ async function saveOrder(){
     var _calc=semanaDeFecha(dia_envio);
     if(_calc&&_calc!==normalizeSemana(semana)&&!confirm('El envío del '+fechaLarga(dia_envio)+' corresponde a producir en la '+_calc+', pero el pedido dice '+semana+'.\n\n¿Guardar igual? (Cancelar para revisar)'))return;
   }
-  pendingOps++;setSyncState('syncing');
+  // Solo viaja lo que se cambió en esta ventana (02-01-2027). Antes se guardaba el pedido entero
+  // desde la pantalla, pisando lo de otro equipo, y la ventana se cerraba aunque hubiera fallado.
+  var f=_segFormulario(),ab=editingKey?_segAlAbrir:null,aviso='';
+  f.campos.semana=semana;
+  _segGuardando=true;pendingOps++;setSyncState('syncing');
   try{
-    var prev=orders.find(x=>String(x.num||'')===num)||{};
-    var checksFinal=Object.assign({},prev.checks||{},checks);
-    // Si se corre el día de envío, los avisos que ya se mandaron hablaban de la
-    // fecha vieja: se reabren y queda pendiente avisarle al cliente del cambio.
-    var aviso='';
-    if(prev.dia_envio&&dia_envio&&prev.dia_envio!==dia_envio){
-      avisosQueReabre(prev.dia_envio,dia_envio).forEach(function(id){checksFinal[id]=false;});
-      checksFinal.cambio=false;
-      aviso=' — envío movido del '+prev.dia_envio+' al '+dia_envio;
+    var base=await _conReintentos(function(){return api('pedidos/'+num);});
+    if(!ab){
+      if(base)throw new Error('ya existe el pedido N° '+num+' (lo creó otro equipo)');
+      await api('pedidos/'+num,'PUT',Object.assign({num:num},f.campos,{checks:f.checks}));
+    }else{
+      if(!base)throw new Error('el pedido ya no está en la base');
+      var cambios={},marcas={};
+      Object.keys(f.campos).forEach(function(k){if(f.campos[k]!==ab.campos[k])cambios[k]=f.campos[k];});
+      Object.keys(f.checks).forEach(function(k){if(f.checks[k]!==ab.checks[k])marcas[k]=f.checks[k];});
+      // Si se corre el día de envío, los avisos que ya se mandaron hablaban de la
+      // fecha vieja: se reabren y queda pendiente avisarle al cliente del cambio.
+      if(cambios.dia_envio&&base.dia_envio&&base.dia_envio!==dia_envio){
+        avisosQueReabre(base.dia_envio,dia_envio).forEach(function(id){marcas[id]=false;});
+        marcas.cambio=false;
+        cambios.cambio_fecha={anterior:base.dia_envio,nueva:dia_envio,fecha:todayStr};
+        aviso=' — envío movido del '+base.dia_envio+' al '+dia_envio;
+      }
+      if(Object.keys(marcas).length)cambios.checks=Object.assign({},base.checks||{},marcas);
+      if(Object.keys(cambios).length){
+        var semNueva=('semana' in cambios)?normalizeSemana(semana):'';
+        if(('dia_envio' in cambios)||semNueva)await _prodFecha(num,('dia_envio' in cambios)?dia_envio:undefined,semNueva);
+        await _conReintentos(function(){return api('pedidos/'+num,'PATCH',cambios);});
+        if(semNueva)await _finSemana(num,semNueva);
+      }
     }
-    // PUT reemplaza el registro entero, así que hay que arrastrar lo que el
-    // formulario no toca (excusas, contactos, fecha de venta, cambio de fecha).
-    var reg=Object.assign({},prev,{num,semana,dia_envio,nombre,apellido,producto,piezas,notas,canal,checks:checksFinal});
-    if(aviso)reg.cambio_fecha={anterior:prev.dia_envio,nueva:dia_envio,fecha:todayStr};
-    await api('pedidos/'+num,'PUT',reg);
-    setSyncState('online');logHistorial(num,(editingKey?'Pedido editado':'Pedido creado')+aviso);await poll();
-  }catch(e){setSyncState('offline');}finally{pendingOps--;}
+    setSyncState('online');logHistorial(num,(ab?'Pedido editado':'Pedido creado')+aviso);
+  }catch(e){
+    // La ventana queda abierta con lo escrito: se puede apretar Guardar otra vez.
+    console.error('guardar pedido',num,e);setSyncState('offline');
+    alert('✗ NO se guardó el pedido N° '+num+': '+e.message+'.\n\nLo que escribiste sigue en la ventana. Revisa la conexión y aprieta Guardar otra vez.');
+    return;
+  }finally{pendingOps--;_segGuardando=false;}
   closeModal();
+  await poll();
+  if(ab)loadProd();
 }
 async function deleteOrder(){
-  if(!editingKey||!DB_URL)return;if(!confirm('¿Eliminar este pedido?'))return;
+  if(!editingKey||!DB_URL)return;
+  if(usuarioRol!=='admin'){showToast('Solo el administrador puede eliminar. No se borró nada.',true);return;}
+  var n=String(editingKey),o=orders.find(function(x){return String(x.num||'')===n;})||{};
+  if(!confirm('¿Eliminar el pedido N° '+n+' de '+(((o.nombre||'')+' '+(o.apellido||'')).trim()||'(sin nombre)')+' de Pedidos y avisos?\n\nProducción y Finanzas no se tocan.'))return;
   pendingOps++;setSyncState('syncing');
-  try{await api('pedidos/'+editingKey,'DELETE');setSyncState('online');await poll();}catch(e){setSyncState('offline');}finally{pendingOps--;}
+  try{await api('pedidos/'+n,'DELETE');setSyncState('online');}
+  catch(e){setSyncState('offline');alert('✗ NO se eliminó el pedido N° '+n+': '+e.message);return;}
+  finally{pendingOps--;}
   closeModal();
+  await poll();
 }
 document.getElementById('modal-seg-bg').addEventListener('click',e=>{if(e.target===document.getElementById('modal-seg-bg'))closeModal();});
 
@@ -29930,11 +29969,58 @@ async function loadProd(){
   }catch(e){console.error('Error cargando producción',e);}
   vpcCargar();   // ventas del Cotizador por cargar (solo admin; no frena si falla)
 }
-async function saveProdOrder(order){
-  if(!DB_URL)return;
-  const numStr=String(order.pedido||'');if(!numStr)return;
-  // PATCH: lo que otro guardó y esta copia no tiene (of_starken, stk_diferencia…) se conserva.
-  try{var g=await api('produccion/'+numStr,'PATCH',order);if(g)Object.assign(order,g);}catch(e){console.error(e);}
+// Reintenta algo que repetido deja lo mismo (leer, o escribir valores ya fijos).
+async function _conReintentos(fn){
+  var ultimo;
+  for(var i=0;i<API_REINTENTOS;i++){
+    try{return await fn();}
+    catch(e){ultimo=e;if(i<API_REINTENTOS-1)await _esperar(400*(i+1));}
+  }
+  throw ultimo;
+}
+// Guarda en Producción SOLO lo que viene en «cambios» (02-01-2027): antes mandaba la copia entera
+// de la pantalla y pisaba lo que otro equipo había editado en el mismo pedido. Sin «cambios» va el
+// pedido completo: solo para uno recién creado. En fila por pedido, igual que Finanzas.
+// Si no se pudo guardar LANZA el error (antes lo escondía): quien llama avisa y no dice «✓».
+async function saveProdOrder(order,cambios){
+  const numStr=String(order.pedido||'');
+  if(!DB_URL||!numStr)return null;
+  return _finEnFila('prod/'+numStr,async function(){
+    var g=await _conReintentos(function(){return apiSupabase('produccion/'+numStr,'PATCH',cambios||order);});
+    if(g)Object.assign(order,g);
+    return g;
+  });
+}
+// Cambia las piezas sobre la lista GUARDADA, no sobre la de la pantalla. «antes» = cuántas piezas
+// había en pantalla antes del cambio: si en la base hay otra cantidad, otro equipo agregó o quitó
+// una y la posición ya no es la misma; no se escribe nada.
+async function _prodGuardarLineas(order,antes,fn){
+  const numStr=String(order.pedido||'');
+  if(!DB_URL||!numStr)return null;
+  return _finEnFila('prod/'+numStr,async function(){
+    var s=await _conReintentos(function(){return apiSupabase('produccion/'+numStr,'GET');});
+    if(!s)throw new Error('el pedido ya no está en Producción');
+    var l=(s.lineas||[]).slice();
+    if(l.length!==antes)throw new Error('otro equipo agregó o quitó piezas; recarga y repite el cambio');
+    fn(l);
+    var g=await _conReintentos(function(){return apiSupabase('produccion/'+numStr,'PATCH',{lineas:l});});
+    if(g)Object.assign(order,g);
+    return g;
+  });
+}
+// El día de envío (y su semana) quedan iguales en Producción, que es lo que ve el taller. Hasta el
+// 02-01-2027 solo se corregía la semana y 46 pedidos quedaron con dos días distintos. Se llama ANTES
+// de guardar en Pedidos: si falla a medio camino, el cambio sigue apareciendo como pendiente.
+// dia undefined = no se toca.
+async function _prodFecha(numStr,dia,sem){
+  var n=String(numStr),s=await _conReintentos(function(){return apiSupabase('produccion/'+n,'GET');});
+  if(!s)return;
+  var c={};
+  if(dia!==undefined&&(s.dia_envio||'')!==(dia||''))c.dia_envio=dia||'';
+  if(sem&&normalizeSemana(s.envio||'')!==sem)c.envio=sem;
+  if(!Object.keys(c).length)return;
+  var p=prodOrders.find(function(z){return String(z.pedido||'')===n;});
+  await saveProdOrder(p||Object.assign({},s,{pedido:s.pedido||n}),c);
 }
 function loadApiKey(){const k=localStorage.getItem('zaru_api_key');if(k){document.getElementById('api-key-input').value=k;document.getElementById('api-banner').classList.add('hidden');document.getElementById('api-ok').classList.add('on');}}
 function saveApiKey(){const k=document.getElementById('api-key-input').value.trim();if(!k.startsWith('sk-')){alert('La API key debe comenzar con sk-');return;}localStorage.setItem('zaru_api_key',k);document.getElementById('api-banner').classList.add('hidden');document.getElementById('api-ok').classList.add('on');showToast('✓ API Key guardada');}
@@ -30010,7 +30096,7 @@ const dz=document.getElementById('dz');
 dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
 dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
 dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)handleFile(f);});
-document.addEventListener('paste',e=>{const items=e.clipboardData?.items;if(!items)return;for(let it of items){if(it.type.startsWith('image/')){handleFile(it.getAsFile());break;}}});
+document.addEventListener('paste',e=>{const items=e.clipboardData?.items;if(!items)return;for(let it of items){if(it.type.startsWith('image/')){if(usuarioRol==='admin')handleFile(it.getAsFile());break;}}});
 function handleFile(file){if(!file)return;const apiKey=localStorage.getItem('zaru_api_key');if(!apiKey){if(_a2Ve())a2PedVer('lista');alert('Primero ingresa tu API Key arriba.');return;}const r=new FileReader();r.onload=e=>analyzeImage(e.target.result,file,apiKey);r.readAsDataURL(file);}
 async function analyzeImage(dataUrl,file,apiKey){
   document.getElementById('proc').classList.add('on');document.getElementById('prev').classList.remove('on');
@@ -30249,7 +30335,27 @@ function renderPrevRows(lineas){
 function updateM2(i){if(!prodPending||!prodPending.lineas[i])return;const l=prodPending.lineas[i];const m2=(Number(l.largo)/100)*(Number(l.ancho)/100)*Number(l.cantidad||1);const el=document.getElementById('m2r-'+i);if(el)el.textContent=m2>0?m2.toFixed(2):'';}
 function delProdRow(i){if(!prodPending)return;prodPending.lineas.splice(i,1);renderPrevRows(prodPending.lineas);}
 function addProdRow(){if(!prodPending)return;prodPending.lineas.push({producto:'',cantidad:1,madera:'COIHUE',largo:0,ancho:0,canto:'TIPO 1',acabado:'VIT SEMI BRILLO',espesor:4,observaciones:'',fierro:false});renderPrevRows(prodPending.lineas);}
+// Cargar una venta escribe en cinco partes, una tras otra. Si una falla, la vista previa queda
+// abierta y dice cuál: volver a confirmar completa lo que falta sin duplicar (02-01-2027).
+var _confirmando=false,_cargaAMedias='',_cargaPaso='';
+function _prevFallo(t){var el=document.getElementById('pp-fallo');if(!el)return;el.textContent=t||'';el.hidden=!t;if(t)el.scrollIntoView({block:'center'});}
 async function confirmOrder(){
+  if(!prodPending||_confirmando)return;
+  // La base solo deja escribir Finanzas al administrador: se revisa antes y no a mitad de camino.
+  if(usuarioRol!=='admin'){showToast('Solo el administrador puede cargar ventas. No se guardó nada.',true);return;}
+  var n=String(prodPending.pedido||'');
+  _confirmando=true;_cargaPaso='';_prevFallo('');
+  try{await _confirmarVenta();if(_cargaPaso)_cargaAMedias='';}
+  catch(e){
+    console.error('cargar venta',n,_cargaPaso,e);
+    if(_cargaPaso){
+      _cargaAMedias=n;setSyncState('offline');
+      _prevFallo('⚠️ El pedido '+n+' NO quedó completo: falló al guardar '+_cargaPaso+'. No cierres esta ventana. Revisa la conexión y aprieta «Confirmar» otra vez: se completa lo que falta, sin duplicar.');
+    }
+    showToast('✗ No se guardó: '+e.message,true);
+  }finally{_confirmando=false;}
+}
+async function _confirmarVenta(){
   if(!prodPending)return;
   const o=prodPending;const numStr=String(o.pedido||'');
   var canalEl=document.querySelector('input[name="canal-venta"]:checked');
@@ -30287,7 +30393,7 @@ async function confirmOrder(){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(_a1Fecha)||_a1Fecha>_isoLocal(new Date())){showToast('❌ Revisa la fecha del pago: falta o es futura',true);return;}
   }
   const yaExiste=prodOrders.some(p=>String(p.pedido||'')===numStr)||finRecords.some(r=>String(r.num||'')===numStr);
-  if(yaExiste){if(!confirm('⚠️ Ya existe un pedido con el N° '+numStr+' en el sistema.\n\n¿Seguro que quieres sobreescribirlo? Si es un pedido nuevo, cambia el número arriba antes de continuar.'))return;}
+  if(yaExiste&&_cargaAMedias!==numStr){if(!confirm('⚠️ Ya existe un pedido con el N° '+numStr+' en el sistema.\n\n¿Seguro que quieres sobreescribirlo? Si es un pedido nuevo, cambia el número arriba antes de continuar.'))return;}
   var _h=new Date(),_hoyISO=_h.getFullYear()+'-'+String(_h.getMonth()+1).padStart(2,'0')+'-'+String(_h.getDate()).padStart(2,'0');
   if(o.fecha_venta&&o.fecha_venta>_hoyISO){showToast('❌ La fecha de venta no puede ser futura: corrígela arriba',true);return;}
   // La venta cuenta en el mes en que se vendió, nunca en el de la semana de
@@ -30312,16 +30418,16 @@ async function confirmOrder(){
   // Si el N° ya existía (se aceptó sobreescribir arriba), PATCH y no PUT: el PUT
   // reemplaza el registro entero y se llevaba lo que el taller anotó después
   // (11-11-2026, etapa 2 de Cotizador → Gestión). Un pedido nuevo va igual que antes.
+  // En cada paso la lista de pantalla se toca recién cuando la base lo guardó.
+  _cargaPaso='Producción';
+  const yaEnProd=prodOrders.some(p=>String(p.pedido||'')===numStr);
+  const _mzProd=DB_URL?await saveProdOrder(o):null;
   const existProdIdx=prodOrders.findIndex(p=>String(p.pedido||'')===numStr);
-  if(existProdIdx>=0){
-    var _mzProd=DB_URL?await api('produccion/'+numStr,'PATCH',o):null;
-    prodOrders[existProdIdx]=_mzProd||o;
-  }else{
-    prodOrders.push(o);
-    if(DB_URL)await saveProdOrder(o);
-  }
+  if(existProdIdx>=0)prodOrders[existProdIdx]=yaEnProd?(_mzProd||o):o;
+  else prodOrders.push(o);
   prodOrders.sort((a,b)=>Number(a.pedido||0)-Number(b.pedido||0));
   // 2. SEGUIMIENTO
+  _cargaPaso='Pedidos y avisos';
   if(DB_URL){
     const checks={};CHECKS.forEach(c=>checks[c.id]=false);
     const existSeg=orders.find(x=>String(x.num||'')===numStr);
@@ -30333,6 +30439,7 @@ async function confirmOrder(){
     await poll();
   }
   // 3. FINANZAS
+  _cargaPaso='Finanzas';
   const fin=o._finanzas||{},cli=o._cliente||{};
   // Lo escrito en los campos manda sobre lo leído del pantallazo; de aquí sale
   // tanto Finanzas como el Pixel.
@@ -30346,7 +30453,9 @@ async function confirmOrder(){
   // Cómo pagó: descuento y costos de plataforma cargados en el panel de arriba.
   const canalPago=document.getElementById('pp-canal').value;
   const descPct=_numPrev('pp-desc'),costoMp=_numPrev('pp-mp'),costoShop=_numPrev('pp-shop');
-  const _cv=calcularVenta(vp,ve,vc,descPct,costoMp,costoShop);
+  // Si el pedido ya existía, su instalación anotada en Finanzas sigue siendo parte del total.
+  const _instPrev=_finPrev?(Number(_finPrev.val_instalacion)||0):0;
+  const _cv=calcularVenta(vp,ve,vc,descPct,costoMp,costoShop,_instPrev);
   const total=_cv.total,abono=a1manual||0,saldo=total?total-abono:0,sincom=_cv.sincom,siniva=sincom?_cv.siniva:0;
   // Documento tributario y direcciones (envío y facturación por separado).
   const docTipo=document.getElementById('pp-doc').value;
@@ -30392,10 +30501,11 @@ async function confirmOrder(){
     var _mzFin=DB_URL?await api('finanzas/'+numStr,'PATCH',finData):null;
     finRecords[existFinIdx]=_mzFin||Object.assign({},existFin,finData);
   }else{
-    finRecords.push(finData);
     if(DB_URL)await api('finanzas/'+numStr,'PUT',finData);
+    if(!finRecords.some(r=>String(r.num||'')===numStr))finRecords.push(finData);
   }
   // 4. PIXEL
+  _cargaPaso='Pixel';
   // Una compra hecha EN el sitio ya disparó el pixel de Meta en el navegador
   // del cliente. Subirla también desde acá hace que Meta cuente la misma compra
   // dos veces: infla la atribución y las campañas se optimizan contra un número
@@ -30430,11 +30540,12 @@ async function confirmOrder(){
       var _mzPix=DB_URL?await api('pixel/'+numStr,'PATCH',pixelData):null;
       pixelRecords[existPixelIdx]=_mzPix||pixelData;
     }else{
-      pixelRecords.push(pixelData);
       if(DB_URL)await api('pixel/'+numStr,'PUT',pixelData);
+      pixelRecords.push(pixelData);
     }
   }
   // 5. COSTOS
+  _cargaPaso='Costos';
   const existCostIdx=costRecords.findIndex(r=>String(r.num||'')===numStr);
   // Se guardan también la madera y el canal: sin eso no hay forma de saber qué
   // especie o qué canal de venta deja mejor margen, que es la decisión de
@@ -30445,8 +30556,8 @@ async function confirmOrder(){
     var _mzCost=DB_URL?await api('costos/'+numStr,'PATCH',costData):null;
     costRecords[existCostIdx]=_mzCost||costData;
   }else{
-    costRecords.push(costData);
     if(DB_URL)await api('costos/'+numStr,'PUT',costData);
+    costRecords.push(costData);
   }
   showToast('✓ Pedido #'+numStr+' guardado en todas las secciones');
   // Venta que llegó del Cotizador: queda cargada y apunta a su pedido. Si falla
@@ -30467,7 +30578,7 @@ async function confirmOrder(){
   if(tipoSel==='VENTA'&&(Number(abono)||0)>0)setTimeout(function(){prepararDocumento(numStr);},400);
   else if(o._vpc_id&&_f2Puede())f2Abrir(numStr);   // vino de una cotización: sigue en la ficha del cliente
 }
-function cancelPrev(){prodPending=null;document.getElementById('prev').classList.remove('on');document.getElementById('fi').value='';vpcNotaFicha(null);}
+function cancelPrev(){prodPending=null;_cargaAMedias='';_prevFallo('');document.getElementById('prev').classList.remove('on');document.getElementById('fi').value='';vpcNotaFicha(null);}
 
 // ══ POR CARGAR · DEL COTIZADOR (etapa 2, 11-11-2026, migración 0029) ══
 // Cuando el cliente confirma la ficha de venta en el panel del Cotizador, la
@@ -30995,7 +31106,11 @@ function renderPrevTipo(sel){
 }
 function calcM2(l,a,c){const m=(Number(l)/100)*(Number(a)/100)*Number(c);return isNaN(m)?0:m;}
 function _lineaVaciaProd(o){return{producto:o&&o.tipo==='MUESTRARIO'?'Muestrario':'',cantidad:1,_vacia:true};}
-async function updateProdField(oi,field,val,li){
+// El pedido se busca por su N°, nunca por posición (CLAUDE.md).
+async function updateProdField(num,field,val,li){
+  var oi=_prodIdx(num);if(oi<0){showToast('El pedido '+num+' ya no está en la lista: recarga la página',true);return;}
+  if(field==='pedido'){showToast('El número de un pedido no se cambia: crearía otro pedido.',true);renderProd();return;}
+  var o=prodOrders[oi],numStr=String(o.pedido||''),antes=(o.lineas||[]).length,cambios={};
   if(field==='envio'){
     var limpia=normalizeSemana(val);
     // Si lo que escribieron no se entiende como semana, no se guarda basura:
@@ -31007,13 +31122,13 @@ async function updateProdField(oi,field,val,li){
       limpia=alt||normalizeSemana(prodOrders[oi].envio||'');
     }
     val=limpia;
-    var inpS=document.getElementById('psem-'+oi);if(inpS)inpS.value=val;
+    var inpS=document.getElementById('psem-'+numStr);if(inpS)inpS.value=val;
   }
   if(li!==undefined){
     if(!prodOrders[oi].lineas)prodOrders[oi].lineas=[];
     if(!prodOrders[oi].lineas[li]){var _nl=_lineaVaciaProd(prodOrders[oi]);delete _nl._vacia;prodOrders[oi].lineas[li]=_nl;}
   }
-  if(li===undefined)prodOrders[oi][field]=val;else prodOrders[oi].lineas[li][field]=val;
+  if(li===undefined)o[field]=cambios[field]=val;else o.lineas[li][field]=val;
   // Al cargar el día de envío, la semana se deduce sola: es el lunes de esa
   // semana. Si ya había una distinta se pregunta, porque puede ser a propósito.
   if(field==='dia_envio'&&val){
@@ -31023,18 +31138,26 @@ async function updateProdField(oi,field,val,li){
          'Hoy este pedido figura en "'+semActual+'". ¿Lo paso a la '+semCalc+'?')){
         // Se asigna acá y el guardado del final de esta misma función lo
         // propaga a Seguimiento, Finanzas, Pixel y Costos.
-        prodOrders[oi].envio=semCalc;
-        var inpSem=document.getElementById('psem-'+oi);if(inpSem)inpSem.value=semCalc;
+        o.envio=cambios.envio=semCalc;
+        var inpSem=document.getElementById('psem-'+numStr);if(inpSem)inpSem.value=semCalc;
       }
     }
   }
-  if(['largo','ancho','cantidad'].includes(field)&&li!==undefined){const l=prodOrders[oi].lineas[li];const m2=calcM2(l.largo,l.ancho,l.cantidad);const el=document.getElementById(`pm2-${oi}-${li}`);if(el)el.textContent=m2>0?m2.toFixed(2):'';}
-  const numStr=String(prodOrders[oi].pedido||'');
-  if(DB_URL&&numStr){try{await saveProdOrder(prodOrders[oi]);}catch(e){}}
-  if(['pedido','comprador','apellido','envio'].includes(field)||li===undefined){
-    const o=prodOrders[oi],nStr=String(o.pedido||'');
+  if(['largo','ancho','cantidad'].includes(field)&&li!==undefined){const l=prodOrders[oi].lineas[li];const m2=calcM2(l.largo,l.ancho,l.cantidad);const el=document.getElementById('pm2-'+numStr+'-'+li);if(el)el.textContent=m2>0?m2.toFixed(2):'';}
+  // Va solo el dato que se cambió. Si no se guardó, se avisa y no se sigue con las otras secciones.
+  if(DB_URL&&numStr){
+    try{
+      if(li===undefined)await saveProdOrder(o,cambios);
+      else{
+        var nueva=Object.assign({},o.lineas[li]);
+        await _prodGuardarLineas(o,antes,function(l){if(!l[li])l[li]=nueva;l[li][field]=val;});
+      }
+    }catch(e){_falloGuardado('el pedido '+numStr+' en Producción ('+e.message+')')(e);return;}
+  }
+  if(li===undefined){
+    const nStr=numStr;
     const piezas=(o.lineas||[]).reduce((s,l)=>s+(Number(l.cantidad)||1),0),prod=(o.lineas&&o.lineas[0])?o.lineas[0].producto:'';
-    if(DB_URL){const existSeg=orders.find(x=>String(x.num||'')===nStr);if(existSeg){await api('pedidos/'+nStr,'PATCH',{num:nStr,semana:o.envio||'',nombre:o.comprador||'',apellido:o.apellido||'',producto:prod,piezas});await poll();}}
+    if(DB_URL){const existSeg=orders.find(x=>String(x.num||'')===nStr);if(existSeg){await api('pedidos/'+nStr,'PATCH',{num:nStr,semana:o.envio||'',nombre:o.comprador||'',apellido:o.apellido||'',producto:prod,piezas}).catch(_falloGuardado('Pedidos y avisos del pedido '+nStr));await poll();}}
     const existFinIdx=finRecords.findIndex(r=>String(r.num||'')===nStr);
     if(existFinIdx>=0&&!finLectura){
       // Solo lo que en Finanzas quedó distinto: el resto del registro no se toca.
@@ -31057,26 +31180,29 @@ async function updateProdField(oi,field,val,li){
 // ni m². Esto toca SOLO Producción y las piezas de Seguimiento: el precio del
 // agregado se ajusta aparte en Finanzas, donde se decide qué se cobra.
 function _prodIdx(numStr){return prodOrders.findIndex(function(o){return String(o.pedido||'')===String(numStr);});}
-async function _guardarPiezasProd(o){
+// fn recibe la lista guardada y le hace el cambio (ver _prodGuardarLineas). Devuelve si quedó guardado.
+async function _guardarPiezasProd(o,antes,fn){
   var nStr=String(o.pedido||'');
-  if(!DB_URL||!nStr)return;
-  var g=await api('produccion/'+nStr,'PATCH',o).catch(_falloGuardado('Producción del pedido '+nStr));   // PATCH: no borra lo que esta copia no tiene
-  if(g)Object.assign(o,g);
+  if(!DB_URL||!nStr)return false;
+  try{await _prodGuardarLineas(o,antes,fn);}
+  catch(e){_falloGuardado('las piezas del pedido '+nStr+' ('+e.message+')')(e);return false;}
   var piezas=(o.lineas||[]).reduce(function(s,l){return s+(Number(l.cantidad)||1);},0);
   if(orders.find(function(x){return String(x.num||'')===nStr;}))
     // Por la ruta de campo, que relee el registro y cambia solo 'piezas'.
     await api('pedidos/'+nStr+'/piezas','PUT',piezas).catch(_falloGuardado('Piezas del pedido '+nStr));
+  return true;
 }
 async function addProdLineExist(numStr){
   var oi=_prodIdx(numStr);if(oi<0)return;
   var o=prodOrders[oi];o.lineas=o.lineas||[];
   var base=o.lineas[0]||{};
   // Hereda madera y acabado de la primera pieza: casi siempre el agregado va igual.
-  o.lineas.push({producto:'',cantidad:1,madera:base.madera||'COIHUE',largo:0,ancho:0,canto:'TIPO 1',
-    acabado:base.acabado||'VIT SEMI BRILLO',espesor:4,observaciones:'',fierro:false});
+  var antes=o.lineas.length,pieza={producto:'',cantidad:1,madera:base.madera||'COIHUE',largo:0,ancho:0,canto:'TIPO 1',
+    acabado:base.acabado||'VIT SEMI BRILLO',espesor:4,observaciones:'',fierro:false};
+  o.lineas.push(pieza);
   renderProd();
-  await _guardarPiezasProd(o);
-  showToast('✓ Línea agregada al pedido '+numStr+' — completá producto y medidas. El precio se ajusta en Finanzas.');
+  var copia=Object.assign({},pieza);
+  if(await _guardarPiezasProd(o,antes,function(l){l.push(copia);}))showToast('✓ Línea agregada al pedido '+numStr+' — completá producto y medidas. El precio se ajusta en Finanzas.');
 }
 async function delProdLineExist(numStr,li){
   var oi=_prodIdx(numStr);if(oi<0)return;
@@ -31084,18 +31210,41 @@ async function delProdLineExist(numStr,li){
   if(!o.lineas||o.lineas.length<2)return;   // un pedido sin piezas no existe: para eso está borrar el pedido
   var l=o.lineas[li];if(!l)return;
   if(!confirm('¿Quitar la pieza "'+(l.producto||'(sin nombre)')+'" del pedido '+numStr+'?\n\nNo cambia el total en Finanzas.'))return;
+  var antes=o.lineas.length,huella=function(x){return[x.producto,x.largo,x.ancho,x.cantidad].map(function(v){return String(v==null?'':v);}).join('|');},era=huella(l);
   o.lineas.splice(li,1);
   renderProd();
-  await _guardarPiezasProd(o);
-  showToast('✓ Pieza quitada del pedido '+numStr);
+  if(await _guardarPiezasProd(o,antes,function(ls){
+    if(huella(ls[li])!==era)throw new Error('otro equipo cambió esa pieza; recarga y revisa');
+    ls.splice(li,1);
+  }))showToast('✓ Pieza quitada del pedido '+numStr);
 }
-async function deleteProdOrder(oi){
-  if(!confirm('¿Eliminar este pedido de todas las secciones?'))return;
-  const o=prodOrders[oi],numStr=String(o.pedido||'');
-  if(DB_URL&&numStr){
-    await Promise.all(['produccion','pedidos','finanzas','pixel','costos'].map(col=>api(col+'/'+numStr,'DELETE').catch(_falloGuardado('Borrado en '+col+' del pedido '+numStr))));
-  }
-  prodOrders.splice(oi,1);
+// Boletas y facturas que el pedido tiene vivas, en palabras ('' si no hay ninguna). Mira Finanzas y
+// el registro de documentos de la base. Si no se puede saber, lanza el error.
+async function _docsVivos(numStr){
+  var f=await api('finanzas/'+numStr)||{},t={};
+  var d=await sbGet('gestion_documentos','num=eq.'+encodeURIComponent(numStr)+'&anulada=is.false&select=doc_num,folio');
+  [1,2,3].forEach(function(k){if(f['doc'+k+'_emitida']||f['doc'+k+'_procesando'])t[k]=f['doc'+k+'_num']||'';});
+  (d||[]).forEach(function(x){t[x.doc_num]=t[x.doc_num]||x.folio||'';});
+  return Object.keys(t).map(function(k){return'Doc '+k+(t[k]?' (N° '+t[k]+')':'');}).join(', ');
+}
+// Revisión común antes de borrar (02-01-2027): solo el administrador, nunca con documentos emitidos,
+// y mostrando qué pedido es. Devuelve true si se puede seguir.
+async function _confirmaBorrado(numStr,nombre,donde){
+  if(usuarioRol!=='admin'){showToast('Solo el administrador puede eliminar. No se borró nada.',true);return false;}
+  var docs;
+  try{docs=await _docsVivos(numStr);}
+  catch(e){showToast('No pude revisar si el pedido '+numStr+' tiene boletas. No se borró nada.',true);return false;}
+  if(docs){alert('El pedido N° '+numStr+(nombre?' ('+nombre+')':'')+' tiene documentos emitidos: '+docs+'.\n\nNo se puede eliminar. Si hay que deshacer la venta, primero se anula el documento con su nota de crédito.');return false;}
+  return confirm('¿Eliminar el pedido N° '+numStr+(nombre?' de '+nombre:'')+' '+donde+'?');
+}
+async function deleteProdOrder(num){
+  const numStr=String(num||''),o=prodOrders.find(x=>String(x.pedido||'')===numStr);
+  if(!o||!numStr||!DB_URL)return;
+  if(!(await _confirmaBorrado(numStr,((o.comprador||'')+' '+(o.apellido||'')).trim(),'de todas las secciones')))return;
+  var malas=[];
+  await Promise.all(['produccion','pedidos','finanzas','pixel','costos'].map(col=>api(col+'/'+numStr,'DELETE').catch(e=>{malas.push(col);console.error('Borrado en '+col,e);})));
+  if(malas.length){_falloGuardado('el borrado del pedido '+numStr+' en '+malas.join(', '))(new Error(malas.join(', ')));return;}
+  prodOrders=prodOrders.filter(x=>String(x.pedido||'')!==numStr);
   orders=orders.filter(x=>String(x.num||'')!==numStr);
   finRecords=finRecords.filter(r=>String(r.num||'')!==numStr);
   pixelRecords=pixelRecords.filter(r=>r.order_id!=='WTSP'+numStr);
@@ -31123,25 +31272,25 @@ function _prodGrupo(o){
 function _prodM2(o){return(o.lineas||[]).reduce(function(s,l){return s+calcM2(l.largo,l.ancho,l.cantidad);},0);}
 function _m2Txt(m){return m.toFixed(2).replace('.',',');}
 function _titMay(s){s=String(s||'');return s.charAt(0)+s.slice(1).toLowerCase();}
-function prodCampoEd(numStr,field,val,li){var oi=_prodIdx(numStr);if(oi<0)return;updateProdField(oi,field,val,li);renderProd();}
-function prodEstadoEd(numStr,val){var oi=_prodIdx(numStr);if(oi<0)return;updateProdEstado(oi,val);renderProd();}
-function prodEtqEd(numStr,li,ch){var oi=_prodIdx(numStr);if(oi<0)return;toggleEtiquetaSel(oi,li,ch);}
+function prodCampoEd(numStr,field,val,li){updateProdField(numStr,field,val,li);renderProd();}
+function prodEstadoEd(numStr,val){updateProdEstado(numStr,val);renderProd();}
+function prodEtqEd(numStr,li,ch){toggleEtiquetaSel(numStr,li,ch);}
 // Caja «Comanda del taller» de cada pieza: si ya está en el Doc, y los botones
 // con nombre para bajar la etiqueta, cargarla al Doc o sumarla al lote.
 function _prodComandaCaja(o,l,oi,li,q){
-  var sel=etiquetasSeleccionadas.has(oi+'-'+li);
+  var sel=etiquetasSeleccionadas.has(String(o.pedido||'')+'|'+li);
   return '<div class="zdoc" style="margin-top:10px"><div class="zdoc-h"><b>Comanda del taller</b>'+_cmdBadge(o,l,true)+'</div>'+
     '<div class="zdoc-acc" style="margin-top:10px">'+
-    '<button class="zb" onclick="generarEtiquetaProd('+oi+','+li+')" title="Baja el .docx de esta pieza">'+_zIco('bajar')+'Bajar etiqueta</button>'+
+    '<button class="zb" onclick="generarEtiquetaProd('+q+','+li+')" title="Baja el .docx de esta pieza">'+_zIco('bajar')+'Bajar etiqueta</button>'+
     (COMANDAS_URL?'<button class="zb" onclick="cargarComandaDoc('+q+','+li+')" title="La escribe en el Doc COMANDA PEDIDO, en la pestaña de su semana">'+_zIco('subir')+'Cargar al Doc</button>':'')+
     '<button class="zb lote'+(sel?' on':'')+'" onclick="prodLoteBtn('+q+','+li+',this)">'+_prodLoteTxt(sel)+'</button></div>'+
     '<div class="zcmd-nota">El lote junta varias piezas para bajarlas o cargarlas al Doc de una vez, con los botones de arriba de la página.</div></div>';
 }
 function _prodLoteTxt(sel){var n=etiquetasSeleccionadas.size;return sel?_zIco('lote')+'En el lote ('+n+')':_zIco('caja')+'Agregar al lote';}
 function prodLoteBtn(numStr,li,btn){
-  var oi=_prodIdx(numStr);if(oi<0)return;
-  var sel=!etiquetasSeleccionadas.has(oi+'-'+li);
-  toggleEtiquetaSel(oi,li,sel);
+  if(_prodIdx(numStr)<0)return;
+  var sel=!etiquetasSeleccionadas.has(numStr+'|'+li);
+  toggleEtiquetaSel(numStr,li,sel);
   // El conteo cambia en todos los botones del lote que estén a la vista.
   document.querySelectorAll('#page-prod .zb.lote.on').forEach(function(b){b.innerHTML=_prodLoteTxt(true);});
   btn.classList.toggle('on',sel);btn.innerHTML=_prodLoteTxt(sel);
@@ -31212,7 +31361,7 @@ function _prodFicha(o){
   });
   h+='<div class="fe-acc"><button class="btn-ghost" onclick="addProdLineExist('+q+')">+ Agregar pieza</button>'+
     (_stkPuede()?'<button class="btn-ghost" onclick="abrirEnvioStarken('+q+')">🚚 Enviar con Starken</button>':'')+
-    '<button class="btn-ghost" style="color:var(--red);margin-left:auto" onclick="deleteProdOrder(_prodIdx('+q+'))">🗑 Eliminar pedido</button></div></div>';
+    '<button class="btn-ghost" style="color:var(--red);margin-left:auto" onclick="deleteProdOrder('+q+')">🗑 Eliminar pedido</button></div></div>';
   return h;
 }
 function renderProdEditorial(list){
@@ -31286,30 +31435,32 @@ function renderProd(){
       const iF=`onfocus="this.style.borderBottomColor='var(--wood-light)';this.style.background='#fff'" onblur="this.style.borderBottomColor='transparent';this.style.background='${rowBg}'"`;
       const estadoOpts=PROD_ESTADOS.map(function(e){return'<option'+(e===(o.estado||'En taller')?' selected':'')+'>'+e+'</option>';}).join('');
       const estColor=o.estado==='Listo'?'var(--green)':o.estado==='Entregado'?'var(--text-3)':'var(--amber)';
-      const estadoSel=isFirst?'<select style="'+inS+'width:100%;margin-top:3px;font-size:10px;color:'+estColor+'" onchange="updateProdEstado('+oi+',this.value)">'+estadoOpts+'</select>':'';
+      const _q="'"+esc(String(o.pedido||''))+"'";   // los botones van por N° de pedido, no por posición
+      const estadoSel=isFirst?'<select style="'+inS+'width:100%;margin-top:3px;font-size:10px;color:'+estColor+'" onchange="updateProdEstado('+_q+',this.value)">'+estadoOpts+'</select>':'';
       const dias=isFirst?diasEnTaller(o):null;
       const diasBadge=isFirst&&dias!==null?'<div style="font-size:10px;margin-top:2px;font-weight:600;color:'+(dias>14?'var(--red)':dias>7?'var(--amber)':'var(--green-text)')+'">'+dias+'d en taller</div>':'';
       const _fo='onfocus="this.style.borderBottomColor=\'var(--wood-light)\';this.style.background=\'#fff\'" onblur="this.style.borderBottomColor=\'transparent\';this.style.background=\''+rowBg+'\'"';
       // Las cubiertas de mesa son a medida: no todas llevan base de fierro,
       // así que el check vive por línea en vez de aplicarse automático.
       const fierroCell=categoriaProducto(l.producto)==='Cubierta mesa'
-        ?'<input type="checkbox" title="Lleva base de fierro" style="cursor:pointer" '+(l.fierro?'checked ':'')+'onchange="updateProdField('+oi+',\'fierro\',this.checked,'+li+')">'
+        ?'<input type="checkbox" title="Lleva base de fierro" style="cursor:pointer" '+(l.fierro?'checked ':'')+'onchange="updateProdField('+_q+',\'fierro\',this.checked,'+li+')">'
         :'';
-      const pedidoContent=isFirst?'<input style="'+inS+'font-family:\'DM Serif Display\',serif;font-size:15px;color:var(--wood);width:70px" value="'+(o.pedido||'')+'" '+_fo+' onchange="updateProdField('+oi+',\'pedido\',this.value)">'+estadoSel+
+      // El N° se muestra, no se edita: cambiarlo crearía otro pedido.
+      const pedidoContent=isFirst?'<div style="font-family:\'DM Serif Display\',serif;font-size:15px;color:var(--wood);width:70px">'+esc(String(o.pedido||''))+'</div>'+estadoSel+
         '<button class="btn-ghost" style="padding:1px 6px;font-size:10px;margin-top:3px" onclick="addProdLineExist(\''+String(o.pedido||'')+'\')" title="Agregar una pieza a este pedido">+ línea</button>'+
         (_stkPuede()?'<button class="btn-ghost" style="padding:1px 6px;font-size:10px;margin-top:3px;margin-left:3px" onclick="abrirEnvioStarken(\''+esc(String(o.pedido||''))+'\')" title="Enviar con Starken">🚚</button>':''):'';
       const quitarLinea=(o.lineas||[]).length>1?'<button class="btn-ghost" style="padding:3px 6px;font-size:11px;margin-left:2px" onclick="delProdLineExist(\''+String(o.pedido||'')+'\','+li+')" title="Quitar esta pieza del pedido">✕</button>':'';
-      const etqCell=l._vacia?'':'<input type="checkbox" class="etq-check" style="margin-right:4px;cursor:pointer;vertical-align:middle" onchange="toggleEtiquetaSel('+oi+','+li+',this.checked)"><button class="btn-ghost" style="padding:3px 7px;font-size:11px" onclick="generarEtiquetaProd('+oi+','+li+')" title="Generar etiqueta individual">📄</button>'+(COMANDAS_URL?'<button class="btn-ghost" style="padding:3px 7px;font-size:11px;margin-left:2px" onclick="cargarComandaDoc(\''+esc(String(o.pedido||''))+'\','+li+')" title="Cargar al Doc COMANDA PEDIDO">📝</button>':'')+_cmdBadge(o,l);
-      const envioContent=isFirst?'<input id="psem-'+oi+'" style="'+inS+'font-size:11px;width:110px" value="'+esc(normalizeSemana(o.envio)||'')+'" '+_fo+' onchange="updateProdField('+oi+',\'envio\',this.value)">'+diasBadge:'';
-      return`<tr style="background:${rowBg}" class="${isFirst?'group-first':''}"><td style="background:${rowBg}">${pedidoContent}</td><td style="background:${rowBg}">${envioContent}</td><td style="background:${rowBg}">${isFirst?`<input style="${inS}font-weight:600;color:var(--wood);width:115px" value="${esc(o.comprador)}" ${iF} onchange="updateProdField(${oi},'comprador',this.value)"><input style="${inS}width:115px;font-size:11px;margin-top:2px" value="${esc(o.apellido)}" ${iF} onchange="updateProdField(${oi},'apellido',this.value)">`:''}</td><td style="background:${rowBg}"><input style="${inS}min-width:120px" value="${esc(l.producto)}" ${iF} onchange="updateProdField(${oi},'producto',this.value,${li})"></td><td style="background:${rowBg}"><input type="number" style="${inS}width:45px;text-align:center" value="${l.cantidad||1}" ${iF} onchange="updateProdField(${oi},'cantidad',Number(this.value),${li})"></td><td style="background:${rowBg};min-width:125px"><select style="${inS}min-width:115px" onchange="updateProdField(${oi},'madera',this.value,${li})">${mOptsS}</select></td><td style="background:${rowBg}"><input type="number" style="${inS}width:55px;font-weight:700" value="${l.largo||''}" ${iF} onchange="updateProdField(${oi},'largo',this.value,${li})"></td><td style="background:${rowBg}"><input type="number" style="${inS}width:55px;font-weight:700" value="${l.ancho||''}" ${iF} onchange="updateProdField(${oi},'ancho',this.value,${li})"></td><td style="background:${rowBg}"><select style="${inS}width:80px" onchange="updateProdField(${oi},'canto',this.value,${li})">${cOptsS}</select></td><td style="background:${rowBg}"><select style="${inS}width:130px" onchange="updateProdField(${oi},'acabado',this.value,${li})">${aOptsS}</select></td><td style="background:${rowBg}"><input type="number" step="0.5" style="${inS}width:50px;text-align:center" value="${l.espesor||4}" ${iF} onchange="updateProdField(${oi},'espesor',this.value,${li})"></td><td style="background:${rowBg};text-align:center">${fierroCell}</td><td style="background:${rowBg}"><input style="${inS}min-width:150px" value="${esc(l.observaciones)}" ${iF} onchange="updateProdField(${oi},'observaciones',this.value,${li})"></td><td id="pm2-${oi}-${li}" style="background:${rowBg};font-family:'DM Serif Display',serif;font-size:12px;color:var(--text-muted);white-space:nowrap">${m2>0?m2.toFixed(2):''}</td><td style="background:${rowBg};text-align:center;vertical-align:middle;white-space:nowrap">${etqCell}${quitarLinea}</td>${isFirst?`<td rowspan="${_lineas.length}" style="background:${rowBg};vertical-align:middle"><button class="btn-del-row" onclick="deleteProdOrder(${oi})" title="Eliminar pedido">🗑</button></td>`:''}</tr>`;
+      const etqCell=l._vacia?'':'<input type="checkbox" class="etq-check" style="margin-right:4px;cursor:pointer;vertical-align:middle" '+(etiquetasSeleccionadas.has(String(o.pedido||'')+'|'+li)?'checked ':'')+'onchange="toggleEtiquetaSel('+_q+','+li+',this.checked)"><button class="btn-ghost" style="padding:3px 7px;font-size:11px" onclick="generarEtiquetaProd('+_q+','+li+')" title="Generar etiqueta individual">📄</button>'+(COMANDAS_URL?'<button class="btn-ghost" style="padding:3px 7px;font-size:11px;margin-left:2px" onclick="cargarComandaDoc(\''+esc(String(o.pedido||''))+'\','+li+')" title="Cargar al Doc COMANDA PEDIDO">📝</button>':'')+_cmdBadge(o,l);
+      const envioContent=isFirst?'<input id="psem-'+esc(String(o.pedido||''))+'" style="'+inS+'font-size:11px;width:110px" value="'+esc(normalizeSemana(o.envio)||'')+'" '+_fo+' onchange="updateProdField('+_q+',\'envio\',this.value)">'+diasBadge:'';
+      return`<tr style="background:${rowBg}" class="${isFirst?'group-first':''}"><td style="background:${rowBg}">${pedidoContent}</td><td style="background:${rowBg}">${envioContent}</td><td style="background:${rowBg}">${isFirst?`<input style="${inS}font-weight:600;color:var(--wood);width:115px" value="${esc(o.comprador)}" ${iF} onchange="updateProdField(${_q},'comprador',this.value)"><input style="${inS}width:115px;font-size:11px;margin-top:2px" value="${esc(o.apellido)}" ${iF} onchange="updateProdField(${_q},'apellido',this.value)">`:''}</td><td style="background:${rowBg}"><input style="${inS}min-width:120px" value="${esc(l.producto)}" ${iF} onchange="updateProdField(${_q},'producto',this.value,${li})"></td><td style="background:${rowBg}"><input type="number" style="${inS}width:45px;text-align:center" value="${l.cantidad||1}" ${iF} onchange="updateProdField(${_q},'cantidad',Number(this.value),${li})"></td><td style="background:${rowBg};min-width:125px"><select style="${inS}min-width:115px" onchange="updateProdField(${_q},'madera',this.value,${li})">${mOptsS}</select></td><td style="background:${rowBg}"><input type="number" style="${inS}width:55px;font-weight:700" value="${l.largo||''}" ${iF} onchange="updateProdField(${_q},'largo',this.value,${li})"></td><td style="background:${rowBg}"><input type="number" style="${inS}width:55px;font-weight:700" value="${l.ancho||''}" ${iF} onchange="updateProdField(${_q},'ancho',this.value,${li})"></td><td style="background:${rowBg}"><select style="${inS}width:80px" onchange="updateProdField(${_q},'canto',this.value,${li})">${cOptsS}</select></td><td style="background:${rowBg}"><select style="${inS}width:130px" onchange="updateProdField(${_q},'acabado',this.value,${li})">${aOptsS}</select></td><td style="background:${rowBg}"><input type="number" step="0.5" style="${inS}width:50px;text-align:center" value="${l.espesor||4}" ${iF} onchange="updateProdField(${_q},'espesor',this.value,${li})"></td><td style="background:${rowBg};text-align:center">${fierroCell}</td><td style="background:${rowBg}"><input style="${inS}min-width:150px" value="${esc(l.observaciones)}" ${iF} onchange="updateProdField(${_q},'observaciones',this.value,${li})"></td><td id="pm2-${esc(String(o.pedido||''))}-${li}" style="background:${rowBg};font-family:'DM Serif Display',serif;font-size:12px;color:var(--text-muted);white-space:nowrap">${m2>0?m2.toFixed(2):''}</td><td style="background:${rowBg};text-align:center;vertical-align:middle;white-space:nowrap">${etqCell}${quitarLinea}</td>${isFirst?`<td rowspan="${_lineas.length}" style="background:${rowBg};vertical-align:middle"><button class="btn-del-row" onclick="deleteProdOrder(${_q})" title="Eliminar pedido">🗑</button></td>`:''}</tr>`;
     }).join('');
   }).join('');
 }
 const PROD_ESTADOS=['En taller','Listo','Entregado'];
 // Solo el estado y con PATCH: el PUT de la copia local borraba lo que otro equipo había guardado
 // (N° de OF). Si no se guarda, la pantalla vuelve al estado anterior y avisa. Devuelve si quedó guardado.
-async function updateProdEstado(oi,val){
-  var o=prodOrders[oi];if(!o||!DB_URL)return false;
+async function updateProdEstado(num,val){
+  var o=prodOrders[_prodIdx(num)];if(!o||!DB_URL)return false;
   var n=String(o.pedido||''),antes=o.estado;
   o.estado=val;
   try{await api('produccion/'+n,'PATCH',{estado:val});return true;}
@@ -31322,7 +31473,7 @@ async function updateProdEstado(oi,val){
   }
 }
 // El ✓ sale recién cuando quedó guardado.
-function _prodEstadoOk(oi,numStr,val){updateProdEstado(oi,val).then(function(ok){if(ok)showToast('✓ #'+numStr+': '+val);});}
+function _prodEstadoOk(oi,numStr,val){updateProdEstado(numStr,val).then(function(ok){if(ok)showToast('✓ #'+numStr+': '+val);});}
 function diasEnTaller(o){var fc=o.fecha_creacion||o.fecha||'';if(!fc)return null;var d;var p=fc.split('/');if(p.length===3)d=new Date(p[2]+'-'+p[1]+'-'+p[0]);else d=new Date(fc);if(isNaN(d.getTime()))return null;return Math.floor((Date.now()-d.getTime())/(1000*60*60*24));}
 // ── ENVÍO CON STARKEN (solo admin, 24-10-2026) ─────────────────────────────
 // Botón 🚚 de Producción: arma la orden de flete con los datos de la venta
@@ -32274,7 +32425,7 @@ function calcularVenta(vp,env,com,descPct,costoMp,costoShop,inst){
   var costos=(costoMp||0)+(costoShop||0);
   return{descMonto:descMonto,total:total,costos:costos,neto:total-costos,
          abono:Math.round(total*0.7),saldo:total-Math.round(total*0.7),
-         sincom:vp+env,siniva:Math.round((vp+env)/1.19)};
+         sincom:vp-descMonto+env,siniva:Math.round((vp-descMonto+env)/1.19)};   // con el descuento restado: es lo que pagó el cliente (02-01-2027)
 }
 // Al elegir la forma de pago se proponen descuento y comisiones; todo queda editable.
 function aplicarCanalPago(){
@@ -32338,8 +32489,11 @@ function _doc3Requerido(r){
   var a3=Number(r.abono3)||0;
   if(!a3)return false;
   if(r.doc2_emitida){
-    var m2=Number(r.doc2_monto)||0;
-    if(!m2||m2>=(Number(r.abono2)||0)+a3)return false;
+    var v2=r.doc2_monto,m2=Number(v2)||0,m1=Number(r.doc1_monto)||0;
+    if(v2===undefined||v2===null||v2==='')return false;
+    // Un 0 escrito al marcarlo a mano = iba incluido en el doc 1: el 3 falta solo si el 1 no alcanzó.
+    if(!m2)return m1>0&&m1+2<(Number(r.abono1)||0)+(Number(r.abono2)||0)+a3;
+    if(m2>=(Number(r.abono2)||0)+a3)return false;
   }
   return true;
 }
@@ -32357,6 +32511,17 @@ function _abonosPorConfirmar(r){
   return _f2DocsPend(r).filter(function(k){return(Number(r['abono'+k])||0)>0&&!r['fecha_abono'+k]&&!r['doc'+k+'_procesando'];});
 }
 // Compara el monto del documento con el pago anotado. c: ok, am (no calza), ro (sin pago).
+// Cuánto pasaría del total del pedido lo emitido, contando este documento (02-01-2027). Dos boletas
+// que calzan cada una con su pago pueden sumar más que la venta. 0 = no se pasa, o no hay total.
+function _avisoExceso(r,dn,monto){
+  var total=Number(r.total)||0,s=Number(monto)||0;if(!total)return'';
+  [1,2,3].forEach(function(k){
+    if(k===Number(dn)||!(r['doc'+k+'_emitida']||r['doc'+k+'_procesando']))return;
+    var m=r['doc'+k+'_monto'];
+    s+=(m===undefined||m===null||m==='')?(Number(r['abono'+k])||0):(Number(m)||0);
+  });
+  return s-total>2?'Con este, los documentos suman '+fmtCLP(s)+' y el pedido vale '+fmtCLP(total)+': '+fmtCLP(s-total)+' de más.':'';
+}
 function _avisoPagoDoc(r,dn,monto){
   var p=_pagoDoc(r,dn),pac=Number(r.abono_pactado)||0,dif=Math.round(monto-p.monto);
   if(!p.ok)return{c:'ro',pago:p,t:'No hay un pago anotado',
@@ -32603,7 +32768,8 @@ function _pdPago(numStr,dn,anotar){
   var r=finRecords.find(function(x){return String(x.num||'')===numStr;}),caja=document.getElementById('pd-pago'),inp=document.getElementById('pd-monto');
   if(!r||!caja||!inp)return;
   var monto=Number(inp.value)||0,a=_avisoPagoDoc(r,dn,monto),q="('"+numStr+"',"+dn,h;
-  h='<div class="pg-av '+a.c+'"><b>'+a.t+'</b>'+a.s+'</div>';
+  var ex=_avisoExceso(r,dn,monto);
+  h='<div class="pg-av '+a.c+'"><b>'+a.t+'</b>'+a.s+'</div>'+(ex?'<div class="pg-av ro"><b>Supera el total del pedido</b>'+ex+'</div>':'');
   if(anotar)h+='<div class="pg-dos"><label>Monto que entró<input type="number" inputmode="numeric" id="pd-pg-monto" value="'+(a.pago.monto||monto||'')+'"></label>'+
     '<label>Fecha del pago<input type="date" id="pd-pg-fecha" max="'+_isoLocal(new Date())+'"></label></div>';
   caja.innerHTML=h;
@@ -32801,11 +32967,10 @@ async function toggleFinDoc(numStr,docNum,pre){
   var productoDoc=((pre&&pre.producto)||r.producto||'Producto');
   // El monto FACTURADO se guarda aparte del monto COBRADO: son cosas distintas
   // y antes emitir pisaba el abono, borrando el registro de lo que entró.
-  r['doc'+docNum+'_monto']=monto;_finMarca(numStr,['doc'+docNum+'_monto']);
-  finSave(numStr);renderFin();
+  // Se anota recién después de confirmar, junto con la marca de «Procesando».
   // Se compara con lo recién leído del servidor, por cualquier camino que se llegue.
-  var avPago=_esVentaWeb(servidor)?{c:'ok'}:_avisoPagoDoc(servidor,docNum,monto);
-  if(!confirm((avPago.c==='ok'?'':'⚠️ '+avPago.t.toUpperCase()+'\n'+(avPago.c==='ro'?'El abono '+docNum+' no tiene un pago con fecha.':avPago.s)+'\n\n')+'Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+'), a nombre de '+(nombreDoc||'(sin nombre)')+'.\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
+  var avPago=_esVentaWeb(servidor)?{c:'ok'}:_avisoPagoDoc(servidor,docNum,monto),avMas=_avisoExceso(servidor,docNum,monto);
+  if(!confirm((avMas?'⚠️ SUPERA EL TOTAL DEL PEDIDO\n'+avMas+'\n\n':'')+(avPago.c==='ok'?'':'⚠️ '+avPago.t.toUpperCase()+'\n'+(avPago.c==='ro'?'El abono '+docNum+' no tiene un pago con fecha.':avPago.s)+'\n\n')+'Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+'), a nombre de '+(nombreDoc||'(sin nombre)')+'.\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
   // La función de Wasabil solo emite para una sesión de administrador. Se asegura
   // ACÁ, antes de marcar nada: si el token está por vencer se renueva, y si no se
   // puede, la emisión se corta sin dejar "Procesando" ni candado puestos.
@@ -32817,7 +32982,8 @@ async function toggleFinDoc(numStr,docNum,pre){
   // Marca de intento: si el navegador muere entre el fetch y el guardado, esto
   // ya quedó escrito y el próximo intento encuentra el candado puesto.
   // El uuid de un intento anterior (fallido o anulado) no es el de este documento.
-  r[procKey]=true;r['doc'+docNum+'_uuid']='';await _guardarFinanzasFirme(numStr,r,docNum);
+  var montoAntes=r['doc'+docNum+'_monto'];
+  r[procKey]=true;r['doc'+docNum+'_uuid']='';r['doc'+docNum+'_monto']=monto;await _guardarFinanzasFirme(numStr,r,docNum);
   // ── El candado de verdad ────────────────────────────────────────────────
   // La fila de gestion_documentos se toma ANTES de llamar a Wasabil. El índice
   // único (num, doc_num) where not anulada vive en Postgres, así que no depende
@@ -32827,6 +32993,7 @@ async function toggleFinDoc(numStr,docNum,pre){
   var docRowId=await _tomarCandadoDocumento(numStr,docNum,{
     tipo:tipo,detalle:detalle,producto:productoDoc,monto:monto,
     cliente:nombreCliente.trim(),rut:r.rut||null,email:r.email||null});
+  if(docRowId==='DUPLICADO'||docRowId===null)r['doc'+docNum+'_monto']=montoAntes===undefined?null:montoAntes;
   if(docRowId==='DUPLICADO'){
     r[procKey]=false;await _guardarFinanzasFirme(numStr,r,docNum);
     delete finEmitiendo[emKey];renderFin();
@@ -32920,8 +33087,15 @@ async function marcarFinDocManual(numStr,docNum){
   var emitidaKey='doc'+docNum+'_emitida',numKey='doc'+docNum+'_num';
   var folio=prompt('Marcar el Doc '+docNum+' del pedido '+numStr+' como YA EMITIDO, sin llamar a Wasabil (para cuando ya se emitió afuera, o un solo documento cubrió abono+saldo).\n\nN° de boleta/factura (dejalo vacío si no aplica):',r[numKey]||'');
   if(folio===null)return;
-  if(!confirm('¿Confirmás marcar el Doc '+docNum+' como emitido? Esto NO crea ni modifica nada en Wasabil, solo corrige el estado acá para poder marcar el pedido como Listo.'))return;
-  r[emitidaKey]=true;r[numKey]=folio;_finMarca(numStr,[emitidaKey,numKey]);
+  // Sin el monto no se sabe si el documento cubrió también el pago siguiente (02-01-2027).
+  var montoKey='doc'+docNum+'_monto',ya=r[montoKey],mTxt=prompt('¿Por cuánto salió ese documento?\n\nEscribe 0 si este pago ya iba incluido en otro documento del pedido.',
+    String(ya===undefined||ya===null||ya===''?Math.round(_montoSugeridoDoc(r,docNum)||0):ya));
+  if(mTxt===null)return;
+  mTxt=mTxt.replace(/[^\d]/g,'');
+  if(!mTxt){showToast('Falta el monto: no se marcó nada.',true);return;}
+  var monto=Number(mTxt);
+  if(!confirm('¿Confirmás marcar el Doc '+docNum+' como emitido por '+fmtCLP(monto)+(monto?'':' (incluido en otro documento)')+'? Esto NO crea ni modifica nada en Wasabil, solo corrige el estado acá para poder marcar el pedido como Listo.'))return;
+  r[emitidaKey]=true;r[numKey]=folio;r[montoKey]=monto;_finMarca(numStr,[emitidaKey,numKey,montoKey]);
   finSave(numStr);renderFin();
   showToast('✓ Doc '+docNum+' marcado como emitido manualmente');
 }
@@ -32993,7 +33167,7 @@ async function verificarFinDoc(numStr,docNum){
   if(res.estado==='emitido')showToast('✓ Confirmado — folio '+(res.data.folio||'?'));
   else if(res.estado==='cola')showToast('⏳ Sigue Procesando, probá de nuevo en un rato');
   else if(res.estado==='red')showToast('✗ Error de conexión: '+res.error);
-  else if(res.estado==='fallido')showToast('✗ '+((res.data&&(res.data.error||res.data.display_error))||'Fallido'));
+  else if(res.estado==='fallido')showToast('✗ '+((res.data&&(res.data.error||res.data.display_error))||'El documento terminó sin emitirse')+'. Ya puedes emitirlo de nuevo.');
 }
 // Consulta a Wasabil cómo quedó un documento que salió "en cola". Es la acción
 // 'check' de la Edge Function: solo LEE el estado (y sube el PDF a Drive si ya
@@ -33020,6 +33194,9 @@ async function _consultarEstadoDoc(numStr,docNum){
     // existe en el SII volvería a verse como pendiente.
     if(!resp.ok)throw new Error((resp.status===401||resp.status===403)?'la sesión no fue aceptada como administrador':('la función respondió '+resp.status));
     var data=await resp.json();
+    // Solo un 4 dice «terminó sin emitirse». Cualquier otra respuesta que no sea un éxito no
+    // alcanza para darlo por fallido: sigue en Procesando.
+    if(!data||(!data.success&&data.status_id!==4))data=Object.assign({},data,{status_id:2});
     _aplicarResultadoWasabil(r,docNum,data);
     var ok=await _guardarFinanzasFirme(numStr,r,docNum);
     if(!ok)_falloGuardado('Finanzas del pedido '+numStr)(new Error('no se pudo guardar'));
@@ -33030,7 +33207,13 @@ async function _consultarEstadoDoc(numStr,docNum){
       out={estado:'emitido',data:data};
     }
     else if(data&&data.status_id===2)out={estado:'cola',data:data};
-    else out={estado:'fallido',data:data};
+    else{
+      // Terminó sin emitirse: se suelta también el candado de la base, si es el de este mismo
+      // documento. Sin esto el pedido se veía pendiente y no dejaba emitir nunca más (02-01-2027).
+      var fc=await sbGet('gestion_documentos','num=eq.'+encodeURIComponent(numStr)+'&doc_num=eq.'+docNum+'&anulada=is.false&select=id,uuid,folio&limit=1');
+      if(fc[0]&&!fc[0].folio&&(!fc[0].uuid||fc[0].uuid===uuid))await _soltarCandadoDocumento(fc[0].id);
+      out={estado:'fallido',data:data};
+    }
   }catch(e){
     out={estado:'red',error:e.message};
   }
@@ -33487,13 +33670,22 @@ function ciclarTipoFin(numStr){
   if(o)o.tipo=next;
   _pixelTipo(String(numStr),next);
   if(DB_URL){
-    _finGuardarCampos(numStr,{tipo:next},{local:r}).catch(function(){showToast('✗ No se pudo guardar',true);});
-    if(o)saveProdOrder(o).catch(function(){});
+    Promise.all([_finGuardarCampos(numStr,{tipo:next},{local:r}),o?saveProdOrder(o,{tipo:next}):null])
+      .then(function(){showToast('✓ '+numStr+' quedó como '+lbl);},_falloGuardado('el tipo del pedido '+numStr));
   }
   renderFin();if(_paraALaVista())renderDash();
-  showToast('✓ '+numStr+' quedó como '+lbl);
 }
-function deleteFinRecord_inline(numStr){if(!confirm('¿Eliminar este registro?'))return;var idx=finRecords.findIndex(function(x){return String(x.num||'')===String(numStr);});if(idx>=0)finRecords.splice(idx,1);if(DB_URL&&numStr)api('finanzas/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Finanzas del pedido '+numStr));renderFin();showToast('✓ Eliminado');}
+// Devuelve si quedó borrado. Lo usan la lista de Finanzas y la ventana de editar.
+async function deleteFinRecord_inline(numStr){
+  numStr=String(numStr||'');
+  var r=finRecords.find(function(x){return String(x.num||'')===numStr;});if(!r||!numStr||!DB_URL)return false;
+  if(!(await _confirmaBorrado(numStr,((r.nombre||'')+' '+(r.apellido||'')).trim(),'de Finanzas, con sus pagos')))return false;
+  try{await api('finanzas/'+numStr,'DELETE');}
+  catch(e){_falloGuardado('el borrado de Finanzas del pedido '+numStr)(e);return false;}
+  finRecords=finRecords.filter(function(x){return String(x.num||'')!==numStr;});
+  renderFin();showToast('✓ Pedido '+numStr+' eliminado de Finanzas');
+  return true;
+}
 // recalcFin() se eliminó el 21 ago 2026: estaba muerta (nadie la llamaba) pero
 // escribía abono_monto = total × 0,7, un abono inventado del 70%. Es el mismo
 // "abono1 fantasma" que infló los números y que la auditoría CEO hizo corregir.
@@ -33573,7 +33765,7 @@ async function saveFinRecord(){
   }else if(DB_URL)await api('finanzas/'+numStr,'PUT',record);
   renderFin();closeFinModal();showToast('✓ Registro guardado');
 }
-function deleteFinRecord(){if(editingFinIdx===null)return;if(!confirm('¿Eliminar?'))return;const numStr=String(finRecords[editingFinIdx].num||'');finRecords.splice(editingFinIdx,1);if(DB_URL&&numStr)api('finanzas/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Finanzas del pedido '+numStr));renderFin();closeFinModal();showToast('✓ Eliminado');}
+async function deleteFinRecord(){if(editingFinIdx===null||!finRecords[editingFinIdx])return;if(await deleteFinRecord_inline(finRecords[editingFinIdx].num))closeFinModal();}
 document.getElementById('modal-fin-bg').addEventListener('click',e=>{if(e.target===document.getElementById('modal-fin-bg'))closeFinModal();});
 function exportFinCSV(){
   var toExport=getFilteredFin();if(!toExport.length){showToast('No hay registros');return;}
@@ -33686,16 +33878,19 @@ function _pxEstado(r){
 }
 function getFilteredPixel(){var q=(document.getElementById('pixel-search').value||'').toLowerCase().trim();var list=pixelRecords.slice();list=list.filter(function(r){return enPeriodo('pixel',r);});if(pixelFilter==='subida')list=list.filter(r=>r.status==='subida');if(pixelFilter==='nosubida')list=list.filter(r=>_pxEstado(r)==='nosubida');if(pixelFilter==='noklav')list=list.filter(r=>r.status==='noklav');if(q)list=list.filter(r=>(r.email||'').toLowerCase().includes(q)||(r.fn||'').toLowerCase().includes(q)||(r.ln||'').toLowerCase().includes(q)||(r.order_id||'').toLowerCase().includes(q));return list;}
 function setPixelFilter(f,btn){pixelFilter=f;document.querySelectorAll('#page-pixel .filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderPixel();}
-function changePixelStatus(idx,val){pixelRecords[idx].status=val;var numStr=String(pixelRecords[idx].order_id||'').replace(/^WTSP/,'');if(DB_URL&&numStr)api('pixel/'+numStr,'PUT',pixelRecords[idx]).catch(_falloGuardado('Pixel del pedido '+numStr));renderPixel();showToast('✓ Estado actualizado');}
+// El registro se busca por su N° de orden, nunca por posición (CLAUDE.md).
+function _pxIdx(oid){var i=pixelRecords.findIndex(function(r){return String(r.order_id||'')===String(oid);});if(i<0)showToast('Ese registro ya no está en la lista: recarga la página',true);return i;}
+function changePixelStatus(oid,val){var idx=_pxIdx(oid);if(idx<0)return;pixelRecords[idx].status=val;var numStr=String(pixelRecords[idx].order_id||'').replace(/^WTSP/,'');if(DB_URL&&numStr)api('pixel/'+numStr,'PUT',pixelRecords[idx]).catch(_falloGuardado('Pixel del pedido '+numStr));renderPixel();showToast('✓ Estado actualizado');}
 function renderPixel(){
   renderPixelStats();renderMonthBar('pixel-month-bar',pixelRecords,pixelMonthFilter,'setPixelMonth',function(r){return extractMonthFromDate(r.fecha);},'pixel');
   var list=getFilteredPixel(),tbody=document.getElementById('pixel-tbody'),empty=document.getElementById('pixel-empty');
   if(!list.length){tbody.innerHTML='';empty.style.display='block';return;}empty.style.display='none';
-  tbody.innerHTML=list.map(r=>{const idx=pixelRecords.indexOf(r);const _st=_pxEstado(r);const rowCls=_st==='subida'?'px-subida':_st==='noklav'?'px-noklav':(_st==='noventa'||_st==='opuesto')?'px-noventa':'px-nosubida';return`<tr><td class="${rowCls}" style="font-size:11px">${r.email||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.phone||'—'}</td><td class="${rowCls}">${r.fn||'—'}</td><td class="${rowCls}">${r.ln||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.ct||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.st||'—'}</td><td class="${rowCls}">CL</td><td class="${rowCls}" style="font-family:'DM Serif Display',serif;color:var(--wood)">${r.order_id||'—'}</td><td class="${rowCls}" style="font-size:11px">${eventTimeChile(r.event_time)||'—'}</td><td class="${rowCls}">${r.value||'—'}</td><td class="${rowCls}">CLP</td><td class="${rowCls}"><select class="status-sel" onchange="changePixelStatus(${idx},this.value)"><option value="nosubida"${_st==='nosubida'?' selected':''}>No subida</option><option value="subida"${_st==='subida'?' selected':''}>Subida</option><option value="noklav"${_st==='noklav'?' selected':''}>No Klaviyo</option><option value="noventa"${_st==='noventa'?' selected':''}>No es venta</option><option value="opuesto"${_st==='opuesto'?' selected':''}>Se opuso (no compartir)</option></select></td><td class="${rowCls}" style="display:flex;gap:4px;align-items:center"><button class="btn-edit" onclick="openPixelModal(${idx})">Editar</button><button class="btn-del" style="padding:4px 8px;font-size:11px;margin:0" onclick="deletePixelRecord_inline(${idx})">🗑</button></td></tr>`;}).join('');
+  tbody.innerHTML=list.map(r=>{const _oid="'"+esc(String(r.order_id||''))+"'";const _st=_pxEstado(r);const rowCls=_st==='subida'?'px-subida':_st==='noklav'?'px-noklav':(_st==='noventa'||_st==='opuesto')?'px-noventa':'px-nosubida';return`<tr><td class="${rowCls}" style="font-size:11px">${r.email||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.phone||'—'}</td><td class="${rowCls}">${r.fn||'—'}</td><td class="${rowCls}">${r.ln||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.ct||'—'}</td><td class="${rowCls}" style="font-size:11px">${r.st||'—'}</td><td class="${rowCls}">CL</td><td class="${rowCls}" style="font-family:'DM Serif Display',serif;color:var(--wood)">${r.order_id||'—'}</td><td class="${rowCls}" style="font-size:11px">${eventTimeChile(r.event_time)||'—'}</td><td class="${rowCls}">${r.value||'—'}</td><td class="${rowCls}">CLP</td><td class="${rowCls}"><select class="status-sel" onchange="changePixelStatus(${_oid},this.value)"><option value="nosubida"${_st==='nosubida'?' selected':''}>No subida</option><option value="subida"${_st==='subida'?' selected':''}>Subida</option><option value="noklav"${_st==='noklav'?' selected':''}>No Klaviyo</option><option value="noventa"${_st==='noventa'?' selected':''}>No es venta</option><option value="opuesto"${_st==='opuesto'?' selected':''}>Se opuso (no compartir)</option></select></td><td class="${rowCls}" style="display:flex;gap:4px;align-items:center"><button class="btn-edit" onclick="openPixelModal(${_oid})">Editar</button><button class="btn-del" style="padding:4px 8px;font-size:11px;margin:0" onclick="deletePixelRecord_inline(${_oid})">🗑</button></td></tr>`;}).join('');
 }
-function deletePixelRecord_inline(idx){if(!confirm('¿Eliminar?'))return;var numStr=String(pixelRecords[idx].order_id||'').replace(/^WTSP/,'');pixelRecords.splice(idx,1);if(DB_URL&&numStr)api('pixel/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Pixel del pedido '+numStr));renderPixel();showToast('✓ Eliminado');}
-function openPixelModal(idx){
-  editingPixelIdx=(idx!==undefined)?idx:null;
+function deletePixelRecord_inline(oid){var idx=_pxIdx(oid);if(idx<0||!confirm('¿Eliminar el registro '+oid+' de Pixel?'))return;var numStr=String(pixelRecords[idx].order_id||'').replace(/^WTSP/,'');pixelRecords.splice(idx,1);if(DB_URL&&numStr)api('pixel/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Pixel del pedido '+numStr));renderPixel();showToast('✓ Eliminado');}
+function openPixelModal(oid){
+  var idx=oid===undefined?null:_pxIdx(oid);if(idx!==null&&idx<0)return;
+  editingPixelIdx=idx;
   document.getElementById('pixel-modal-title').textContent=editingPixelIdx!==null?'Editar registro Pixel':'Nuevo registro Pixel';
   document.getElementById('pixel-btn-del').style.display=editingPixelIdx!==null?'block':'none';
   if(editingPixelIdx!==null){const r=pixelRecords[editingPixelIdx];document.getElementById('px-email').value=r.email||'';document.getElementById('px-phone').value=r.phone||'';document.getElementById('px-fn').value=r.fn||'';document.getElementById('px-ln').value=r.ln||'';document.getElementById('px-ct').value=r.ct||'';document.getElementById('px-st').value=r.st||'';document.getElementById('px-medio').value=r.medio||'BCI';document.getElementById('px-orderid').value=r.order_id||'';document.getElementById('px-value').value=r.value||'';document.getElementById('px-date').value=r.event_time?r.event_time.slice(0,16):'';document.getElementById('px-status').value=r.status||'nosubida';}
@@ -34414,14 +34609,16 @@ function _costClasifHtml(r,idx){
   var mOpts=['Sin madera'].concat(MADERAS).map(function(m){return'<option'+(m===mad?' selected':'')+'>'+m+'</option>';}).join('');
   return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border);font-size:11px">'+
     '<span style="color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Clasificación</span>'+
-    '<label style="display:flex;align-items:center;gap:4px">Producto <select style="font-size:11px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface3)" onchange="setCostClasif('+idx+',\'cat_manual\',this.value)">'+opts+'</select></label>'+
-    '<label style="display:flex;align-items:center;gap:4px">Madera <select style="font-size:11px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface3)" onchange="setCostClasif('+idx+',\'cat_madera_manual\',this.value)">'+mOpts+'</select></label>'+
+    '<label style="display:flex;align-items:center;gap:4px">Producto <select style="font-size:11px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface3)" onchange="setCostClasif(\''+idx+'\',\'cat_manual\',this.value)">'+opts+'</select></label>'+
+    '<label style="display:flex;align-items:center;gap:4px">Madera <select style="font-size:11px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface3)" onchange="setCostClasif(\''+idx+'\',\'cat_madera_manual\',this.value)">'+mOpts+'</select></label>'+
     '<span style="color:var(--text-3)">'+(m2?m2.toFixed(2)+' m²':'sin medidas en Producción')+'</span>'+
     (auto?'<span style="color:var(--text-3);font-style:italic">deducido del nombre</span>':'')+
     '</div>';
 }
+// Los costos se buscan por N° de pedido («idx» es ese número), nunca por posición (CLAUDE.md).
+function _costRec(num){return costRecords.find(function(r){return String(r.num||'')===String(num);});}
 function setCostClasif(idx,campo,val){
-  var r=costRecords[idx];if(!r)return;
+  var r=_costRec(idx);if(!r)return;
   r[campo]=val;
   if(DB_URL)api('costos/'+String(r.num||''),'PUT',r).catch(function(){showToast('✗ No se pudo guardar la clasificación');});
   renderCostAgrupado();renderCost();
@@ -34429,7 +34626,7 @@ function setCostClasif(idx,campo,val){
 // Precarga las líneas de costo con los valores estándar por m². Costear pasa
 // a ser corregir en vez de escribir desde cero.
 function precargarCostos(idx,acabadoOverride){
-  var r=costRecords[idx];if(!r)return;
+  var r=_costRec(idx);if(!r)return;
   var lineas=lineasProdDe(r.num);
   if(!lineas.length){showToast('Este pedido no tiene líneas en Producción, no hay m² para calcular');return;}
   if((r.lineas||[]).length&&!confirm('Este pedido ya tiene '+r.lineas.length+' línea(s) de costo.\n\n¿Reemplazarlas por las estándar? Se pierde lo que hayas escrito.'))return;
@@ -34459,7 +34656,7 @@ function precargarCostos(idx,acabadoOverride){
 // el desgaste y todo lo demás se recalcula correcto, no solo las líneas del
 // acabado.
 function _setAcabadoCosteo(idx,k){
-  var r=costRecords[idx];if(!r||r.acabado===k)return;
+  var r=_costRec(idx);if(!r||r.acabado===k)return;
   precargarCostos(idx,k);
 }
 // Rellena de una vez todos los pedidos sin costear del mes que se está
@@ -34578,7 +34775,7 @@ function renderCost(){
   const container=document.getElementById('cost-list');
   if(!list.length){container.innerHTML='<div class="cost-empty"><span style="font-size:40px;display:block;margin-bottom:10px;opacity:0.3">🔧</span>Los pedidos aparecen aquí al confirmar un pantallazo</div>';return;}
   container.innerHTML=list.map(r=>{
-    const idx=costRecords.indexOf(r),totalCosto=totalCostoDe(r),neta=ventaNetaCosto(r),ganancia=neta-totalCosto;
+    const idx=String(r.num||''),totalCosto=totalCostoDe(r),neta=ventaNetaCosto(r),ganancia=neta-totalCosto;
     // Sin costos cargados NO hay margen que mostrar: el 100% verde de antes
     // hacía pasar por rentable a un pedido del que no se sabía nada.
     const costeado=tieneCostos(r);
@@ -34591,16 +34788,16 @@ function renderCost(){
     // dedujo de Producción (o el guardado) y se puede cambiar; al cambiarlo se
     // rehace la receta del acabado (vitrificado + sellador + diluyente, o cutek).
     const acab=r.acabado||_acabadoDeLineas(lineasProdDe(r.num));
-    const acabSel=ACABADOS_COSTEO.map(function(a){return '<button class="cost-acab-btn'+(a.k===acab?' on':'')+'" onclick="_setAcabadoCosteo('+idx+',\''+a.k+'\')">'+esc(a.label)+'</button>';}).join('');
-    return`<div class="cost-card"><div class="cost-card-header" onclick="toggleCostCard(${idx})"><div class="cost-card-info"><span class="pedido-num">${r.num||'—'}</span><span class="semana-badge">${r.semana||'—'}</span><div class="cost-card-client"><div class="cost-card-name">${esc(r.nombre)} ${esc(r.apellido)}</div><div class="cost-card-prod">${esc(r.producto)}</div></div></div><div class="cost-card-stats"><div class="cost-stat-item"><div class="cost-stat-label" title="Sin IVA y sin comisión de plataforma">Venta neta</div><div class="cost-stat-val" style="color:var(--green)">${fmtCLP(neta)}</div></div><div class="cost-stat-item"><div class="cost-stat-label">Costos</div><div class="cost-stat-val" style="color:var(--amber)">${fmtCLP(totalCosto)}</div></div><div class="cost-margen-pill" style="background:${margenBg}"><div class="cost-stat-label" style="color:${margenColor}">${margenLbl}</div><div class="cost-margen-val" style="color:${margenColor}">${margenTxt}</div></div><span class="cost-arrow" id="cost-arrow-${idx}">▸</span><button class="btn-del cost-del-btn" style="padding:4px 8px;font-size:11px;margin:0;flex-shrink:0" onclick="event.stopPropagation();deleteCostRecord(${idx})">🗑</button></div></div><div class="cost-card-body" id="cost-body-${idx}"><table class="cost-table"><thead><tr><th style="width:30%">Descripción</th><th style="width:18%">Categoría</th><th style="width:12%">Cantidad</th><th style="width:8%">Unidad</th><th style="width:14%">Valor unit.</th><th style="width:12%">Total línea</th><th style="width:6%"></th></tr></thead><tbody id="cost-rows-${idx}"></tbody></table>${_costClasifHtml(r,idx)}<div class="cost-acabado-sel"><span class="cost-acabado-lbl">Acabado</span>${acabSel}</div><button class="btn-ghost cost-add-btn" style="margin:8px 0" onclick="addCostRow(${idx})">+ Agregar costo extra</button><button class="btn-ghost" style="margin:8px 0 8px 6px" onclick="precargarCostos(${idx})" title="Crea las líneas de madera y proceso con los costos estándar por m²">✨ Precargar estándar</button><div class="cost-summary" id="cost-sum-${idx}"></div></div></div>`;
+    const acabSel=ACABADOS_COSTEO.map(function(a){return '<button class="cost-acab-btn'+(a.k===acab?' on':'')+'" onclick="_setAcabadoCosteo(\''+idx+'\',\''+a.k+'\')">'+esc(a.label)+'</button>';}).join('');
+    return`<div class="cost-card"><div class="cost-card-header" onclick="toggleCostCard('${idx}')"><div class="cost-card-info"><span class="pedido-num">${r.num||'—'}</span><span class="semana-badge">${r.semana||'—'}</span><div class="cost-card-client"><div class="cost-card-name">${esc(r.nombre)} ${esc(r.apellido)}</div><div class="cost-card-prod">${esc(r.producto)}</div></div></div><div class="cost-card-stats"><div class="cost-stat-item"><div class="cost-stat-label" title="Sin IVA y sin comisión de plataforma">Venta neta</div><div class="cost-stat-val" style="color:var(--green)">${fmtCLP(neta)}</div></div><div class="cost-stat-item"><div class="cost-stat-label">Costos</div><div class="cost-stat-val" style="color:var(--amber)">${fmtCLP(totalCosto)}</div></div><div class="cost-margen-pill" style="background:${margenBg}"><div class="cost-stat-label" style="color:${margenColor}">${margenLbl}</div><div class="cost-margen-val" style="color:${margenColor}">${margenTxt}</div></div><span class="cost-arrow" id="cost-arrow-${idx}">▸</span><button class="btn-del cost-del-btn" style="padding:4px 8px;font-size:11px;margin:0;flex-shrink:0" onclick="event.stopPropagation();deleteCostRecord('${idx}')">🗑</button></div></div><div class="cost-card-body" id="cost-body-${idx}"><table class="cost-table"><thead><tr><th style="width:30%">Descripción</th><th style="width:18%">Categoría</th><th style="width:12%">Cantidad</th><th style="width:8%">Unidad</th><th style="width:14%">Valor unit.</th><th style="width:12%">Total línea</th><th style="width:6%"></th></tr></thead><tbody id="cost-rows-${idx}"></tbody></table>${_costClasifHtml(r,idx)}<div class="cost-acabado-sel"><span class="cost-acabado-lbl">Acabado</span>${acabSel}</div><button class="btn-ghost cost-add-btn" style="margin:8px 0" onclick="addCostRow('${idx}')">+ Agregar costo extra</button><button class="btn-ghost" style="margin:8px 0 8px 6px" onclick="precargarCostos('${idx}')" title="Crea las líneas de madera y proceso con los costos estándar por m²">✨ Precargar estándar</button><div class="cost-summary" id="cost-sum-${idx}"></div></div></div>`;
   }).join('');
-  list.forEach(r=>{const idx=costRecords.indexOf(r);renderCostRows(idx);renderCostSummary(idx);});
+  list.forEach(r=>{const idx=String(r.num||'');renderCostRows(idx);renderCostSummary(idx);});
 }
-function deleteCostRecord(idx){if(!confirm('¿Eliminar registro de costos?'))return;const numStr=String(costRecords[idx].num||'');costRecords.splice(idx,1);if(DB_URL&&numStr)api('costos/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Costos del pedido '+numStr));renderCost();showToast('✓ Eliminado');}
+function deleteCostRecord(idx){if(!confirm('¿Eliminar los costos del pedido '+idx+'?'))return;const numStr=String(idx);costRecords=costRecords.filter(r=>String(r.num||'')!==numStr);if(DB_URL&&numStr)api('costos/'+numStr,'DELETE').catch(_falloGuardado('Borrado de Costos del pedido '+numStr));renderCost();showToast('✓ Eliminado');}
 function toggleCostCard(idx){const body=document.getElementById('cost-body-'+idx),arrow=document.getElementById('cost-arrow-'+idx),isOpen=body.classList.contains('open');body.classList.toggle('open',!isOpen);if(arrow)arrow.textContent=isOpen?'▸':'▾';}
-function renderCostRows(idx){const r=costRecords[idx];if(!r)return;const tbody=document.getElementById('cost-rows-'+idx);if(!tbody)return;var _catPrev='';tbody.innerHTML=(r.lineas||[]).map((l,li)=>{const catSelected=CATEGORIAS_COSTO.map(c=>`<option${c===l.categoria?' selected':''}>${c}</option>`).join('');var _cat=l.categoria||'Otro',_cab='';if(_cat!==_catPrev){_catPrev=_cat;_cab='<tr class="cost-cat-head"><td colspan="7">'+esc(_cat)+'</td></tr>';}return _cab+`<tr><td data-label="Descripción"><input value="${esc(l.desc)}" onchange="updateCostRow(${idx},${li},'desc',this.value)" placeholder="Ej: Tablón Coihue 3m"></td><td data-label="Categoría"><select onchange="updateCostRow(${idx},${li},'categoria',this.value)">${catSelected}</select></td><td data-label="Cantidad"><input type="number" value="${l.qty||1}" min="0" step="0.001" onchange="updateCostRow(${idx},${li},'qty',this.value)" style="width:70px"></td><td data-label="Unidad"><input value="${esc(l.unidad||'un')}" onchange="updateCostRow(${idx},${li},'unidad',this.value)" style="width:50px" placeholder="un"></td><td data-label="Valor unit."><input type="number" value="${l.unit_val||0}" min="0" onchange="updateCostRow(${idx},${li},'unit_val',this.value)"></td><td data-label="Total línea" style="font-family:'DM Serif Display',serif;font-size:12px;color:var(--text-muted);text-align:right" id="cost-line-total-${idx}-${li}">${fmtCLP(l.total||0)}</td><td><button class="btn-del-row" onclick="delCostRow(${idx},${li})">🗑</button></td></tr>`;}).join('');}
+function renderCostRows(idx){const r=_costRec(idx);if(!r)return;const tbody=document.getElementById('cost-rows-'+idx);if(!tbody)return;var _catPrev='';tbody.innerHTML=(r.lineas||[]).map((l,li)=>{const catSelected=CATEGORIAS_COSTO.map(c=>`<option${c===l.categoria?' selected':''}>${c}</option>`).join('');var _cat=l.categoria||'Otro',_cab='';if(_cat!==_catPrev){_catPrev=_cat;_cab='<tr class="cost-cat-head"><td colspan="7">'+esc(_cat)+'</td></tr>';}return _cab+`<tr><td data-label="Descripción"><input value="${esc(l.desc)}" onchange="updateCostRow('${idx}',${li},'desc',this.value)" placeholder="Ej: Tablón Coihue 3m"></td><td data-label="Categoría"><select onchange="updateCostRow('${idx}',${li},'categoria',this.value)">${catSelected}</select></td><td data-label="Cantidad"><input type="number" value="${l.qty||1}" min="0" step="0.001" onchange="updateCostRow('${idx}',${li},'qty',this.value)" style="width:70px"></td><td data-label="Unidad"><input value="${esc(l.unidad||'un')}" onchange="updateCostRow('${idx}',${li},'unidad',this.value)" style="width:50px" placeholder="un"></td><td data-label="Valor unit."><input type="number" value="${l.unit_val||0}" min="0" onchange="updateCostRow('${idx}',${li},'unit_val',this.value)"></td><td data-label="Total línea" style="font-family:'DM Serif Display',serif;font-size:12px;color:var(--text-muted);text-align:right" id="cost-line-total-${idx}-${li}">${fmtCLP(l.total||0)}</td><td><button class="btn-del-row" onclick="delCostRow('${idx}',${li})">🗑</button></td></tr>`;}).join('');}
 function renderCostSummary(idx){
-  const r=costRecords[idx];if(!r)return;
+  const r=_costRec(idx);if(!r)return;
   const el=document.getElementById('cost-sum-'+idx);if(!el)return;
   const totalCosto=totalCostoDe(r),bruta=Number(r.venta_total)||0,neta=ventaNetaCosto(r);
   const ganancia=neta-totalCosto,costeado=tieneCostos(r);
@@ -34616,9 +34813,9 @@ function renderCostSummary(idx){
   const margenTxt=costeado?margen+'%':'—';
   el.innerHTML=`<div class="cost-sum-item"><div class="cost-sum-label">Venta bruta (con IVA)</div><div class="cost-sum-val" style="color:var(--text-muted)">${fmtCLP(bruta)}</div></div><div class="cost-sum-item"><div class="cost-sum-label">Venta neta real</div><div class="cost-sum-val verde">${fmtCLP(neta)}</div></div><div class="cost-sum-item"><div class="cost-sum-label">Total costos</div><div class="cost-sum-val naranja">${fmtCLP(totalCosto)}</div></div><div class="cost-sum-item"><div class="cost-sum-label">Ganancia</div><div class="cost-sum-val ${costeado?(ganancia>=0?'verde':'rojo'):''}">${costeado?fmtCLP(ganancia):'—'}</div></div><div class="cost-sum-item"><div class="cost-sum-label">Margen</div><div class="cost-sum-val ${mc}">${margenTxt}${barra}</div></div>${catRows}`;
 }
-function updateCostRow(idx,li,field,val){const r=costRecords[idx];if(!r||!r.lineas[li])return;r.lineas[li][field]=field==='qty'||field==='unit_val'?Number(val):val;r.lineas[li].total=Math.round((Number(r.lineas[li].qty)||0)*(Number(r.lineas[li].unit_val)||0));const totalEl=document.getElementById(`cost-line-total-${idx}-${li}`);if(totalEl)totalEl.textContent=fmtCLP(r.lineas[li].total);const numStr=String(r.num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',r).catch(_falloGuardado('Costos del pedido '+numStr));renderCostSummary(idx);renderCostStats();}
-function addCostRow(idx){if(!costRecords[idx])return;costRecords[idx].lineas=costRecords[idx].lineas||[];costRecords[idx].lineas.push({desc:'',categoria:'Insumos',qty:1,unidad:'un',unit_val:0,total:0});const numStr=String(costRecords[idx].num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',costRecords[idx]).catch(_falloGuardado('Costos del pedido '+numStr));renderCostRows(idx);renderCostSummary(idx);}
-function delCostRow(idx,li){if(!costRecords[idx])return;costRecords[idx].lineas.splice(li,1);const numStr=String(costRecords[idx].num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',costRecords[idx]).catch(_falloGuardado('Costos del pedido '+numStr));renderCostRows(idx);renderCostSummary(idx);renderCostStats();}
+function updateCostRow(idx,li,field,val){const r=_costRec(idx);if(!r||!r.lineas[li])return;r.lineas[li][field]=field==='qty'||field==='unit_val'?Number(val):val;r.lineas[li].total=Math.round((Number(r.lineas[li].qty)||0)*(Number(r.lineas[li].unit_val)||0));const totalEl=document.getElementById(`cost-line-total-${idx}-${li}`);if(totalEl)totalEl.textContent=fmtCLP(r.lineas[li].total);const numStr=String(r.num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',r).catch(_falloGuardado('Costos del pedido '+numStr));renderCostSummary(idx);renderCostStats();}
+function addCostRow(idx){if(!_costRec(idx))return;_costRec(idx).lineas=_costRec(idx).lineas||[];_costRec(idx).lineas.push({desc:'',categoria:'Insumos',qty:1,unidad:'un',unit_val:0,total:0});const numStr=String(_costRec(idx).num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',_costRec(idx)).catch(_falloGuardado('Costos del pedido '+numStr));renderCostRows(idx);renderCostSummary(idx);}
+function delCostRow(idx,li){if(!_costRec(idx))return;_costRec(idx).lineas.splice(li,1);const numStr=String(_costRec(idx).num||'');if(DB_URL&&numStr)api('costos/'+numStr,'PUT',_costRec(idx)).catch(_falloGuardado('Costos del pedido '+numStr));renderCostRows(idx);renderCostSummary(idx);renderCostStats();}
 function exportCostCSV(){var base=costRecords.filter(function(r){return enPeriodo('cost',r);});if(!base.length){showToast('No hay registros');return;}var dataRows=[];base.forEach(function(r){var totalCosto=(r.lineas||[]).reduce(function(s,l){return s+(Number(l.total)||0);},0),venta=Number(r.venta_total)||0,ganancia=venta-totalCosto,margen=venta?Math.round(ganancia/venta*100):0;if(!(r.lineas||[]).length){dataRows.push({'N° PEDIDO':r.num||'','SEMANA':r.semana||'','CLIENTE':(r.nombre||'')+' '+(r.apellido||''),'PRODUCTO':r.producto||'','VENTA':venta,'DESCRIPCIÓN':'','CATEGORÍA':'','CANTIDAD':'','UNIDAD':'','VALOR UNIT':'','TOTAL LÍNEA':'','TOTAL COSTOS':totalCosto,'GANANCIA':ganancia,'MARGEN %':margen+'%'});}else{(r.lineas).forEach(function(l,li){dataRows.push({'N° PEDIDO':li===0?(r.num||''):'','SEMANA':li===0?(r.semana||''):'','CLIENTE':li===0?((r.nombre||'')+' '+(r.apellido||'')):'','PRODUCTO':li===0?(r.producto||''):'','VENTA':li===0?venta:'','DESCRIPCIÓN':l.desc||'','CATEGORÍA':l.categoria||'','CANTIDAD':l.qty||'','UNIDAD':l.unidad||'','VALOR UNIT':l.unit_val||'','TOTAL LÍNEA':l.total||'','TOTAL COSTOS':li===0?totalCosto:'','GANANCIA':li===0?ganancia:'','MARGEN %':li===0?margen+'%':''});});}});var wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(dataRows);ws['!cols']=[{wch:8},{wch:16},{wch:20},{wch:20},{wch:12},{wch:22},{wch:12},{wch:8},{wch:6},{wch:10},{wch:10},{wch:12},{wch:12},{wch:8}];var range=XLSX.utils.decode_range(ws['!ref']);for(var C=range.s.c;C<=range.e.c;C++){var hc=XLSX.utils.encode_cell({r:0,c:C});if(ws[hc])ws[hc].s={font:{bold:true,color:{rgb:'FFFFFF'},sz:10},fill:{fgColor:{rgb:'5C3D20'}},alignment:{horizontal:'center'}};}var label=costMonthFilter==='todos'?'todos':costMonthFilter;XLSX.utils.book_append_sheet(wb,ws,'Costos '+label);downloadXLSX(wb,'zaru_costos_'+label+'_'+todayStr.replace(/\//g,'-')+'.xlsx');}
 
 // ── GASTOS: FACTURAS · INVENTARIO · LIBRO MAYOR ────────────────────────────
@@ -37063,16 +37260,17 @@ function _docxDoc(children){
   var mg=docx.convertInchesToTwip(0.8);
   return new docx.Document({sections:[{properties:{page:{size:{width:docx.convertInchesToTwip(8.27),height:docx.convertInchesToTwip(11.69)},margin:{top:mg,right:mg,bottom:mg,left:mg}}},children:children}]});
 }
-function generarEtiquetaProd(oi,li){if(!_docxListo())return;
+function generarEtiquetaProd(num,li){if(!_docxListo())return;
+  var oi=_prodIdx(num);if(oi<0)return;
   var ch=buildEtiquetaChildren(oi,li,false);if(!ch.length)return;
   var o=prodOrders[oi],l=(o.lineas||[])[li];
   var pedido=String(o.pedido||''),producto=String((l||{}).producto||'');
   try{_docxDownload(_docxDoc(ch),'etq_'+pedido+'_'+producto.replace(/\s+/g,'_')+'.docx');showToast('✓ Etiqueta generada — Pedido '+pedido+': '+producto);}
   catch(err){showToast('❌ Error: '+err.message,true);console.error(err);}
 }
-var etiquetasSeleccionadas=new Set();
-function toggleEtiquetaSel(oi,li,checked){
-  var key=oi+'-'+li;
+var etiquetasSeleccionadas=new Set();   // «N° de pedido|pieza»: la posición en la lista se corre al recargar
+function toggleEtiquetaSel(num,li,checked){
+  var key=num+'|'+li;
   if(checked)etiquetasSeleccionadas.add(key);else etiquetasSeleccionadas.delete(key);
   _etqSelPintar();
 }
@@ -37088,8 +37286,8 @@ function generarEtiquetasBatch(){if(!_docxListo())return;
   var keys=Array.from(etiquetasSeleccionadas);if(!keys.length)return;
   var allCh=[];
   keys.forEach(function(key,idx){
-    var p=key.split('-');
-    buildEtiquetaChildren(Number(p[0]),Number(p[1]),idx>0).forEach(function(c){allCh.push(c);});
+    var p=key.split('|');
+    buildEtiquetaChildren(_prodIdx(p[0]),Number(p[1]),idx>0).forEach(function(c){allCh.push(c);});
   });
   try{
     _docxDownload(_docxDoc(allCh),'etiquetas_'+keys.length+'_items.docx');
@@ -37174,7 +37372,7 @@ function _cmdEstadoSiFalta(){if(COMANDAS_URL&&comandasEnDoc===null)cargarEstadoC
 function cargarComandaDoc(numStr,li){_cmdAbrir([{num:String(numStr),li:li}],false);}
 function cargarComandasDocSel(){
   var refs=Array.from(etiquetasSeleccionadas).map(function(key){
-    var p=key.split('-'),o=prodOrders[Number(p[0])];
+    var p=key.split('|'),o=prodOrders[_prodIdx(p[0])];
     return o?{num:String(o.pedido||''),li:Number(p[1])}:null;
   }).filter(Boolean);
   if(refs.length)_cmdAbrir(refs,true);
@@ -39045,7 +39243,14 @@ function logHistorial(numStr,accion){
   if(!DB_URL||!numStr)return;
   var ts=Date.now();
   var entry={accion:accion,usuario:getUsuario(),ts:ts,fecha:new Date(ts).toLocaleString('es-CL')};
-  api('historial/'+numStr+'/'+ts,'PUT',entry).catch(_falloGuardado('Historial del pedido '+numStr));
+  // El historial solo se agrega, nunca se reescribe (02-01-2027). Dos anotaciones en el mismo
+  // milisegundo chocan: la segunda va al siguiente.
+  (async function(){
+    for(var i=0;;i++){
+      try{return await sbInsertMudo('gestion_historial',{num:String(numStr),ts:String(ts+i),entry:entry});}
+      catch(e){if(i>=4||String(e.message).indexOf('Supabase 409')<0)throw e;}
+    }
+  })().catch(_falloGuardado('Historial del pedido '+numStr));
 }
 function openHistModal(numStr){
   if(!numStr){return;}
@@ -40647,11 +40852,10 @@ async function dashGuardarFecha(numStr,inId,valor){   // valor: el día ya elegi
   var btn=document.getElementById('dash-fecha-ok');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
   pendingOps++;setSyncState('syncing');
   try{
+    // Producción primero, con el día y la semana: es lo que ve el taller.
+    await _prodFecha(numStr,nuevo,sem);
     await api('pedidos/'+numStr,'PATCH',patch);
     Object.assign(o,patch);
-    // Producción es la fuente de verdad de la semana: se corrige ahí también.
-    var p=prodOrders.find(function(z){return String(z.pedido||'')===String(numStr);});
-    if(p&&normalizeSemana(p.envio)!==sem){p.envio=sem;await saveProdOrder(p);}
     await _finSemana(numStr,sem);
     logHistorial(numStr,'Para hoy: envío movido del '+(prev||'—')+' al '+nuevo);
     setSyncState('online');
@@ -41207,7 +41411,7 @@ function a2Imprimir(k){
     if(no.length)showToast('Quedó sin etiqueta, porque no tiene dirección cargada: '+no.join(', '),true);
   }else{
     etiquetasSeleccionadas.clear();
-    ns.forEach(function(n){var oi=_prodIdx(n),o=prodOrders[oi];((o&&o.lineas)||[]).forEach(function(l,li){if(!l._vacia&&l.producto)etiquetasSeleccionadas.add(oi+'-'+li);});});
+    ns.forEach(function(n){var oi=_prodIdx(n),o=prodOrders[oi];((o&&o.lineas)||[]).forEach(function(l,li){if(!l._vacia&&l.producto)etiquetasSeleccionadas.add(n+'|'+li);});});
     if(!etiquetasSeleccionadas.size){showToast('Esos pedidos no tienen piezas en Producción',true);return;}
     generarEtiquetasBatch();
   }
@@ -41244,7 +41448,7 @@ function _a2Ped(){
   var total=r?r.cols.reduce(function(s,c){return s+c.length;},0):0;
   var cab='<div class="a2-cab"><div>'+(porSemana?'<div class="ini-k">'+total+(total===1?' pedido en curso':' pedidos en curso')+'</div>':'')+
     '<h1 class="ini-h1">Pedidos</h1></div><div class="a2-barra">'+
-    (porSemana?'<button type="button" class="ini-acc" onclick="a2PedCargar()">Cargar una venta</button>':'')+
+    (porSemana&&usuarioRol==='admin'?'<button type="button" class="ini-acc" onclick="a2PedCargar()">Cargar una venta</button>':'')+
     (ces&&porSemana?'<button type="button" class="ini-acc" onclick="abrirReporte()">Pegar reporte de envíos</button>':'')+seg+'</div></div>';
   if(!porSemana){el.innerHTML=cab;return;}
   var dm=function(x){return x.getDate()+'-'+(x.getMonth()+1);};
@@ -42112,17 +42316,18 @@ async function guardarEditorLinea(numStr,li){
   var oi=_prodIdx(numStr);if(oi<0)return;
   var o=prodOrders[oi],l=(o.lineas||[])[li];if(!l)return;
   var v=function(id){var e=document.getElementById(id);return e?e.value:'';};
-  l.producto=v('el-producto').trim();
-  l.cantidad=Number(v('el-cantidad'))||1;
-  l.espesor=v('el-espesor');
-  l.largo=v('el-largo');l.ancho=v('el-ancho');
-  l.madera=v('el-madera');l.canto=v('el-canto');l.acabado=v('el-acabado');
-  var f=document.getElementById('el-fierro');if(f)l.fierro=f.checked;
-  l.observaciones=v('el-obs').trim();
+  var n={producto:v('el-producto').trim(),cantidad:Number(v('el-cantidad'))||1,espesor:v('el-espesor'),
+    largo:v('el-largo'),ancho:v('el-ancho'),madera:v('el-madera'),canto:v('el-canto'),acabado:v('el-acabado'),
+    observaciones:v('el-obs').trim()};
+  var f=document.getElementById('el-fierro');if(f)n.fierro=f.checked;
+  // Solo lo que se cambió en la ventana: el resto de la pieza puede haberlo tocado otro equipo.
+  var c={};Object.keys(n).forEach(function(k){if(String(l[k]==null?'':l[k])!==String(n[k]))c[k]=n[k];});
   cerrarEditorLinea();
+  if(!Object.keys(c).length)return;
+  Object.assign(l,c);
   renderProd();
-  await _guardarPiezasProd(o);   // guarda Producción y las piezas de Seguimiento
-  showToast('✓ Pieza guardada (#'+numStr+')');
+  // guarda Producción y las piezas de Seguimiento
+  if(await _guardarPiezasProd(o,o.lineas.length,function(ls){Object.assign(ls[li],c);}))showToast('✓ Pieza guardada (#'+numStr+')');
 }
 
 </script>
