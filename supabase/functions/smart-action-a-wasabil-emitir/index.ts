@@ -123,9 +123,9 @@ async function pollStatus(uuid: string, token: string, maxTries = 8): Promise<an
 // «Verify JWT» APAGADO desde el 01-12-2026 (el secreto JWT antiguo se revocó y
 // ese ajuste solo entiende el antiguo): esta comprobación es la ÚNICA puerta.
 // Solo un admin con sesión iniciada. La llave pública no identifica a nadie, así que no alcanza para ninguna
-// rama. Se comprueba leyendo gestion_finanzas con el token del usuario, que
-// por RLS solo devuelve filas a un admin. Ante cualquier duda (sin token, la
-// base no contesta) responde false.
+// rama. Se le pregunta a la base con es_admin() y el token del usuario. Hasta el
+// 02-01-2027 se miraba si podía leer gestion_finanzas, pero el vendedor también
+// la lee. Ante cualquier duda (sin token, la base no contesta) responde false.
 // Llave pública para el header `apikey`: la nueva (sb_publishable_, P069, 17-11-2026)
 // si Supabase la inyecta; la antigua de formato JWT solo mientras siga encendida.
 function llavePublica(): string {
@@ -142,12 +142,13 @@ async function esAdmin(req: Request): Promise<boolean> {
   const anon = llavePublica();
   if (!auth.startsWith("Bearer ") || !url || !anon) return false;
   try {
-    const r = await fetch(`${url}/rest/v1/gestion_finanzas?select=num&limit=1`, {
-      headers: { apikey: anon, Authorization: auth },
+    const r = await fetch(`${url}/rest/v1/rpc/es_admin`, {
+      method: "POST",
+      headers: { apikey: anon, Authorization: auth, "Content-Type": "application/json" },
+      body: "{}",
     });
     if (!r.ok) return false;
-    const filas = await r.json();
-    return Array.isArray(filas) && filas.length > 0;
+    return (await r.json()) === true;
   } catch {
     return false;
   }
