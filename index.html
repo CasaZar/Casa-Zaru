@@ -31455,7 +31455,7 @@ function stkPintar(){
   }
   if(e&&e.estado==='emitiendo'){
     body.innerHTML=stkBanner()+
-      '<div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:8px;padding:10px;font-size:13px;line-height:1.5">Hay una emisión que quedó a medias (Starken no respondió). <b>Antes de emitir otra, revisa en Starken PRO</b> si la orden se creó. Si no se creó, libérala aquí.</div>'+
+      '<div style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:8px;padding:10px;font-size:13px;line-height:1.5">Hay una emisión que quedó a medias (Starken no respondió o contestó algo que no se entiende). <b>Antes de emitir otra, revisa en Starken PRO</b> si la orden se creó. Si no se creó, libérala aquí.'+(e.error?'<div style="margin-top:6px">Detalle: '+esc(e.error)+'</div>':'')+'</div>'+
       '<div style="text-align:center;margin-top:12px"><a href="#" style="color:var(--red);font-size:12.5px" id="stk-anular" onclick="stkAnular();return false;">No se creó: liberar para emitir de nuevo</a></div>';
     return;
   }
@@ -32664,7 +32664,7 @@ async function emitirDesdePrep(numStr,docNum){
   catch(e){showToast('No se pudo guardar lo revisado. No se emitió nada.',true);return;}
   cerrarPrepDoc();
   renderFin();
-  toggleFinDoc(numStr,dn,{monto:monto,detalle:detalle,producto:prodDoc});
+  toggleFinDoc(numStr,dn,{monto:monto,detalle:detalle,producto:prodDoc,nombre:nombre});
 }
 // ── Candado antiduplicado en la base ──────────────────────────────────────
 // Devuelve el id de la fila si tomó el candado, 'DUPLICADO' si ya había un
@@ -32785,6 +32785,9 @@ async function toggleFinDoc(numStr,docNum,pre){
     return;
   }
   var nombreCliente=(r.nombre||'')+' '+(r.apellido||'');
+  // A nombre de quién sale: lo escrito en la revisión manda en boleta y en factura. Antes la
+  // boleta ignoraba ese campo y salía siempre a nombre del cliente (02-01-2027).
+  var nombreDoc=String((pre&&pre.nombre)||(tipo==='FACTURA'&&r.razon_social)||nombreCliente).trim();
   var montoSugerido=_montoSugeridoDoc(r,docNum);
   var montoStr=(pre&&pre.monto!==undefined)?String(pre.monto):prompt('Monto a facturar en este documento ('+('Doc '+docNum+' / Abono '+docNum)+') para el pedido '+numStr+' ('+nombreCliente.trim()+'):',String(Math.round(montoSugerido||0)));
   if(montoStr===null)return;
@@ -32802,7 +32805,7 @@ async function toggleFinDoc(numStr,docNum,pre){
   finSave(numStr);renderFin();
   // Se compara con lo recién leído del servidor, por cualquier camino que se llegue.
   var avPago=_esVentaWeb(servidor)?{c:'ok'}:_avisoPagoDoc(servidor,docNum,monto);
-  if(!confirm((avPago.c==='ok'?'':'⚠️ '+avPago.t.toUpperCase()+'\n'+(avPago.c==='ro'?'El abono '+docNum+' no tiene un pago con fecha.':avPago.s)+'\n\n')+'Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+').\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
+  if(!confirm((avPago.c==='ok'?'':'⚠️ '+avPago.t.toUpperCase()+'\n'+(avPago.c==='ro'?'El abono '+docNum+' no tiene un pago con fecha.':avPago.s)+'\n\n')+'Vas a EMITIR una '+tipo+' real por '+fmtCLP(monto)+' ('+(detalle||'')+') para el pedido '+numStr+' ('+nombreCliente.trim()+'), a nombre de '+(nombreDoc||'(sin nombre)')+'.\n\nSe envía directo al SII y no se deshace con un click. ¿Confirmas?'))return;
   // La función de Wasabil solo emite para una sesión de administrador. Se asegura
   // ACÁ, antes de marcar nada: si el token está por vencer se renueva, y si no se
   // puede, la emisión se corta sin dejar "Procesando" ni candado puestos.
@@ -32844,7 +32847,7 @@ async function toggleFinDoc(numStr,docNum,pre){
     // idempotency_key lleva el id del candado, no solo pedido-documento: en
     // Wasabil una clave queda atada a UN documento para siempre, y un pedido
     // puede necesitar el mismo documento otra vez (reemisión tras nota de crédito).
-    var resp=await sbFetch(WASABIL_FN_URL,{method:'POST',body:JSON.stringify({numStr:numStr,docType:tipo,total:monto,detalle:detalle,idempotency_key:numStr+'-'+docNum+'-'+docRowId,producto:productoDoc,nombre:r.nombre,apellido:r.apellido,email:r.email,rut:r.rut,razon_social:r.razon_social,giro:r.giro,direccion:(r.fact_direccion||r.direccion),comuna:(r.fact_comuna||r.comuna),ciudad:(r.fact_ciudad||r.ciudad)})});
+    var resp=await sbFetch(WASABIL_FN_URL,{method:'POST',body:JSON.stringify({numStr:numStr,docType:tipo,total:monto,detalle:detalle,idempotency_key:numStr+'-'+docNum+'-'+docRowId,producto:productoDoc,nombre:tipo==='FACTURA'?r.nombre:nombreDoc,apellido:tipo==='FACTURA'?r.apellido:'',email:r.email,rut:r.rut,razon_social:tipo==='FACTURA'?((pre&&pre.nombre)||r.razon_social):'',giro:r.giro,direccion:(r.fact_direccion||r.direccion),comuna:(r.fact_comuna||r.comuna),ciudad:(r.fact_ciudad||r.ciudad)})});
     // 401/403 = la sesión no pasó la puerta. Eso se contesta ANTES de hablar con
     // Wasabil, así que se sabe que no se creó nada: se suelta el candado, igual
     // que cuando Wasabil rechaza el documento.
@@ -33181,7 +33184,6 @@ function _docControls(numStr,docNum){
   var idx=finRecords.findIndex(function(x){return String(x.num||'')===String(numStr);});
   if(idx<0)return'';
   var r=finRecords[idx];
-  var saveStr="finSave('"+numStr+"',null,null,this)";
   var tipoKey='doc'+docNum+'_tipo',numKey='doc'+docNum+'_num',emitidaKey='doc'+docNum+'_emitida',pdfKey='doc'+docNum+'_pdf_url';
   var emitiendo=!!finEmitiendo[numStr+'_'+docNum];
   var btnHtml;
@@ -33211,8 +33213,8 @@ function _docControls(numStr,docNum){
   // Lo FACTURADO va aparte de lo cobrado: si no calzan, hay que verlo.
   var mDoc=Number(r['doc'+docNum+'_monto'])||0;
   var mLbl=mDoc?'<div style="font-size:10px;color:var(--text-3)" title="Monto facturado en este documento">Facturado: '+fmtCLP(mDoc)+'</div>':'';
-  var selectHtml='<select '+(emitiendo?'disabled':'')+' onchange="finRecords['+idx+'].'+tipoKey+'=this.value;'+saveStr+'" style="font-size:10px;padding:2px 4px;border:0.5px solid var(--border-mid);border-radius:4px;background:var(--bg)"><option value="BOLETA"'+((r[tipoKey]||r.doc1_tipo||'BOLETA')==='BOLETA'?' selected':'')+'>Boleta</option><option value="FACTURA"'+((r[tipoKey]||r.doc1_tipo)==='FACTURA'?' selected':'')+'>Factura</option></select>';
-  var numInput='<input type="text" '+(emitiendo?'disabled':'')+' value="'+(r[numKey]||'')+'" placeholder="N°" onchange="finRecords['+idx+'].'+numKey+'=this.value;'+saveStr+'" style="width:50px;font-size:10px;padding:2px 4px;border:0.5px solid var(--border-mid);border-radius:4px">';
+  var selectHtml='<select '+(emitiendo?'disabled':'')+' onchange="finCampoEd(\''+numStr+'\',\''+tipoKey+'\',this.value)" style="font-size:10px;padding:2px 4px;border:0.5px solid var(--border-mid);border-radius:4px;background:var(--bg)"><option value="BOLETA"'+((r[tipoKey]||r.doc1_tipo||'BOLETA')==='BOLETA'?' selected':'')+'>Boleta</option><option value="FACTURA"'+((r[tipoKey]||r.doc1_tipo)==='FACTURA'?' selected':'')+'>Factura</option></select>';
+  var numInput='<input type="text" '+(emitiendo?'disabled':'')+' value="'+(r[numKey]||'')+'" placeholder="N°" onchange="finCampoEd(\''+numStr+'\',\''+numKey+'\',this.value.trim())" style="width:50px;font-size:10px;padding:2px 4px;border:0.5px solid var(--border-mid);border-radius:4px">';
   return btnHtml+pdfLink+mLbl+'<div style="display:flex;gap:4px;align-items:center">'+selectHtml+numInput+'</div>';
 }
 // Íconos de línea para los botones con nombre (.zb). Trazo en currentColor.
