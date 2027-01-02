@@ -53,3 +53,6 @@ snapshots/
 # Mercado Libre: gasto en publicidad, ventas y margen propios (29-12-2026). Solo en este PC.
 .claude/skills/mercadolibre/
 .claude/prompts/experto-mercado-ads.md
+
+# Lo arma Cloudflare en cada publicación (wrangler.jsonc)
+/dist/

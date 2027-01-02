@@ -79,7 +79,8 @@ function secretoModo(nombre: string) { return secreto(MODO === 'produccion' ? no
 // así hay un solo lugar que calcula el precio, el mismo que vio el cliente.
 const TARIFA_URL = 'https://cmxqorsyxoltrakxawro.supabase.co/functions/v1/starken-tarifa';
 
-const ORIGENES = ['https://casazar.github.io'];
+// La dirección de Cloudflare (gestion.casazaru.cl, 02-01-2027) convive con la de GitHub Pages.
+const ORIGENES = ['https://casazar.github.io', 'https://gestion.casazaru.cl'];
 function cors(req: Request) {
   const o = req.headers.get('origin') || '';
   const ok = ORIGENES.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);

@@ -1,0 +1,24 @@
+// ── La GESTIÓN en Cloudflare Workers (gestion.casazaru.cl) ──
+// Cloudflare arma dist/ en cada push a main y publica SOLO esa carpeta: el resto
+// del repo (.sql, documentación, skills) nunca sale. Agregar un archivo al sitio =
+// agregarlo a mano al comando de armado.
+//
+// El comando de armado va en el panel de Cloudflare (Settings → Build → Build command),
+// porque Workers Builds no usa el «build» de este archivo:
+//   rm -rf dist && mkdir dist && cp index.html cloudflare/_headers dist/
+// Deploy command: npx wrangler deploy
+//
+// "name" tiene que ser igual al nombre del Worker en el panel, o el armado falla.
+{
+  "name": "gestion-casa-zaru",
+  "compatibility_date": "2027-01-02",
+  // Una sola dirección: sin copias en workers.dev ni de vista previa.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "gestion.casazaru.cl", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // Lo que no existe responde 404, no la app: así se nota si algo falta o sobra.
+    "not_found_handling": "none"
+  }
+}
