@@ -311,18 +311,38 @@ async function emitir(req: Request, b: any) {
   if (!resp || typeof resp !== 'object') resp = { texto: txt.slice(0, 2000) };
   const of = numeroOF(resp);
   // codigoError 0 = emitida. Otro código trae el motivo en descripcionError.
-  const sinError = resp.codigoError === undefined || Number(resp.codigoError) === 0;
-  const ok = res.ok && sinError && !!of;
+  const codigo = String(resp.codigoError ?? '').trim();
+  const conError = codigo !== '' && Number(codigo) !== 0;
+  const ok = res.ok && !conError && !!of;
+  // 'error' libera el pedido para emitir otra, así que solo va con un rechazo claro y sin OF:
+  // Starken trae su código de error, o devuelve un 4xx (menos 408, que es tiempo agotado).
+  // Lo demás (5xx, texto ilegible, OF junto a un error) no dice que no se haya creado.
+  const rechazo = !of && (conError || (res.status >= 400 && res.status < 500 && res.status !== 408));
   const motivo = texto(resp && (resp.descripcionError || resp.mensajeRespuesta || resp.mensaje || resp.texto) || ('HTTP ' + res.status), 500);
-  const upd = await q('envios_starken?id=eq.' + id, {
-    method: 'PATCH',
-    body: JSON.stringify(ok
-      ? { estado: 'emitida', of_numero: of, respuesta: resp }
-      : { estado: 'error', respuesta: resp, error: motivo }),
-  });
-  if (!upd.ok) console.error('update envios_starken', upd.status, upd.t.slice(0, 300));
+  if (!ok && !rechazo) {
+    const aviso = (of ? 'Starken devolvió la OF ' + of + ' junto con un error' : 'Starken contestó algo que no se entiende') + ' (HTTP ' + res.status + '): ' + motivo;
+    // Sigue en 'emitiendo'; se anota la respuesta para el admin. Al vendedor la RLS no lo deja
+    // escribir una fila que queda en 'emitiendo': ahí queda solo en el registro de la función.
+    const nota = await q('envios_starken?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ respuesta: resp, error: aviso.slice(0, 500) }) })
+      .catch(() => ({ ok: false }));
+    if (!nota.ok) console.error('respuesta dudosa sin anotar, envío', id, 'HTTP', res.status, 'OF', of || '-');
+    throw new ErrorPublico('No se sabe si la orden se creó' + (of ? ' (Starken devolvió la OF ' + of + ')' : '') + '. NO reintentes: revisa en Starken PRO', 504);
+  }
+  // Se insiste: una OF creada que queda anotada como 'emitiendo' parece no haberse creado.
+  let upd: any = { ok: false, status: 0, t: '' };
+  for (let i = 0; i < 3 && !upd.ok; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 500 * i));
+    upd = await q('envios_starken?id=eq.' + id, {
+      method: 'PATCH',
+      body: JSON.stringify(ok
+        ? { estado: 'emitida', of_numero: of, respuesta: resp }
+        : { estado: 'error', respuesta: resp, error: motivo }),
+    }).catch((e) => ({ ok: false, status: 0, t: String(e) }));
+    if (upd.ok && !(Array.isArray(upd.d) && upd.d.length)) upd = { ok: false, status: upd.status, t: 'sin filas' };
+  }
+  if (!upd.ok) console.error('update envios_starken', id, 'OF', of || '-', upd.status, upd.t.slice(0, 300));
   if (!ok) throw new ErrorPublico('Starken no emitió la OF: ' + motivo.slice(0, 200), 422);
-  return { envio: upd.ok ? upd.d[0] : { id, of_numero: of, estado: 'emitida' }, modo: MODO };
+  return { envio: upd.ok ? upd.d[0] : { ...ins.d[0], of_numero: of, estado: 'emitida' }, modo: MODO };
 }
 
 // Junta TODOS los PDF en Base64 de la respuesta, vengan sueltos, como texto JSON o en
